@@ -6,8 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <base href="/">
     <title>Rêve</title>
-    <link rel="icon" type="image/png" href="Reve_logo.png">
-    <link rel="apple-touch-icon" href="Reve_logo.png">
+    <link rel="icon" type="image/png" href="/assets/Reve_logo.png">
+    <link rel="apple-touch-icon" href="/assets/Reve_logo.png">
     <meta name="description" content="Thương hiệu trà sữa Rêve mang phong cách French Café thanh lịch. Khám phá trà tươi ủ lạnh, trân châu thủ công và đồ uống thượng hạng giao nhanh 30 phút.">
 
     <!-- Google Fonts -->
@@ -19,8 +19,8 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
     <!-- Stylesheets -->
-    <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="responsive.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/responsive.css">
 </head>
 
 <body>
@@ -59,7 +59,7 @@
 
             <!-- Brand Logo (Left) -->
             <a href="/" class="brand-logo-wrap" title="Trang chủ Rêve">
-                <img src="assets/images/Reve_logo.png" alt="Logo Rêve - Café & Tea" class="brand-logo-img">
+                <img src="/assets/images/Reve_logo.png" alt="Logo Rêve - Café & Tea" class="brand-logo-img">
                 <div class="brand-title-group">
                     <span class="brand-title">Rêve</span>
                     <span class="brand-slogan">CAFÉ & TEA</span>
@@ -353,7 +353,7 @@
                     <section id="mainMenuSection" class="section-block">
                         <div class="section-header-wrap">
                             <div class="section-title-group">
-                                <span class="section-subhead">Thực Đơn Đầy Đủ</span>
+                                <span class="section-subhead" id="mainSectionSubhead">Thực Đơn Đầy Đủ</span>
                                 <h2 class="section-heading" id="mainSectionTitle">
                                     Thực Đơn Đồ Uống Rêve
                                     <span class="catalog-product-count" id="productCountBadge">(34 sản phẩm)</span>
@@ -381,18 +381,7 @@
                                         </select>
                                     </div>
                                 </div>
-
-                                <!-- Nút Xóa bộ lọc -->
-                                <div class="catalog-filter-item catalog-filter-action">
-                                    <button type="button" id="catalogResetFiltersBtn" class="catalog-reset-btn" style="display: none;" title="Xóa toàn bộ bộ lọc">
-                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-                                        <span>Xóa bộ lọc</span>
-                                    </button>
-                                </div>
                             </div>
-
-                            <!-- Active Filter Chips / Pills -->
-                            <div class="catalog-active-chips" id="catalogActiveChips" style="display: none;"></div>
                         </div>
 
                         <div class="product-grid" id="mainProductGrid">
@@ -408,7 +397,7 @@
         <section id="brandStory" class="brand-story-section">
             <div class="container brand-story-grid">
                 <div class="story-image-wrap">
-                    <img src="assets/images/milktea_hero.jpg" alt="Không gian và trà sữa Rêve phong cách Pháp" class="story-img" loading="lazy">
+                    <img src="/assets/images/milktea_hero.jpg" alt="Không gian và trà sữa Rêve phong cách Pháp" class="story-img" loading="lazy">
                     <div class="story-badge-overlay">
                         <div class="badge-text-title">Rêve Café & Tea</div>
                         <div class="badge-text-sub">Trọn vị trà, ngọt từng khoảnh khắc</div>
@@ -483,7 +472,7 @@
             <!-- Col 1: Brand Info -->
             <div class="footer-brand-col">
                 <a href="/" class="brand-logo-wrap footer-brand-logo-wrap" title="Trang chủ Rêve">
-                    <img src="assets/images/Reve_logo.png" alt="Logo Rêve - Café & Tea" class="brand-logo-img">
+                    <img src="/assets/images/Reve_logo.png" alt="Logo Rêve - Café & Tea" class="brand-logo-img">
                     <div class="brand-title-group">
                         <span class="brand-title footer-brand-title">Rêve</span>
                         <span class="brand-slogan">CAFÉ & TEA</span>
@@ -559,7 +548,7 @@
             <!-- Left: Product Preview (Image, Name, Short Teaser & Badge) -->
             <div class="modal-product-preview">
                 <div class="modal-img-wrap">
-                    <img id="modalProductImg" src="assets/images/milktea_hero.jpg" alt="Đồ uống Rêve">
+                    <img id="modalProductImg" src="/assets/images/milktea_hero.jpg" alt="Đồ uống Rêve">
                 </div>
                 <div class="modal-product-preview-info">
                     <h3 id="modalProductName" class="modal-product-title">Tên sản phẩm</h3>
@@ -710,11 +699,19 @@
     </aside>
 
     <!-- JavaScript Files -->
-    <script src="lucide.min.js"></script>
-    <script src="products.js"></script>
-    <script src="cart.js"></script>
-    <script src="auth.js"></script>
-    <script src="script.js"></script>
+    <script src="/js/vendor/lucide.min.js"></script>
+    <script src="/js/utils/formatters.js"></script>
+    <script src="/js/utils/toast.js"></script>
+    <script src="/js/data/products.js"></script>
+    <script src="/js/services/storage.js"></script>
+    <script src="/js/components/quickview.js"></script>
+    <script src="/js/components/cart-drawer.js"></script>
+    <script src="/js/pages/auth.js"></script>
+    <script src="/js/main.js"></script>
+    
+    
+    
+    
 
 </body>
 

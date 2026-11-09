@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <base href="/">
     <title>Rêve</title>
-    <link rel="icon" type="image/png" href="Reve_logo.png">
-    <link rel="apple-touch-icon" href="Reve_logo.png">
-    <meta name="description" content="Thanh toán đơn hàng - Thương hiệu trà sữa và đồ uống Rêve Café & Tea.">
+    <link rel="icon" type="image/png" href="/assets/Reve_logo.png">
+    <link rel="apple-touch-icon" href="/assets/Reve_logo.png">
+    <meta name="description" content="Đăng nhập tài khoản thành viên - Rêve Café & Tea.">
 
     <!-- Google Fonts: Be Vietnam Pro -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -18,8 +18,8 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
     <!-- Main Style & Responsive -->
-    <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="responsive.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/responsive.css">
 </head>
 <body>
 
@@ -80,9 +80,9 @@
             <!-- Header Actions -->
             <div class="header-actions">
                 <!-- User Account -->
-                <a href="/dang-nhap/" class="account-action" id="headerUserAccount" title="Tài khoản khách hàng">
-                    <div class="action-icon-circle">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                <a href="/dang-nhap/" class="account-action active-page" id="headerUserAccount" title="Tài khoản khách hàng">
+                    <div class="action-icon-circle" style="background-color: var(--color-primary-light);">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--color-primary);"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                     </div>
                     <div class="account-text-wrap">
                         <span class="account-label">Xin chào,</span>
@@ -169,134 +169,60 @@
             <nav class="breadcrumb-nav">
                 <a href="/">Trang chủ</a>
                 <span>/</span>
-                <a href="/gio-hang/">Giỏ hàng</a>
-                <span>/</span>
-                <span class="breadcrumb-current">Thanh toán</span>
+                <span class="breadcrumb-current">Đăng nhập</span>
             </nav>
-            <h1 class="page-title">Thông Tin Đặt Hàng & Thanh Toán</h1>
+            <h1 class="page-title">Đăng Nhập Tài Khoản</h1>
         </div>
     </section>
 
-    <!-- Main Checkout Grid -->
-    <main class="container">
-        <form id="checkoutForm" novalidate>
-            <div class="checkout-grid">
-                
-                <!-- LEFT COLUMN: Delivery Info & Payment -->
-                <div class="checkout-left-col">
-                    
-                    <!-- 1. Recipient Information -->
-                    <div class="checkout-box">
-                        <h2 class="checkout-box-title">
-                            <i class="fa-solid fa-location-dot"></i> 1. Thông Tin Người Nhận
-                        </h2>
+    <!-- Main Auth Content -->
+    <main class="auth-page-wrap">
+        <div class="auth-card">
+            <div class="auth-header-box">
+                <h2 class="auth-title">Chào Mừng Trở Lại</h2>
+                <p class="auth-subtitle">Trọn vị trà, ngọt từng khoảnh khắc</p>
+            </div>
 
-                        <div class="checkout-form-grid">
-                            <div class="form-field-group">
-                                <label for="checkoutName" class="form-field-label">Họ và tên người nhận <span class="required-mark">*</span></label>
-                                <input type="text" id="checkoutName" class="form-input-control" placeholder="Ví dụ: Nguyễn Văn A" required>
-                                <div id="checkoutNameError" class="field-error-msg"></div>
-                            </div>
+            <!-- Global Alert Container -->
+            <div id="loginAlert" class="auth-alert-box" role="alert"></div>
 
-                            <div class="form-field-group">
-                                <label for="checkoutPhone" class="form-field-label">Số điện thoại liên hệ <span class="required-mark">*</span></label>
-                                <input type="tel" id="checkoutPhone" class="form-input-control" placeholder="Ví dụ: 0901234567" required>
-                                <div id="checkoutPhoneError" class="field-error-msg"></div>
-                            </div>
-
-                            <div class="form-field-group checkout-full-col">
-                                <label for="checkoutAddress" class="form-field-label">Địa chỉ giao hàng chi tiết <span class="required-mark">*</span></label>
-                                <input type="text" id="checkoutAddress" class="form-input-control" placeholder="Số nhà, tên đường, phường/xã, quận/huyện" required>
-                                <div id="checkoutAddressError" class="field-error-msg"></div>
-                            </div>
-
-                            <div class="form-field-group checkout-full-col">
-                                <label for="checkoutNote" class="form-field-label">Ghi chú cho shipper / pha chế</label>
-                                <textarea id="checkoutNote" class="form-input-control" rows="2" placeholder="Ví dụ: Giao lên lầu 3, gọi trước khi đến 5 phút..." style="height: auto; resize: none;"></textarea>
-                            </div>
-                        </div>
+            <form id="reveLoginForm" class="auth-form" novalidate>
+                <div class="form-field-group">
+                    <label for="loginEmail" class="form-field-label">Email hoặc Số điện thoại <span class="required-mark">*</span></label>
+                    <div class="form-input-wrap">
+                        <input type="text" id="loginEmail" class="form-input-control" placeholder="Ví dụ: khachhang@reve.vn hoặc 0901234567" autocomplete="username" required>
                     </div>
-
-                    <!-- 2. Payment Method -->
-                    <div class="checkout-box">
-                        <h2 class="checkout-box-title">
-                            <i class="fa-solid fa-wallet"></i> 2. Phương Thức Thanh Toán
-                        </h2>
-
-                        <div class="payment-methods-list">
-                            <label class="payment-method-card selected">
-                                <input type="radio" name="paymentMethod" value="COD" checked>
-                                <div class="payment-method-info">
-                                    <span class="payment-method-name"><i class="fa-solid fa-money-bill-wave" style="color: var(--color-primary); margin-right: 8px;"></i> Thanh toán khi nhận hàng (COD)</span>
-                                </div>
-                            </label>
-
-                            <label class="payment-method-card">
-                                <input type="radio" name="paymentMethod" value="VIETQR">
-                                <div class="payment-method-info">
-                                    <span class="payment-method-name"><i class="fa-solid fa-qrcode" style="color: var(--color-secondary-dark); margin-right: 8px;"></i> Quét mã QR Ngân Hàng (VietQR)</span>
-                                </div>
-                            </label>
-                        </div>
-                    </div>
-
+                    <div id="loginEmailError" class="field-error-msg"></div>
                 </div>
 
-                <!-- RIGHT COLUMN: Order Summary & Voucher -->
-                <aside class="checkout-right-col">
-                    <div class="order-summary-box">
-                        <h2 class="summary-title">Món Trong Đơn</h2>
-                        
-                        <!-- Mini Preview of items -->
-                        <div class="checkout-items-list" id="checkoutItemsList">
-                            <!-- Injected by renderCheckoutItemsPreview() -->
-                        </div>
-
-                        <!-- Promo Voucher Section -->
-                        <div style="margin: 20px 0; padding-top: 16px; border-top: 1px solid var(--color-border);">
-                            <label for="voucherInput" class="form-field-label" style="display: block; margin-bottom: 8px;">
-                                <i class="fa-solid fa-ticket" style="color: var(--color-primary);"></i> Mã Giảm Giá Rêve
-                            </label>
-                            
-                            <div class="voucher-form-wrap">
-                                <input type="text" id="voucherInput" class="voucher-input-field" placeholder="Nhập mã ưu đãi...">
-                                <button type="button" class="btn-voucher-apply" onclick="applyVoucherCode()">Áp Dụng</button>
-                            </div>
-
-                            <!-- Applied Voucher Info Box -->
-                            <div id="appliedVoucherContainer" style="display: none; margin-top: 10px;"></div>
-                        </div>
-
-                        <!-- Price Breakdown -->
-                        <div class="summary-rows-wrap" style="margin-bottom: 24px;">
-                            <div class="summary-row">
-                                <span>Tạm tính tiền món:</span>
-                                <strong id="checkoutSubtotal">0 đ</strong>
-                            </div>
-                            <div class="summary-row">
-                                <span>Phí giao hàng:</span>
-                                <strong id="checkoutShippingFee">15.000 đ</strong>
-                            </div>
-                            <div class="summary-row discount-row" id="checkoutDiscountRow" style="display: none;">
-                                <span>Ưu đãi voucher:</span>
-                                <strong id="checkoutDiscountVal">-0 đ</strong>
-                            </div>
-                            <div class="summary-divider"></div>
-                            <div class="summary-row total-row">
-                                <span>Tổng thanh toán:</span>
-                                <span class="summary-total-val" id="checkoutTotalPayment">0 đ</span>
-                            </div>
-                        </div>
-
-                        <!-- Submit Order Button -->
-                        <button type="submit" class="btn-place-order" id="btnPlaceOrder">
-                            <i class="fa-solid fa-check"></i> Xác Nhận Đặt Hàng
+                <div class="form-field-group">
+                    <label for="loginPassword" class="form-field-label">Mật khẩu <span class="required-mark">*</span></label>
+                    <div class="form-input-wrap">
+                        <input type="password" id="loginPassword" class="form-input-control" placeholder="Nhập mật khẩu của bạn" autocomplete="current-password" required>
+                        <button type="button" class="btn-toggle-pw" onclick="togglePasswordVisibility('loginPassword', this)" aria-label="Hiện mật khẩu">
+                            <i class="fa-regular fa-eye"></i>
                         </button>
                     </div>
-                </aside>
+                    <div id="loginPasswordError" class="field-error-msg"></div>
+                </div>
 
+                <div class="auth-helper-row">
+                    <label class="remember-label">
+                        <input type="checkbox" id="rememberMe" checked>
+                        <span>Ghi nhớ đăng nhập</span>
+                    </label>
+                    <a href="javascript:void(0);" onclick="alert('Vui lòng liên hệ hotline 1900 6868 hoặc nhân viên Rêve để được hỗ trợ cấp lại mật khẩu.')" class="link-forgot-pw">Quên mật khẩu?</a>
+                </div>
+
+                <button type="submit" id="btnLoginSubmit" class="btn-auth-submit">
+                    <i class="fa-solid fa-right-to-bracket"></i> Đăng nhập
+                </button>
+            </form>
+
+            <div class="auth-switch-text">
+                Chưa có tài khoản Rêve? <a href="/dang-ky/">Đăng ký thành viên mới</a>
             </div>
-        </form>
+        </div>
     </main>
 
     <!-- FOOTER -->
@@ -373,59 +299,15 @@
         </div>
     </footer>
 
-    <!-- ORDER SUCCESS CONFIRMATION MODAL -->
-    <div class="modal-overlay order-success-overlay" id="orderSuccessOverlay"></div>
-    <div class="order-success-modal" id="orderSuccessModal" role="dialog" aria-modal="true">
-        <div class="success-check-icon">
-            <i class="fa-solid fa-circle-check"></i>
-        </div>
-        <h2 class="success-modal-title">Đặt Hàng Thành Công!</h2>
-        <p style="font-size: 14px; color: var(--color-text-muted); margin-bottom: 12px;">
-            Cảm ơn bạn đã lựa chọn <strong>Rêve Café & Tea</strong>. Chúng tôi đang chuẩn bị thức uống cho bạn ngay lập tức!
-        </p>
-
-        <div class="success-order-code-badge">
-            Mã đơn: <span id="successOrderCode">REV-20261108-XXXX</span>
-        </div>
-
-        <div class="success-order-details">
-            <div class="detail-line">
-                <span>Người nhận:</span>
-                <span id="successCustomerName">--</span>
-            </div>
-            <div class="detail-line">
-                <span>Số điện thoại:</span>
-                <span id="successPhone">--</span>
-            </div>
-            <div class="detail-line">
-                <span>Địa chỉ giao:</span>
-                <span id="successAddress">--</span>
-            </div>
-            <div class="detail-line">
-                <span>Phương thức:</span>
-                <span id="successPayment">Thanh toán khi nhận hàng (COD)</span>
-            </div>
-            <div class="detail-line" style="border-top: 1px dashed var(--color-border); padding-top: 6px; margin-top: 4px;">
-                <span>Tổng thanh toán:</span>
-                <span id="successTotal" style="color: var(--color-primary); font-size: 15px; font-weight: 800;">0 đ</span>
-            </div>
-        </div>
-
-        <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 20px;">
-            <a href="/tai-khoan/?tab=orders" class="btn-finish-order" style="background-color: var(--color-secondary-dark); border-color: var(--color-secondary-dark);">
-                <i class="fa-solid fa-bag-shopping"></i> Xem Đơn Hàng Trong Tài Khoản
-            </a>
-            <a href="/" class="btn-continue-shop" style="display: block; text-align: center; padding: 10px 16px;">
-                <i class="fa-solid fa-house"></i> Về Trang Chủ Tiếp Tục Trải Nghiệm
-            </a>
-        </div>
-    </div>
-
-    <!-- Scripts -->
-    <script src="products.js"></script>
-    <script src="cart.js"></script>
-    <script src="auth.js"></script>
-    <script src="script.js"></script>
-    <script src="checkout.js"></script>
+    <!-- Auth Script -->
+    <script src="/js/utils/formatters.js"></script>
+    <script src="/js/utils/toast.js"></script>
+    <script src="/js/data/products.js"></script>
+    <script src="/js/services/storage.js"></script>
+    <script src="/js/pages/auth.js"></script>
+    <script src="/js/main.js"></script>
+    
+    
+    
 </body>
 </html>
