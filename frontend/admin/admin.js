@@ -1,12 +1,12 @@
 /**
- * Rêve Café & Tea - Admin Panel Controller
- * Handles UI events, tab switching, Chart.js integrations, CRUD operations, and CSV exports
+ * Controller bảng quản trị Rêve Café & Tea
+ * Xử lý chuyển tab, biểu đồ Chart.js, các thao tác CRUD và xuất báo cáo CSV
  */
 
 (function () {
     'use strict';
 
-    // Application State
+    // State ứng dụng
     const state = {
         currentView: 'dashboard',
         adminUser: null,
@@ -15,28 +15,24 @@
         pendingDeleteAction: null
     };
 
-    /**
-     * DOM Ready Initialization
-     */
+    // Khởi tạo giao diện khi trang tải xong
     document.addEventListener('DOMContentLoaded', async function () {
-        // 1. Auth Guard Check
+        // 1. Kiểm tra quyền truy cập (Auth Guard)
         state.adminUser = ReveAdminAPI.requireAuth();
         if (!state.adminUser) return;
 
-        // 2. Setup User Interface
+        // 2. Thiết lập giao diện người dùng
         initSidebarUserInfo();
         initLiveClock();
         initNavigation();
         initGlobalEventHandlers();
 
-        // 3. Open initial view based on URL hash or default to dashboard
+        // 3. Mở tab theo hash URL hoặc mặc định là dashboard
         const initialHash = window.location.hash.replace('#', '') || 'dashboard';
         switchTab(initialHash);
     });
 
-    /**
-     * User Session & Sidebar Information
-     */
+    // Thông tin tài khoản đăng nhập trên sidebar
     function initSidebarUserInfo() {
         if (!state.adminUser) return;
         const nameEl = document.getElementById('sidebarUserName');
@@ -49,7 +45,7 @@
             avatarEl.textContent = state.adminUser.fullName.trim().charAt(0).toUpperCase();
         }
 
-        // Logout Button
+        // Nút đăng xuất
         document.getElementById('btnAdminLogout')?.addEventListener('click', () => {
             if (confirm('Bạn có chắc chắn muốn đăng xuất khỏi hệ thống quản trị Rêve?')) {
                 ReveAdminAPI.logout();
@@ -57,9 +53,7 @@
         });
     }
 
-    /**
-     * Header Live Clock
-     */
+    // Đồng hồ thời gian thực trên header
     function initLiveClock() {
         const clockEl = document.getElementById('headerLiveClock');
         if (!clockEl) return;
@@ -72,11 +66,9 @@
         setInterval(updateClock, 1000);
     }
 
-    /**
-     * Tab Navigation & Routing
-     */
+    // Điều hướng tab và router
     function initNavigation() {
-        // Sidebar tab click handlers
+        // Sự kiện click chuyển tab trên sidebar
         const navButtons = document.querySelectorAll('.sidebar-nav .nav-item');
         navButtons.forEach(btn => {
             btn.addEventListener('click', function () {
@@ -87,13 +79,13 @@
             });
         });
 
-        // Hash change event listener
+        // Lắng nghe sự kiện hashchange trên URL
         window.addEventListener('hashchange', function () {
             const newView = window.location.hash.replace('#', '') || 'dashboard';
             switchTab(newView);
         });
 
-        // Mobile drawer toggle
+        // Nút bật/tắt sidebar trên mobile
         const toggleBtn = document.getElementById('btnToggleMobileSidebar');
         const sidebar = document.getElementById('adminSidebar');
         if (toggleBtn && sidebar) {
@@ -110,28 +102,26 @@
         }
     }
 
-    /**
-     * Switch Active Admin View
-     */
+    // Chuyển view hiển thị trong trang quản trị
     function switchTab(viewId) {
         const viewEl = document.getElementById(`view-${viewId}`);
         if (!viewEl) viewId = 'dashboard';
 
         state.currentView = viewId;
 
-        // Update nav button active states
+        // Cập nhật trạng thái active của menu
         document.querySelectorAll('.sidebar-nav .nav-item').forEach(btn => {
             btn.classList.toggle('active', btn.getAttribute('data-view') === viewId);
         });
 
-        // Update view panels
+        // Ẩn/hiện các khung view tương ứng
         document.querySelectorAll('.admin-view').forEach(v => {
             v.classList.remove('active');
         });
         const activeView = document.getElementById(`view-${viewId}`);
         if (activeView) activeView.classList.add('active');
 
-        // Update Breadcrumb
+        // Cập nhật thanh Breadcrumb
         const breadcrumbEl = document.getElementById('headerBreadcrumbCurrent');
         const titleMap = {
             'dashboard': 'Tổng quan',
@@ -145,7 +135,7 @@
         };
         if (breadcrumbEl) breadcrumbEl.textContent = titleMap[viewId] || 'Tổng quan';
 
-        // Load data for active view
+        // Nạp dữ liệu cho view đang chọn
         switch (viewId) {
             case 'dashboard':
                 loadDashboard();
@@ -173,22 +163,20 @@
                 break;
         }
 
-        // Close mobile sidebar if open
+        // Đóng sidebar trên mobile nếu đang mở
         document.getElementById('adminSidebar')?.classList.remove('mobile-open');
     }
 
-    /**
-     * Global Event Handlers
-     */
+    // Lắng nghe các sự kiện chung
     function initGlobalEventHandlers() {
-        // Dashboard controls
+        // Sự kiện trên Dashboard
         document.getElementById('dashboardDateFilter')?.addEventListener('change', loadDashboard);
         document.getElementById('btnRefreshDashboard')?.addEventListener('click', () => {
             loadDashboard();
             showToast('Đã làm mới dữ liệu tổng quan.', 'info');
         });
 
-        // Orders controls
+        // Sự kiện quản lý đơn hàng
         document.getElementById('searchOrdersInput')?.addEventListener('input', debounce(loadOrders, 300));
         document.getElementById('filterOrdersPayment')?.addEventListener('change', loadOrders);
         document.getElementById('orderStatusTabsNav')?.addEventListener('click', function (e) {
@@ -203,7 +191,7 @@
             showToast('Đã xuất danh sách đơn hàng sang file CSV thành công!', 'success');
         });
 
-        // Products controls
+        // Sự kiện quản lý món
         document.getElementById('searchProductsInput')?.addEventListener('input', debounce(loadProducts, 300));
         document.getElementById('filterProductCategory')?.addEventListener('change', loadProducts);
         document.getElementById('filterProductStatus')?.addEventListener('change', loadProducts);
@@ -217,18 +205,18 @@
             if (container) container.style.display = isDrink ? 'block' : 'none';
         });
 
-        // Customers controls
+        // Sự kiện quản lý khách hàng
         document.getElementById('searchCustomersInput')?.addEventListener('input', debounce(loadCustomers, 300));
         document.getElementById('filterCustomerStatus')?.addEventListener('change', loadCustomers);
         document.getElementById('btnToggleCustLock')?.addEventListener('click', handleToggleCustomerLock);
 
-        // Promotions controls
+        // Sự kiện khuyến mãi
         document.getElementById('searchPromoInput')?.addEventListener('input', debounce(loadPromotions, 300));
         document.getElementById('filterPromoStatus')?.addEventListener('change', loadPromotions);
         document.getElementById('btnOpenAddPromoModal')?.addEventListener('click', openAddPromoModal);
         document.getElementById('formPromotion')?.addEventListener('submit', handleSavePromotion);
 
-        // Inventory controls
+        // Sự kiện kho hàng
         document.getElementById('searchInventoryInput')?.addEventListener('input', debounce(loadInventory, 300));
         document.getElementById('filterInventoryType')?.addEventListener('change', loadInventory);
         document.getElementById('filterInventoryStatus')?.addEventListener('change', loadInventory);
@@ -240,7 +228,7 @@
             showToast('Đã xuất báo cáo tồn kho sang file CSV thành công!', 'success');
         });
 
-        // Reports controls
+        // Sự kiện báo cáo
         document.getElementById('reportsPeriodSelect')?.addEventListener('change', loadReports);
         document.getElementById('btnExportFullSalesCSV')?.addEventListener('click', () => {
             const period = document.getElementById('reportsPeriodSelect')?.value || 'month';
@@ -248,17 +236,17 @@
             showToast('Đã tải xuống file báo cáo doanh thu CSV!', 'success');
         });
 
-        // Settings controls
+        // Sự kiện cài đặt
         document.getElementById('formStoreSettings')?.addEventListener('submit', handleSaveStoreSettings);
         document.getElementById('btnOpenAddAdminModal')?.addEventListener('click', () => openModal('modalAdminUserForm'));
         document.getElementById('formAdminUser')?.addEventListener('submit', handleSaveAdminUser);
 
-        // Order Action buttons inside detail modal
+        // Nút xử lý đơn trong modal chi tiết
         document.getElementById('btnOrderNextStatusAction')?.addEventListener('click', handleOrderNextStatus);
         document.getElementById('btnOrderCancelAction')?.addEventListener('click', handleOrderCancel);
         document.getElementById('btnOrderPrintInvoice')?.addEventListener('click', handleOrderPrintInvoice);
 
-        // Universal Delete Confirm Button
+        // Nút xác nhận xóa chung
         document.getElementById('btnExecuteDeleteConfirm')?.addEventListener('click', () => {
             if (typeof state.pendingDeleteAction === 'function') {
                 state.pendingDeleteAction();
@@ -269,7 +257,7 @@
     }
 
     // ========================================================
-    // 1. DASHBOARD CONTROLLER
+    // 1. QUẢN LÝ DASHBOARD (TỔNG QUAN)
     // ========================================================
     async function loadDashboard() {
         try {
@@ -278,7 +266,7 @@
 
             const { summary, charts } = statsData;
 
-            // Update Primary KPIs
+            // Cập nhật KPI chính
             setElText('kpiTotalRevenue', formatCurrency(summary.totalRevenue));
             setElText('kpiGrossProfit', formatCurrency(summary.grossProfit));
             setElText('kpiProfitMargin', `Tỷ suất ${summary.profitMargin}%`);
@@ -286,30 +274,30 @@
             setElText('kpiCancelledInfo', `${summary.cancelledOrdersCount} đơn đã hủy`);
             setElText('kpiTotalCustomers', summary.totalCustomers);
 
-            // Update Secondary KPIs
+            // Cập nhật KPI phụ
             setElText('kpiTodayRevenue', formatCurrency(summary.todayRevenue));
             setElText('kpiMonthRevenue', formatCurrency(summary.monthRevenue));
             setElText('kpiPendingCount', `${summary.statusCounts.pending} đơn`);
             setElText('kpiAOV', formatCurrency(summary.aov));
 
-            // Update Sidebar Badges
+            // Cập nhật số lượng thông báo trên sidebar
             const badgeOrders = document.getElementById('badgePendingOrders');
             if (badgeOrders) {
                 badgeOrders.textContent = summary.statusCounts.pending;
                 badgeOrders.style.display = summary.statusCounts.pending > 0 ? 'inline-block' : 'none';
             }
 
-            // Check Low stock badge
+            // Kiểm tra cảnh báo nguyên liệu sắp hết
             const lowStockItems = await ReveAdminAPI.getLowStockAlerts();
             const badgeStock = document.getElementById('badgeLowStock');
             if (badgeStock) {
                 badgeStock.style.display = lowStockItems.length > 0 ? 'inline-block' : 'none';
             }
 
-            // Render Charts
+            // Vẽ các biểu đồ Chart.js
             renderDashboardCharts(charts);
 
-            // Render Recent Orders Table
+            // Danh sách đơn hàng gần đây
             const recentOrders = await ReveAdminAPI.getOrders({ status: 'all' });
             renderRecentOrdersTable(recentOrders.slice(0, 5));
 
@@ -325,7 +313,7 @@
             return;
         }
 
-        // 1. Revenue Timeline Chart
+        // 1. Biểu đồ doanh thu theo thời gian
         const ctxRev = document.getElementById('chartRevenueTimeline')?.getContext('2d');
         if (ctxRev) {
             if (state.dashboardCharts.revenue) state.dashboardCharts.revenue.destroy();
@@ -396,7 +384,7 @@
             });
         }
 
-        // 2. Order Status Doughnut Chart
+        // 2. Biểu đồ tỷ lệ trạng thái đơn hàng
         const ctxStatus = document.getElementById('chartOrderStatus')?.getContext('2d');
         if (ctxStatus) {
             if (state.dashboardCharts.status) state.dashboardCharts.status.destroy();
@@ -422,7 +410,7 @@
             });
         }
 
-        // 3. Top Products Horizontal Bar Chart
+        // 3. Biểu đồ Top món bán chạy
         const ctxTop = document.getElementById('chartTopProducts')?.getContext('2d');
         if (ctxTop) {
             if (state.dashboardCharts.topProducts) state.dashboardCharts.topProducts.destroy();
@@ -452,7 +440,7 @@
             });
         }
 
-        // 4. Category Revenue Doughnut Chart
+        // 4. Biểu đồ doanh thu theo danh mục
         const ctxCat = document.getElementById('chartCategoryRevenue')?.getContext('2d');
         if (ctxCat) {
             if (state.dashboardCharts.category) state.dashboardCharts.category.destroy();
@@ -515,7 +503,7 @@
     }
 
     // ========================================================
-    // 2. ORDER MANAGEMENT CONTROLLER
+    // 2. QUẢN LÝ ĐƠN HÀNG
     // ========================================================
     async function loadOrders() {
         try {
@@ -590,7 +578,7 @@
 
             const statusConfig = ReveAdminAPI.STATUS_MAP[order.status] || { label: order.status, badgeClass: 'badge-pending' };
 
-            // Render modal body content
+            // Nội dung modal chi tiết đơn hàng
             modalBody.innerHTML = `
                 <!-- Order Status Banner -->
                 <div class="order-sheet-header">
@@ -721,7 +709,7 @@
                 </div>
             `;
 
-            // Setup workflow buttons based on status
+            // Nút chuyển trạng thái đơn hàng theo workflow
             setupOrderModalActionButtons(order);
 
             openModal('modalOrderDetail');
@@ -737,7 +725,7 @@
 
         if (!nextBtn || !cancelBtn) return;
 
-        // Reset display
+        // Reset hiển thị
         nextBtn.style.display = 'inline-flex';
         cancelBtn.style.display = 'inline-flex';
 
@@ -909,7 +897,7 @@
     }
 
     // ========================================================
-    // 3. PRODUCT MANAGEMENT CONTROLLER
+    // 3. QUẢN LÝ SẢN PHẨM
     // ========================================================
     async function loadProducts() {
         try {
@@ -947,13 +935,13 @@
                 ? `<span style="font-size: 11.5px; color: var(--color-text-muted);">S (${formatCurrency(p.basePrice - 5000)}) | M (${formatCurrency(p.basePrice)}) | L (${formatCurrency(p.basePrice + 10000)})</span>`
                 : '<span style="color: var(--color-text-subtle); font-size: 12px;">Không có size</span>';
 
-            const imgSrc = p.images && p.images[0] ? p.images[0] : 'assets/images/product_milk_tea.jpg';
+            const imgSrc = p.image || (p.images && p.images[0]) || '/assets/Reve_logo.png';
 
             return `
                 <tr>
                     <td>
                         <div class="product-cell">
-                            <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(p.name)}" class="product-thumb" onerror="this.src='Reve_logo.png'">
+                            <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(p.name)}" class="product-thumb" onerror="this.src='/assets/Reve_logo.png'">
                             <div>
                                 <div class="product-meta-title">${escapeHtml(p.name)}</div>
                                 <div class="product-meta-sku">${escapeHtml(p.sku)}</div>
@@ -1050,7 +1038,7 @@
                 basePrice,
                 costPrice,
                 stockQuantity,
-                images: image ? [image] : ['assets/images/product_milk_tea.jpg'],
+                images: image ? [image] : ['/assets/Reve_logo.png'],
                 description
             });
 
@@ -1079,7 +1067,7 @@
     }
 
     // ========================================================
-    // 4. CUSTOMER MANAGEMENT CONTROLLER
+    // 4. QUẢN LÝ KHÁCH HÀNG
     // ========================================================
     async function loadCustomers() {
         try {
@@ -1212,7 +1200,7 @@
     }
 
     // ========================================================
-    // 5. PROMOTION & VOUCHER CONTROLLER
+    // 5. QUẢN LÝ MÃ GIẢM GIÁ & VOUCHER
     // ========================================================
     async function loadPromotions() {
         try {
@@ -1350,7 +1338,7 @@
     }
 
     // ========================================================
-    // 6. INVENTORY CONTROLLER
+    // 6. QUẢN LÝ KHO HÀNG & NGUYÊN LIỆU
     // ========================================================
     async function loadInventory() {
         try {
@@ -1361,7 +1349,7 @@
             const items = await ReveAdminAPI.getInventory({ search, type, status });
             renderInventoryTable(items);
 
-            // Check low stock alert banner
+            // Banner cảnh báo nguyên liệu sắp hết
             const lowStockItems = items.filter(i => i.stockQuantity <= i.minThreshold);
             const banner = document.getElementById('lowStockAlertBanner');
             const alertText = document.getElementById('lowStockAlertText');
@@ -1375,7 +1363,7 @@
                 }
             }
 
-            // Load movements log
+            // Lịch sử biến động kho
             const movements = await ReveAdminAPI.getStockMovements(10);
             renderMovementsTable(movements);
 
@@ -1491,7 +1479,7 @@
     }
 
     // ========================================================
-    // 7. REPORTS CONTROLLER
+    // 7. BÁO CÁO DOANH THU & XUẤT CSV
     // ========================================================
     async function loadReports() {
         try {
@@ -1504,13 +1492,13 @@
             setElText('repGrossProfit', formatCurrency(stats.summary.grossProfit));
             setElText('repProfitMargin', `Biên LN gộp: ${stats.summary.profitMargin}%`);
 
-            // Structure Breakdown
+            // Cơ cấu doanh thu
             setElText('repStructNet', formatCurrency(stats.summary.totalRevenue));
             setElText('repStructCOGS', formatCurrency(stats.summary.estimatedCOGS));
             setElText('repStructShipping', formatCurrency(stats.summary.totalShipping));
             setElText('repStructProfit', formatCurrency(stats.summary.grossProfit));
 
-            // Category Table in Reports
+            // Bảng doanh thu theo danh mục
             const tbody = document.getElementById('reportsCategoryTbody');
             if (tbody) {
                 const totalCatRev = stats.charts.categoryRevenue.values.reduce((a, b) => a + b, 0) || 1;
@@ -1533,7 +1521,7 @@
     }
 
     // ========================================================
-    // 8. SETTINGS CONTROLLER
+    // 8. CÀI ĐẶT CỬA HÀNG & NHÂN VIÊN
     // ========================================================
     async function loadSettings() {
         try {
@@ -1548,7 +1536,7 @@
                 setInputValue('settingShippingFee', settings.shippingFee || 15000);
             }
 
-            // Load Admin Users List
+            // Danh sách nhân viên quản trị
             const users = await ReveAdminAPI.getAdminUsers();
             renderAdminUsersTable(users);
         } catch (e) {
@@ -1608,7 +1596,7 @@
     }
 
     // ========================================================
-    // UI HELPERS & MODAL MANAGEMENT
+    // HÀM PHỤ TRỢ GIAO DIỆN & MODAL
     // ========================================================
     function openModal(modalId) {
         const modal = document.getElementById(modalId);
@@ -1626,7 +1614,7 @@
         }
     }
 
-    // Global Modal Backdrop Click Closer
+    // Đóng modal khi click ra ngoài vùng nền
     document.querySelectorAll('.modal-backdrop').forEach(backdrop => {
         backdrop.addEventListener('click', function (e) {
             if (e.target === this) {
@@ -1694,7 +1682,7 @@
         };
     }
 
-    // Export ReveAdminApp to global window
+    // Xuất ReveAdminApp ra global window
     window.ReveAdminApp = {
         switchTab,
         viewOrderDetail,

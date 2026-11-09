@@ -1,13 +1,13 @@
 /**
- * Main script for Reve Website
- * Handles slider, categories, uniform cards, clean popup with 1-row toppings, and Starbucks-style friendly URL routing
+ * Script chính trang chủ và thực đơn Rêve Café & Tea
+ * Xử lý slider banner, danh mục, bộ lọc, tìm kiếm và router URL thân thiện
  */
 
 let currentSlide = 0;
 let slideInterval = null;
 let activeCategory = null; // Trang chủ mặc định KHÔNG chọn trước danh mục nào
 
-// Catalog filter state: unified across all categories with Sort dropdown
+// State bộ lọc thực đơn (danh mục, sắp xếp, từ khóa)
 const catalogFilterState = {
     category: null,      // null or 'ca-phe', 'tra', 'banh-ngot', 'phu-kien-reve', etc.
     sortBy: "default",   // 'default' | 'name-asc' | 'name-desc' | 'price-asc' | 'price-desc' | 'newest'
@@ -52,11 +52,17 @@ function initBannerSlider() {
 
     function goToSlide(index) {
         slides.forEach(slide => slide.classList.remove("active"));
-        dots.forEach(dot => dot.classList.remove("active"));
+        dots.forEach(dot => {
+            dot.classList.remove("active");
+            dot.setAttribute("aria-selected", "false");
+        });
 
         currentSlide = (index + slides.length) % slides.length;
         slides[currentSlide].classList.add("active");
-        if (dots[currentSlide]) dots[currentSlide].classList.add("active");
+        if (dots[currentSlide]) {
+            dots[currentSlide].classList.add("active");
+            dots[currentSlide].setAttribute("aria-selected", "true");
+        }
     }
 
     function nextSlide() {
@@ -72,7 +78,26 @@ function initBannerSlider() {
 
     dots.forEach((dot, idx) => {
         dot.addEventListener("click", () => goToSlide(idx));
+        dot.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                goToSlide(idx);
+            }
+        });
     });
+
+    // Điều khiển bằng phím mũi tên khi người dùng focus vào slider
+    if (sliderContainer) {
+        sliderContainer.addEventListener("keydown", (e) => {
+            if (e.key === "ArrowLeft") {
+                e.preventDefault();
+                prevSlide();
+            } else if (e.key === "ArrowRight") {
+                e.preventDefault();
+                nextSlide();
+            }
+        });
+    }
 
     function startAutoSlide() {
         stopAutoSlide();
@@ -86,6 +111,8 @@ function initBannerSlider() {
     if (sliderContainer) {
         sliderContainer.addEventListener("mouseenter", stopAutoSlide);
         sliderContainer.addEventListener("mouseleave", startAutoSlide);
+        sliderContainer.addEventListener("focusin", stopAutoSlide);
+        sliderContainer.addEventListener("focusout", startAutoSlide);
     }
 
     startAutoSlide();
@@ -139,7 +166,7 @@ function selectCategory(catId, scroll = true) {
     activeCategory = catId;
     catalogFilterState.category = catId;
 
-    // Reset search keyword on category switch so no products are hidden
+    // Chuyển danh mục thì xóa từ khóa tìm kiếm để không sót món
     catalogFilterState.keyword = "";
 
     const headerSearchInput = document.getElementById("headerSearchInput");
@@ -231,7 +258,7 @@ function renderMainProducts(category) {
     const container = document.getElementById("mainProductGrid");
     if (!container) return;
 
-    // Filter and sort products using data layer filterAndSortProducts
+    // Lọc và sắp xếp sản phẩm theo tiêu chí hiện tại
     const filteredProducts = typeof filterAndSortProducts === 'function'
         ? filterAndSortProducts({
             category: catalogFilterState.category,
@@ -240,10 +267,10 @@ function renderMainProducts(category) {
         })
         : (catalogFilterState.category ? getProductsByCategory(catalogFilterState.category) : PRODUCTS);
 
-    // Update section title & count badge
+    // Cập nhật tiêu đề khu vực và số lượng món
     updateCatalogTitleAndBadge(filteredProducts.length);
 
-    // Sync Sort Select value
+    // Đồng bộ giá trị dropdown sắp xếp
     const sortSelect = document.getElementById("catalogSortSelect");
     if (sortSelect) {
         sortSelect.value = catalogFilterState.sortBy || "default";
@@ -376,7 +403,7 @@ function escapeHTML(str) {
 function syncCatalogStateFromUrl() {
     const params = new URLSearchParams(window.location.search);
 
-    // 1. Category from query param (?cat=...)
+    // Lấy danh mục từ query param (?cat=...)
     const catParam = params.get("cat");
     if (catParam) {
         const canonicalCat = catParam === "binh-giu-nhiet" ? "phu-kien-reve" : catParam;
@@ -386,7 +413,7 @@ function syncCatalogStateFromUrl() {
         }
     }
 
-    // 2. Sort (?sort=...)
+    // Lấy kiểu sắp xếp (?sort=...)
     const sortParam = params.get("sort");
     const validSorts = ["default", "name-asc", "name-desc", "price-asc", "price-desc", "newest"];
     if (sortParam && validSorts.includes(sortParam)) {
@@ -395,7 +422,7 @@ function syncCatalogStateFromUrl() {
         catalogFilterState.sortBy = "default";
     }
 
-    // 3. Keyword (?q=... or legacy ?search=...)
+    // Lấy từ khóa tìm kiếm (?q=...)
     const qParam = params.get("q") || params.get("search");
     if (qParam) {
         catalogFilterState.keyword = qParam;
@@ -413,13 +440,13 @@ function updateCatalogUrlParams(push = false) {
     const pathname = window.location.pathname;
     const hasCategoryInPath = (pathname.startsWith('/thuc-don/') && pathname !== '/thuc-don/') || pathname.startsWith('/phu-kien-reve');
 
-    // Clean up old / unused parameters
+    // Dọn param cũ không dùng
     params.delete("type");
     params.delete("col");
     params.delete("price");
     params.delete("search");
 
-    // Category
+    // Danh mục
     if (catalogFilterState.category && catalogFilterState.category !== "all") {
         if (!hasCategoryInPath) {
             params.set("cat", catalogFilterState.category);
@@ -430,14 +457,14 @@ function updateCatalogUrlParams(push = false) {
         params.delete("cat");
     }
 
-    // Sort
+    // Sắp xếp
     if (catalogFilterState.sortBy && catalogFilterState.sortBy !== "default") {
         params.set("sort", catalogFilterState.sortBy);
     } else {
         params.delete("sort");
     }
 
-    // Keyword
+    // Từ khóa
     if (catalogFilterState.keyword && catalogFilterState.keyword.trim()) {
         params.set("q", catalogFilterState.keyword.trim());
     } else {
@@ -691,7 +718,7 @@ function checkAuthHeader() {
      /dang-nhap/ -> Login
    ========================================================================== */
 function initRouter() {
-    // Intercept client clicks on internal routes
+    // Bắt sự kiện click để điều hướng client-side router
     document.addEventListener("click", (e) => {
         const link = e.target.closest("a");
         if (!link) return;
@@ -699,24 +726,24 @@ function initRouter() {
         const href = link.getAttribute("href");
         if (!href || href.startsWith("#") || href.startsWith("javascript:") || href.startsWith("http")) return;
 
-        // If route is external full-page route: /gio-hang/, /thanh-toan/, /dang-nhap/, /dang-ky/, /tai-khoan/
+        // Các route trang riêng biệt: chuyển trang bình thường
         if (href.startsWith("/gio-hang") || href.startsWith("/thanh-toan") || href.startsWith("/dang-nhap") || href.startsWith("/dang-ky") || href.startsWith("/tai-khoan")) {
             return; // Let standard navigation handle full page transitions
         }
 
-        // SPA routes on index.html: /, /thuc-don, /thuc-don/:slug, /san-pham/:slug, /phu-kien-reve, /phu-kien-reve/:slug
+        // Các route SPA trên trang chủ: cập nhật URL không tải lại trang
         if (href === "/" || href.startsWith("/thuc-don") || href.startsWith("/san-pham") || href.startsWith("/phu-kien-reve")) {
             e.preventDefault();
             navigateTo(href);
         }
     });
 
-    // Handle Back / Forward browser navigation
+    // Xử lý nút Back / Forward của trình duyệt
     window.addEventListener("popstate", () => {
         handleRoute(window.location.pathname);
     });
 
-    // Handle current route on page load
+    // Xử lý route khi vừa tải trang
     handleRoute(window.location.pathname);
 }
 
@@ -780,7 +807,7 @@ function updateNavActive(targetPath) {
 function handleRoute(rawPath) {
     let cleanPath = (rawPath || window.location.pathname).replace(/\/+$/, '') || '/';
 
-    // 1. Product detail route: /san-pham/:slug
+    // Chi tiết món: /san-pham/:slug
     if (cleanPath.startsWith('/san-pham/')) {
         const slug = cleanPath.replace('/san-pham/', '').split('/')[0];
         const product = getProductBySlug(slug);
@@ -793,7 +820,7 @@ function handleRoute(rawPath) {
         }
     }
 
-    // 1b. Accessory direct product route: /phu-kien-reve/:slug
+    // Chi tiết phụ kiện: /phu-kien-reve/:slug
     if (cleanPath.startsWith('/phu-kien-reve/') && cleanPath !== '/phu-kien-reve') {
         const slug = cleanPath.replace('/phu-kien-reve/', '').split('/')[0];
         const product = getProductBySlug(slug);
@@ -806,7 +833,7 @@ function handleRoute(rawPath) {
         }
     }
 
-    // Close modal if route is not product detail
+    // Đóng modal nếu route không phải xem chi tiết
     const modal = document.getElementById("quickViewModal");
     if (modal && modal.classList.contains("active")) {
         closeQuickView(false);
@@ -814,14 +841,14 @@ function handleRoute(rawPath) {
 
     syncCatalogStateFromUrl();
 
-    // 2a. Accessory catalog route: /phu-kien-reve
+    // Danh mục phụ kiện: /phu-kien-reve
     if (cleanPath === '/phu-kien-reve' || cleanPath === '/thuc-don/phu-kien-reve') {
         selectCategory('phu-kien-reve', false);
         updateNavActive('/phu-kien-reve/');
         return;
     }
 
-    // 2. Category route: /thuc-don/:catSlug
+    // Danh mục thực đơn: /thuc-don/:catSlug
     if (cleanPath.startsWith('/thuc-don/')) {
         const catSlug = cleanPath.replace('/thuc-don/', '').split('/')[0];
         if (catSlug === 'phu-kien-reve' || catSlug === 'binh-giu-nhiet') {
@@ -837,14 +864,14 @@ function handleRoute(rawPath) {
         }
     }
 
-    // 3. /thuc-don (All menu items, or category from ?cat=...)
+    // Toàn bộ thực đơn: /thuc-don
     if (cleanPath === '/thuc-don') {
         selectCategory(catalogFilterState.category, false);
         updateNavActive('/thuc-don/');
         return;
     }
 
-    // 4. Root / (Trang chủ: NO category selected by default unless specified by URL)
+    // Trang chủ: / (mặc định hiện tất cả)
     if (cleanPath === '/' || cleanPath === '') {
         selectCategory(catalogFilterState.category, false);
         updateNavActive('/');

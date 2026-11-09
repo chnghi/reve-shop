@@ -1,7 +1,7 @@
 /**
- * RÊVE FRENCH CAFÉ & TEA - CHECKOUT SCRIPT (checkout.js)
- * Quản lý quy trình đặt hàng, áp dụng phí giao hàng cố định 15.000đ cho mỗi đơn,
- * kiểm tra các mã giảm giá REVE30 và REVE50K, và lưu đơn hàng vào localStorage (reve_orders).
+ * Xử lý trang thanh toán và đặt hàng (/thanh-toan/)
+ * Phí ship cố định 15.000đ, hỗ trợ voucher REVE30, REVE50K
+ * Lưu đơn hàng vào localStorage (reve_orders)
  */
 
 // Trạng thái đơn hàng hiện tại
@@ -109,7 +109,7 @@ function renderCheckoutItemsPreview() {
 
         return `
             <div class="checkout-item-preview">
-                <img src="${item.image}" alt="${escapeHtml(item.name)}" class="checkout-item-thumb" onerror="this.src='assets/images/milktea_hero.jpg'">
+                <img src="${item.image}" alt="${escapeHtml(item.name)}" class="checkout-item-thumb" onerror="this.src='/assets/Reve_logo.png'">
                 <div class="checkout-item-info">
                     <div class="checkout-item-name">${escapeHtml(item.name)} <span style="color: var(--color-text-muted); font-weight: normal;">× ${item.quantity}</span></div>
                     ${optStr ? `<div class="checkout-item-sub">${optStr}</div>` : ''}
@@ -278,7 +278,7 @@ function handlePlaceOrder(e) {
     const currentUser = getLoggedInUser();
     const email = currentUser && currentUser.email ? currentUser.email : null;
 
-    // Validation
+    // Kiểm tra thông tin người nhận
     let isValid = true;
 
     if (!name) {
@@ -311,10 +311,10 @@ function handlePlaceOrder(e) {
     const finalShippingFee = checkoutState.shippingFee; // 15.000đ
     const finalTotal = Math.max(0, subtotal + finalShippingFee - checkoutState.discountAmount);
 
-    // Tạo mã đơn hàng chuẩn định dạng đồ án
+    // Tạo mã đơn hàng
     const orderCode = 'REV-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + Math.floor(1000 + Math.random() * 9000);
 
-    // Payload đơn hàng
+    // Dữ liệu đơn hàng
     const orderPayload = {
         orderCode: orderCode,
         customerName: name,
@@ -336,7 +336,7 @@ function handlePlaceOrder(e) {
 
     console.log('Đơn hàng mới tạo:', orderPayload);
 
-    // Lưu vào lịch sử đơn hàng reve_orders trong localStorage
+    // Lưu đơn hàng vào localStorage
     try {
         const existingOrders = JSON.parse(localStorage.getItem('reve_orders') || '[]');
         existingOrders.unshift(orderPayload);
@@ -345,10 +345,10 @@ function handlePlaceOrder(e) {
         console.error('Lỗi lưu đơn hàng vào localStorage:', e);
     }
 
-    // Hiển thị modal đặt hàng thành công
+    // Mở modal đặt hàng thành công
     showOrderSuccessModal(orderPayload);
 
-    // Xóa giỏ hàng sau khi đặt thành công
+    // Đặt hàng xong thì dọn sạch giỏ hàng
     clearCart();
 }
 

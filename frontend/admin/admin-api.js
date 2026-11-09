@@ -1,12 +1,12 @@
 /**
- * Rêve Café & Tea - Admin API & Data Service Layer
- * Designed for Spring Boot 3 & MySQL REST API Compatibility
+ * Lớp API & dịch vụ dữ liệu cho trang Admin Rêve Café & Tea
+ * Cấu trúc tương thích REST API Spring Boot 3 & MySQL
  */
 
 (function () {
     'use strict';
 
-    // Storage Keys
+    // Khóa lưu trữ trong localStorage
     const STORAGE_KEYS = {
         ORDERS: 'reve_orders',
         PRODUCTS: 'reve_admin_products',
@@ -19,7 +19,7 @@
         CURRENT_ADMIN: 'reve_admin_current_user'
     };
 
-    // Standard Order Status Workflow
+    // Quy trình trạng thái đơn hàng chuẩn
     const ORDER_STATUSES = [
         'Chờ xác nhận',
         'Đã xác nhận',
@@ -29,7 +29,7 @@
         'Đã hủy'
     ];
 
-    // Status styling mappings
+    // Định dạng màu sắc và nhãn theo trạng thái
     const STATUS_MAP = {
         'Chờ xác nhận': { label: 'Chờ xác nhận', badgeClass: 'badge-pending', color: '#B26A00', bg: '#FFF8E1' },
         'Đang xử lý': { label: 'Đang xử lý', badgeClass: 'badge-pending', color: '#B26A00', bg: '#FFF8E1' },
@@ -40,11 +40,9 @@
         'Đã hủy': { label: 'Đã hủy', badgeClass: 'badge-cancelled', color: '#C62828', bg: '#FFEBEE' }
     };
 
-    /**
-     * Initial Seed Data Generators
-     */
+    // Tạo dữ liệu mẫu ban đầu
     function seedInitialData() {
-        // 1. Admin Users
+        // 1. Tài khoản nhân viên / quản trị viên
         if (!localStorage.getItem(STORAGE_KEYS.ADMIN_USERS)) {
             const adminUsers = [
                 {
@@ -84,7 +82,7 @@
             localStorage.setItem(STORAGE_KEYS.ADMIN_USERS, JSON.stringify(adminUsers));
         }
 
-        // 2. Settings
+        // 2. Cấu hình cửa hàng
         if (!localStorage.getItem(STORAGE_KEYS.SETTINGS)) {
             const defaultSettings = {
                 storeName: 'Rêve Café & Tea',
@@ -102,7 +100,7 @@
             localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(defaultSettings));
         }
 
-        // 3. Products Seed (Import from PRODUCTS if available or full realistic catalog)
+        // 3. Dữ liệu sản phẩm mẫu (đồng bộ từ PRODUCTS)
         const ADMIN_CATALOG_VERSION_KEY = 'reve_admin_catalog_v2';
         const storedAdminProducts = localStorage.getItem(STORAGE_KEYS.PRODUCTS);
         if (!storedAdminProducts || localStorage.getItem(ADMIN_CATALOG_VERSION_KEY) !== 'v2_47_products') {
@@ -160,7 +158,7 @@
             localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(adminProducts));
         }
 
-        // 4. Vouchers Seed
+        // 4. Danh sách mã giảm giá mẫu
         if (!localStorage.getItem(STORAGE_KEYS.VOUCHERS)) {
             const initialVouchers = [
                 {
@@ -257,7 +255,7 @@
             localStorage.setItem(STORAGE_KEYS.VOUCHERS, JSON.stringify(initialVouchers));
         }
 
-        // 5. Inventory & Materials Seed
+        // 5. Quản lý kho & nguyên vật liệu
         if (!localStorage.getItem(STORAGE_KEYS.INVENTORY)) {
             const initialInventory = [
                 {
@@ -407,7 +405,7 @@
             localStorage.setItem(STORAGE_KEYS.INVENTORY, JSON.stringify(initialInventory));
         }
 
-        // 6. Stock Movements History
+        // 6. Lịch sử nhập / xuất kho
         if (!localStorage.getItem(STORAGE_KEYS.MOVEMENTS)) {
             const initialMovements = [
                 {
@@ -456,7 +454,7 @@
             localStorage.setItem(STORAGE_KEYS.MOVEMENTS, JSON.stringify(initialMovements));
         }
 
-        // 7. Customers Seed
+        // 7. Dữ liệu khách hàng mẫu
         if (!localStorage.getItem(STORAGE_KEYS.CUSTOMERS)) {
             const initialCustomers = [
                 {
@@ -528,7 +526,7 @@
             localStorage.setItem(STORAGE_KEYS.CUSTOMERS, JSON.stringify(initialCustomers));
         }
 
-        // 8. Orders Seed (Merge with reve_orders if already present or seed realistic order histories)
+        // 8. Dữ liệu đơn hàng mẫu (kết hợp với reve_orders của khách)
         let existingOrders = [];
         try {
             existingOrders = JSON.parse(localStorage.getItem(STORAGE_KEYS.ORDERS) || '[]');
@@ -718,7 +716,7 @@
                 }
             ];
 
-            // Prepend new orders to preserve user orders
+            // Đưa đơn mới lên đầu danh sách
             const merged = [...existingOrders];
             sampleOrders.forEach(so => {
                 if (!merged.some(o => o.orderCode === so.orderCode)) {
@@ -729,16 +727,12 @@
         }
     }
 
-    // Initialize data immediately
+    // Nạp dữ liệu vào localStorage ngay khi chạy
     seedInitialData();
 
-    /**
-     * ReveAdminAPI Service Definition
-     */
+    // Định nghĩa service ReveAdminAPI
     const ReveAdminAPI = {
-        /**
-         * 1. AUTHENTICATION SERVICES
-         */
+        // 1. DỊCH VỤ XÁC THỰC & ĐĂNG NHẬP
         login: async function (username, password) {
             await simulateNetworkDelay(250);
             const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.ADMIN_USERS) || '[]');
@@ -792,44 +786,42 @@
             return current;
         },
 
-        /**
-         * 2. DASHBOARD & KPIS SERVICES
-         */
+        // 2. DỊCH VỤ DASHBOARD & CHỈ SỐ KPI
         getDashboardStats: async function (dateRange = 'month') {
             await simulateNetworkDelay(200);
             const orders = JSON.parse(localStorage.getItem(STORAGE_KEYS.ORDERS) || '[]');
             const products = JSON.parse(localStorage.getItem(STORAGE_KEYS.PRODUCTS) || '[]');
             const customers = JSON.parse(localStorage.getItem(STORAGE_KEYS.CUSTOMERS) || '[]');
 
-            // Filter orders according to range
+            // Lọc đơn theo khoảng thời gian
             const filteredOrders = filterOrdersByRange(orders, dateRange);
 
-            // Valid non-cancelled orders for financial metrics
+            // Lọc đơn hợp lệ (bỏ qua đơn đã hủy) để tính doanh thu
             const nonCancelled = filteredOrders.filter(o => o.status !== 'Đã hủy');
             const cancelledOrders = filteredOrders.filter(o => o.status === 'Đã hủy');
 
-            // Total revenue = sum of totalPayment for non-cancelled orders
+            // Tổng doanh thu = tổng số tiền thanh toán của các đơn hợp lệ
             const totalRevenue = nonCancelled.reduce((acc, o) => acc + (Number(o.totalPayment) || 0), 0);
             const totalSubtotal = nonCancelled.reduce((acc, o) => acc + (Number(o.subtotal) || 0), 0);
             const totalDiscount = nonCancelled.reduce((acc, o) => acc + (Number(o.discountAmount) || 0), 0);
             const totalShipping = nonCancelled.reduce((acc, o) => acc + (Number(o.shippingFee) || 0), 0);
 
-            // Estimate COGS (Giá vốn ước tính ~ 42% subtotal)
+            // Ước tính giá vốn hàng bán (COGS ~ 42% tiền hàng)
             const estimatedCOGS = Math.round(totalSubtotal * 0.42);
             const grossProfit = Math.max(0, totalRevenue - estimatedCOGS);
             const profitMargin = totalRevenue > 0 ? ((grossProfit / totalRevenue) * 100).toFixed(1) : 0;
 
-            // Today's revenue calculation
+            // Doanh thu trong ngày hôm nay
             const todayStr = new Date().toISOString().slice(0, 10);
             const todayOrders = orders.filter(o => o.status !== 'Đã hủy' && (o.createdAt || '').slice(0, 10) === todayStr);
             const todayRevenue = todayOrders.reduce((acc, o) => acc + (Number(o.totalPayment) || 0), 0);
 
-            // This month revenue calculation
+            // Doanh thu trong tháng này
             const thisMonthStr = new Date().toISOString().slice(0, 7);
             const monthOrders = orders.filter(o => o.status !== 'Đã hủy' && (o.createdAt || '').slice(0, 7) === thisMonthStr);
             const monthRevenue = monthOrders.reduce((acc, o) => acc + (Number(o.totalPayment) || 0), 0);
 
-            // Orders by status
+            // Đếm số lượng đơn theo từng trạng thái
             const statusCounts = {
                 pending: filteredOrders.filter(o => o.status === 'Chờ xác nhận' || o.status === 'Đang xử lý').length,
                 confirmed: filteredOrders.filter(o => o.status === 'Đã xác nhận').length,
@@ -839,16 +831,16 @@
                 cancelled: cancelledOrders.length
             };
 
-            // AOV (Average Order Value)
+            // Giá trị trung bình mỗi đơn (AOV)
             const aov = nonCancelled.length > 0 ? Math.round(totalRevenue / nonCancelled.length) : 0;
 
-            // Chart Data: Revenue & Orders over time
+            // Dữ liệu biểu đồ doanh thu & đơn hàng theo thời gian
             const timeSeries = generateTimeSeriesData(nonCancelled, dateRange);
 
-            // Chart Data: Top 10 Best-Selling Products
+            // Dữ liệu biểu đồ Top 10 món bán chạy
             const topProducts = calculateTopSellingProducts(nonCancelled, products);
 
-            // Chart Data: Revenue by Category
+            // Dữ liệu biểu đồ doanh thu theo danh mục
             const categoryRevenue = calculateCategoryRevenue(nonCancelled, products);
 
             return {
@@ -889,14 +881,12 @@
             };
         },
 
-        /**
-         * 3. ORDER MANAGEMENT SERVICES
-         */
+        // 3. DỊCH VỤ QUẢN LÝ ĐƠN HÀNG
         getOrders: async function (filters = {}) {
             await simulateNetworkDelay(150);
             let orders = JSON.parse(localStorage.getItem(STORAGE_KEYS.ORDERS) || '[]');
 
-            // Filter by search query (orderCode, customerName, phone)
+            // Tìm kiếm theo mã đơn, tên khách hoặc số điện thoại
             if (filters.search) {
                 const s = filters.search.toLowerCase().trim();
                 orders = orders.filter(o =>
@@ -906,7 +896,7 @@
                 );
             }
 
-            // Filter by status tab
+            // Lọc theo tab trạng thái
             if (filters.status && filters.status !== 'all') {
                 if (filters.status === 'Chờ xác nhận') {
                     orders = orders.filter(o => o.status === 'Chờ xác nhận' || o.status === 'Đang xử lý');
@@ -915,12 +905,12 @@
                 }
             }
 
-            // Filter by payment method
+            // Lọc theo phương thức thanh toán
             if (filters.paymentMethod && filters.paymentMethod !== 'all') {
                 orders = orders.filter(o => o.paymentMethod === filters.paymentMethod);
             }
 
-            // Sort: newest first
+            // Sắp xếp: đơn mới nhất lên đầu
             orders.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
             return orders;
@@ -948,7 +938,7 @@
             orders[index].status = newStatus;
             orders[index].updatedAt = new Date().toISOString();
 
-            // Append timeline audit event
+            // Ghi log lịch sử thay đổi trạng thái đơn
             if (!orders[index].timeline) {
                 orders[index].timeline = [
                     { time: orders[index].createdAt, action: 'Đặt hàng thành công', note: 'Đơn hàng được khởi tạo trên website' }
@@ -993,14 +983,12 @@
             return orders[index];
         },
 
-        /**
-         * 4. PRODUCT MANAGEMENT SERVICES
-         */
+        // 4. DỊCH VỤ QUẢN LÝ SẢN PHẨM
         getProducts: async function (filters = {}) {
             await simulateNetworkDelay(150);
             let products = JSON.parse(localStorage.getItem(STORAGE_KEYS.PRODUCTS) || '[]');
 
-            // Filter by search
+            // Tìm theo tên món hoặc mã SKU
             if (filters.search) {
                 const s = filters.search.toLowerCase().trim();
                 products = products.filter(p =>
@@ -1009,17 +997,17 @@
                 );
             }
 
-            // Filter by category
+            // Lọc theo danh mục
             if (filters.category && filters.category !== 'all') {
                 products = products.filter(p => p.category === filters.category);
             }
 
-            // Filter by status
+            // Lọc theo trạng thái kinh doanh
             if (filters.status && filters.status !== 'all') {
                 products = products.filter(p => p.status === filters.status);
             }
 
-            // Sorting
+            // Sắp xếp sản phẩm
             if (filters.sort) {
                 switch (filters.sort) {
                     case 'price_asc':
@@ -1048,7 +1036,7 @@
             await simulateNetworkDelay(250);
             const products = JSON.parse(localStorage.getItem(STORAGE_KEYS.PRODUCTS) || '[]');
 
-            // Validation
+            // Kiểm tra dữ liệu hợp lệ
             if (!productData.name || !productData.name.trim()) {
                 throw new Error('Tên sản phẩm không được để trống.');
             }
@@ -1059,11 +1047,11 @@
                 throw new Error('Vui lòng chọn danh mục cho sản phẩm.');
             }
 
-            // Determine if drink
+            // Nhận diện nếu là nhóm đồ uống
             const isDrink = productData.category === 'ca-phe' || productData.category === 'tra';
 
             if (productData.id) {
-                // Update
+                // Cập nhật món đã có
                 const index = products.findIndex(p => p.id === Number(productData.id));
                 if (index === -1) throw new Error('Không tìm thấy sản phẩm để cập nhật.');
 
@@ -1080,11 +1068,11 @@
                 localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(products));
                 return products[index];
             } else {
-                // Create
+                // Tạo món mới
                 const newId = products.length > 0 ? Math.max(...products.map(p => p.id || 0)) + 1 : 1;
                 const newSku = productData.sku ? productData.sku.trim().toUpperCase() : `REV-PRD-${String(newId).padStart(3, '0')}`;
 
-                // Check SKU uniqueness
+                // Kiểm tra mã SKU không được trùng
                 if (products.some(p => p.sku === newSku)) {
                     throw new Error(`Mã SKU "${newSku}" đã tồn tại trên hệ thống.`);
                 }
@@ -1131,9 +1119,7 @@
             return deleted;
         },
 
-        /**
-         * 5. CUSTOMER MANAGEMENT SERVICES
-         */
+        // 5. DỊCH VỤ QUẢN LÝ KHÁCH HÀNG
         getCustomers: async function (filters = {}) {
             await simulateNetworkDelay(150);
             let customers = JSON.parse(localStorage.getItem(STORAGE_KEYS.CUSTOMERS) || '[]');
@@ -1160,7 +1146,7 @@
             const customer = customers.find(c => c.id === Number(id));
             if (!customer) throw new Error('Không tìm thấy khách hàng.');
 
-            // Fetch order history for this customer by phone or email
+            // Lấy lịch sử đơn hàng của khách theo số điện thoại hoặc email
             const allOrders = JSON.parse(localStorage.getItem(STORAGE_KEYS.ORDERS) || '[]');
             const customerOrders = allOrders.filter(o =>
                 (customer.phone && o.customerPhone === customer.phone) ||
@@ -1185,9 +1171,7 @@
             return customers[index];
         },
 
-        /**
-         * 6. PROMOTION & VOUCHER SERVICES
-         */
+        // 6. DỊCH VỤ MÃ GIẢM GIÁ & VOUCHER
         getPromotions: async function (filters = {}) {
             await simulateNetworkDelay(150);
             let vouchers = JSON.parse(localStorage.getItem(STORAGE_KEYS.VOUCHERS) || '[]');
@@ -1221,7 +1205,7 @@
             const cleanCode = promoData.code.trim().toUpperCase();
 
             if (promoData.id) {
-                // Update
+                // Cập nhật món đã có
                 const index = vouchers.findIndex(v => v.id === Number(promoData.id));
                 if (index === -1) throw new Error('Không tìm thấy khuyến mãi để cập nhật.');
 
@@ -1238,7 +1222,7 @@
                 localStorage.setItem(STORAGE_KEYS.VOUCHERS, JSON.stringify(vouchers));
                 return vouchers[index];
             } else {
-                // Check code uniqueness
+                // Kiểm tra mã voucher không được trùng
                 if (vouchers.some(v => v.code === cleanCode)) {
                     throw new Error(`Mã khuyến mãi "${cleanCode}" đã tồn tại.`);
                 }
@@ -1292,9 +1276,7 @@
             return vouchers[index];
         },
 
-        /**
-         * 7. INVENTORY & STOCK SERVICES
-         */
+        // 7. DỊCH VỤ KHO HÀNG & NGUYÊN LIỆU
         getInventory: async function (filters = {}) {
             await simulateNetworkDelay(150);
             let items = JSON.parse(localStorage.getItem(STORAGE_KEYS.INVENTORY) || '[]');
@@ -1349,7 +1331,7 @@
             currentItem.status = currentItem.stockQuantity <= currentItem.minThreshold ? 'LOW_STOCK' : 'IN_STOCK';
             if (currentItem.stockQuantity === 0) currentItem.status = 'OUT_OF_STOCK';
 
-            // Record movement log
+            // Ghi nhận biến động tồn kho
             const current = ReveAdminAPI.getCurrentAdmin() || { fullName: 'Admin' };
             const movementRecord = {
                 id: 'MOV-' + Math.floor(1000 + Math.random() * 9000),
@@ -1387,9 +1369,7 @@
             return inventory.filter(i => i.stockQuantity <= i.minThreshold);
         },
 
-        /**
-         * 8. REPORTS & CSV EXPORT
-         */
+        // 8. BÁO CÁO & XUẤT FILE CSV
         getReportsData: async function (dateRange = 'month') {
             await simulateNetworkDelay(200);
             const stats = await this.getDashboardStats(dateRange);
@@ -1448,7 +1428,7 @@
                 });
             }
 
-            // Download trigger
+            // Kích hoạt tải file CSV về máy
             const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
@@ -1459,9 +1439,7 @@
             document.body.removeChild(link);
         },
 
-        /**
-         * 9. SETTINGS & STAFF MANAGEMENT
-         */
+        // 9. CÀI ĐẶT CỬA HÀNG & NHÂN VIÊN
         getSettings: async function () {
             await simulateNetworkDelay(100);
             return JSON.parse(localStorage.getItem(STORAGE_KEYS.SETTINGS) || '{}');
@@ -1492,7 +1470,7 @@
             }
 
             if (userData.id) {
-                // Update
+                // Cập nhật món đã có
                 const index = users.findIndex(u => u.id === Number(userData.id));
                 if (index === -1) throw new Error('Không tìm thấy tài khoản nhân viên.');
                 users[index] = {
@@ -1504,7 +1482,7 @@
                 localStorage.setItem(STORAGE_KEYS.ADMIN_USERS, JSON.stringify(users));
                 return users[index];
             } else {
-                // Create
+                // Tạo món mới
                 if (users.some(u => u.username === userData.username.trim())) {
                     throw new Error(`Tên đăng nhập "${userData.username}" đã tồn tại.`);
                 }
@@ -1526,14 +1504,12 @@
             }
         },
 
-        // Helper Constants Export
+        // Xuất các hằng số phụ trợ
         STATUS_MAP,
         ORDER_STATUSES
     };
 
-    /**
-     * Internal Helpers
-     */
+    // Các hàm phụ trợ nội bộ
     function simulateNetworkDelay(ms) {
         return new Promise(resolve => setTimeout(resolve, ms));
     }
@@ -1585,7 +1561,7 @@
                     return orderTime >= startOfYear;
                 }
                 default:
-                    // If custom range format "from_YYYY-MM-DD_to_YYYY-MM-DD"
+                    // Xử lý khoảng ngày tùy chọn dạng from_YYYY-MM-DD_to_YYYY-MM-DD
                     if (dateRange.includes('_to_')) {
                         const parts = dateRange.split('_to_');
                         const fromTime = new Date(parts[0].replace('from_', '')).getTime();
@@ -1598,11 +1574,11 @@
     }
 
     function generateTimeSeriesData(nonCancelledOrders, dateRange) {
-        // Group by day for the last 7-30 days
+        // Gom nhóm theo ngày cho khoảng thời gian 7 - 30 ngày
         const daysMap = {};
         const countMap = {};
 
-        // Prepare past 7 intervals as default
+        // Mặc định chuẩn bị 7 khoảng mốc thời gian gần nhất
         const count = dateRange === '30days' || dateRange === 'month' ? 14 : 7;
         const now = new Date();
 
@@ -1646,7 +1622,7 @@
             });
         });
 
-        // Top 10 sorted by quantity sold
+        // Top 10 món sắp xếp theo số lượng đã bán
         const list = Object.values(map);
         list.sort((a, b) => b.quantity - a.quantity);
         const top10 = list.slice(0, 10);
@@ -1689,7 +1665,7 @@
         return { labels, values };
     }
 
-    // Attach to global window
+    // Gắn ReveAdminAPI vào global window
     window.ReveAdminAPI = ReveAdminAPI;
 
 })();

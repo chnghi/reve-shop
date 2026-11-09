@@ -1,6 +1,5 @@
 """
-RÊVE FRENCH CAFÉ & TEA - DEV SERVER RUNNER
-Forwarder calling tools/server.py
+Chạy dev server thông qua tools/server.py
 """
 import sys
 import os

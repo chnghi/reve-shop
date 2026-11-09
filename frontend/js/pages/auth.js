@@ -1,15 +1,14 @@
 /**
- * RÊVE FRENCH CAFÉ & TEA - AUTHENTICATION SCRIPT (auth.js)
- * Quản lý xác thực người dùng, kiểm tra biểu mẫu (Validation)
- * Sẵn sàng kết nối Spring Boot REST API:
+ * Xử lý xác thực người dùng: đăng nhập, đăng ký, đăng xuất
+ * Sẵn sàng kết nối REST API Spring Boot:
  *   - POST /api/v1/auth/login
  *   - POST /api/v1/auth/register
  */
 
-// Key lưu trữ thông tin phiên người dùng trong sessionStorage
+// Key lưu phiên đăng nhập trong sessionStorage
 const AUTH_STORAGE_KEY = 'reve_user';
 
-// Mock users phục vụ demo chạy độc lập frontend
+// Tài khoản mẫu phục vụ test frontend độc lập
 const MOCK_REGISTERED_USERS = [
     {
         name: 'Nguyễn Minh Quân',
@@ -25,7 +24,7 @@ const MOCK_REGISTERED_USERS = [
     }
 ];
 
-// Khởi tạo kiểm tra xác thực khi tải trang
+// Kiểm tra trạng thái đăng nhập khi vào trang
 document.addEventListener('DOMContentLoaded', () => {
     initAuthForms();
     updateGlobalAuthUI();
@@ -55,7 +54,7 @@ function updateGlobalAuthUI() {
 
     accountWraps.forEach(accountWrap => {
         if (user && user.name) {
-            // Người dùng đã đăng nhập: bấm vào mở trang /tai-khoan/
+            // Đã đăng nhập: bấm vào mở trang tài khoản
             accountWrap.href = '/tai-khoan/';
             accountWrap.onclick = null;
             accountWrap.title = `Tài khoản: ${user.name}`;
@@ -71,7 +70,7 @@ function updateGlobalAuthUI() {
                 </div>
             `;
         } else {
-            // Chưa đăng nhập: bấm vào chuyển đến trang /dang-nhap/
+            // Chưa đăng nhập: bấm vào chuyển sang trang đăng nhập
             accountWrap.href = '/dang-nhap/';
             accountWrap.onclick = null;
             accountWrap.title = 'Tài khoản khách hàng';
@@ -100,13 +99,13 @@ function logoutUser() {
  * Khởi tạo sự kiện cho các form đăng nhập và đăng ký
  */
 function initAuthForms() {
-    // 1. Form Đăng nhập
+    // Form đăng nhập
     const loginForm = document.getElementById('reveLoginForm');
     if (loginForm) {
         loginForm.addEventListener('submit', handleLoginSubmit);
     }
 
-    // 2. Form Đăng ký
+    // Form đăng ký
     const registerForm = document.getElementById('reveRegisterForm');
     if (registerForm) {
         registerForm.addEventListener('submit', handleRegisterSubmit);
@@ -128,7 +127,7 @@ async function handleLoginSubmit(e) {
 
     let isValid = true;
 
-    // Validate email/phone
+    // Kiểm tra email hoặc số điện thoại
     if (!email) {
         setFieldError('loginEmail', 'Vui lòng nhập email hoặc số điện thoại');
         isValid = false;
@@ -142,7 +141,7 @@ async function handleLoginSubmit(e) {
         clearFieldError('loginEmail');
     }
 
-    // Validate password
+    // Kiểm tra mật khẩu
     if (!password) {
         setFieldError('loginPassword', 'Vui lòng nhập mật khẩu');
         isValid = false;
@@ -155,7 +154,7 @@ async function handleLoginSubmit(e) {
 
     if (!isValid) return;
 
-    // Hiển thị trạng thái đang xử lý
+    // Đổi nút sang trạng thái đang xử lý
     const submitBtn = document.getElementById('btnLoginSubmit');
     const originalText = submitBtn ? submitBtn.innerHTML : 'Đăng nhập';
     if (submitBtn) {
@@ -164,26 +163,8 @@ async function handleLoginSubmit(e) {
     }
 
     /*
-     * KHI TÍCH HỢP SPRING BOOT BACKEND:
-     * Thay khối mô phỏng dưới đây bằng:
-     * 
-     * try {
-     *     const res = await fetch('http://localhost:8080/api/v1/auth/login', {
-     *         method: 'POST',
-     *         headers: { 'Content-Type': 'application/json' },
-     *         body: JSON.stringify({ identifier: email, password: password })
-     *     });
-     *     const json = await res.json();
-     *     if (json.success) {
-     *         sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(json.data.user));
-     *         sessionStorage.setItem('token', json.data.token);
-     *         window.location.href = 'index.html';
-     *     } else {
-     *         showAlertMessage('loginAlert', json.message, 'error');
-     *     }
-     * } catch (err) {
-     *     showAlertMessage('loginAlert', 'Không thể kết nối máy chủ.', 'error');
-     * }
+     * Khi kết nối API Spring Boot:
+     * Gửi request đăng nhập lên backend rồi lưu JWT token và thông tin user vào sessionStorage
      */
 
     // GIẢ LẬP ĐĂNG NHẬP CHO FRONTEND ĐỘC LẬP:

@@ -1,6 +1,6 @@
 /**
- * Automated Verification Suite for Rêve Café & Tea Refactored Architecture
- * Tests HTTP endpoints, static assets, SPA routes, headless Chrome CDP, and shopping flows.
+ * Bộ kiểm thử tự động E2E cho website Rêve Café & Tea
+ * Kiểm tra mã HTTP, file tĩnh, route SPA, modal Quick View và luồng đặt hàng qua Chrome CDP
  */
 
 import { spawn } from 'child_process';
@@ -24,32 +24,33 @@ function httpGet(path) {
     });
 }
 
+// Kiểm tra mã phản hồi HTTP của toàn bộ route và file tĩnh
 async function testHttpEndpoints() {
-    console.log("\n--- STAGE 1: HTTP ROUTES & STATIC ASSET RESOLUTION ---");
+    console.log("\n--- BƯỚC 1: KIỂM TRA MÃ HTTP ROUTE VÀ FILE TĨNH ---");
     const routes = [
-        { path: '/', expectedStatus: 200, label: 'Root Homepage' },
-        { path: '/thuc-don/', expectedStatus: 200, label: 'Catalog Menu (SPA)' },
-        { path: '/thuc-don/ca-phe', expectedStatus: 200, label: 'Category Menu Route (SPA)' },
-        { path: '/gio-hang/', expectedStatus: 200, label: 'Cart Page' },
-        { path: '/thanh-toan/', expectedStatus: 200, label: 'Checkout Page' },
-        { path: '/tai-khoan/', expectedStatus: 200, label: 'Account Page' },
-        { path: '/dang-nhap/', expectedStatus: 200, label: 'Login Page' },
-        { path: '/dang-ky/', expectedStatus: 200, label: 'Register Page' },
-        { path: '/admin/', expectedStatus: 200, label: 'Admin Dashboard' },
-        { path: '/admin/login/', expectedStatus: 200, label: 'Admin Login' },
-        { path: '/css/style.css', expectedStatus: 200, label: 'CSS Style' },
-        { path: '/css/responsive.css', expectedStatus: 200, label: 'CSS Responsive' },
-        { path: '/js/data/products.js', expectedStatus: 200, label: 'JS Products Data' },
-        { path: '/js/services/storage.js', expectedStatus: 200, label: 'JS Storage Service' },
-        { path: '/js/components/quickview.js', expectedStatus: 200, label: 'JS Quick View Component' },
-        { path: '/js/components/cart-drawer.js', expectedStatus: 200, label: 'JS Cart Drawer Component' },
-        { path: '/js/pages/cart.js', expectedStatus: 200, label: 'JS Cart Page' },
-        { path: '/js/pages/checkout.js', expectedStatus: 200, label: 'JS Checkout Page' },
-        { path: '/js/pages/auth.js', expectedStatus: 200, label: 'JS Auth Page' },
-        { path: '/assets/Reve_logo.png', expectedStatus: 200, label: 'Brand Logo' },
-        { path: '/assets/images/products/ca-phe-dong-goi/ca-phe-hat-reve-espresso-blend.png', expectedStatus: 200, label: 'Espresso Blend Image' },
-        { path: '/assets/images/products/bot-matcha/bot-matcha-reve-nishio.png', expectedStatus: 200, label: 'Matcha Nishio Image' },
-        { path: '/assets/images/products/phu-kien/ly-reve-winter-2026.png', expectedStatus: 200, label: 'Ly Winter 2026 Image' }
+        { path: '/', expectedStatus: 200, label: 'Trang chủ' },
+        { path: '/thuc-don/', expectedStatus: 200, label: 'Thực đơn (SPA)' },
+        { path: '/thuc-don/ca-phe', expectedStatus: 200, label: 'Danh mục cà phê (SPA)' },
+        { path: '/gio-hang/', expectedStatus: 200, label: 'Trang giỏ hàng' },
+        { path: '/thanh-toan/', expectedStatus: 200, label: 'Trang thanh toán' },
+        { path: '/tai-khoan/', expectedStatus: 200, label: 'Trang tài khoản' },
+        { path: '/dang-nhap/', expectedStatus: 200, label: 'Trang đăng nhập' },
+        { path: '/dang-ky/', expectedStatus: 200, label: 'Trang đăng ký' },
+        { path: '/admin/', expectedStatus: 200, label: 'Trang quản trị' },
+        { path: '/admin/login/', expectedStatus: 200, label: 'Đăng nhập admin' },
+        { path: '/css/style.css', expectedStatus: 200, label: 'CSS chính' },
+        { path: '/css/responsive.css', expectedStatus: 200, label: 'CSS responsive' },
+        { path: '/js/data/products.js', expectedStatus: 200, label: 'Dữ liệu sản phẩm' },
+        { path: '/js/services/storage.js', expectedStatus: 200, label: 'Service lưu trữ' },
+        { path: '/js/components/quickview.js', expectedStatus: 200, label: 'Modal Quick View' },
+        { path: '/js/components/cart-drawer.js', expectedStatus: 200, label: 'Giỏ hàng mini' },
+        { path: '/js/pages/cart.js', expectedStatus: 200, label: 'Logic giỏ hàng' },
+        { path: '/js/pages/checkout.js', expectedStatus: 200, label: 'Logic thanh toán' },
+        { path: '/js/pages/auth.js', expectedStatus: 200, label: 'Logic tài khoản' },
+        { path: '/assets/Reve_logo.png', expectedStatus: 200, label: 'Logo thương hiệu' },
+        { path: '/assets/images/products/ca-phe-dong-goi/ca-phe-hat-reve-espresso-blend.png', expectedStatus: 200, label: 'Ảnh Espresso Blend' },
+        { path: '/assets/images/products/bot-matcha/bot-matcha-reve-nishio.png', expectedStatus: 200, label: 'Ảnh Matcha Nishio' },
+        { path: '/assets/images/products/phu-kien/ly-reve-winter-2026.png', expectedStatus: 200, label: 'Ảnh Ly Winter 2026' }
     ];
 
     let passed = 0;
@@ -60,20 +61,21 @@ async function testHttpEndpoints() {
                 console.log(`  [PASS] ${r.label.padEnd(28)}: ${r.path} -> HTTP ${status}`);
                 passed++;
             } else {
-                console.error(`  [FAIL] ${r.label.padEnd(28)}: ${r.path} -> Expected ${r.expectedStatus}, got ${status}`);
+                console.error(`  [FAIL] ${r.label.padEnd(28)}: ${r.path} -> Mong đợi ${r.expectedStatus}, nhận được ${status}`);
             }
         } catch (err) {
             console.error(`  [ERR]  ${r.label.padEnd(28)}: ${r.path} -> ${err.message}`);
         }
     }
-    console.log(`  Result: ${passed}/${routes.length} HTTP routes verified successfully.`);
+    console.log(`  Kết quả: ${passed}/${routes.length} route hoạt động bình thường.`);
     if (passed !== routes.length) {
-        throw new Error("HTTP route verification failed.");
+        throw new Error("Kiểm tra route HTTP thất bại.");
     }
 }
 
+// Kiểm thử giao diện và hành vi mua hàng bằng Chrome không đầu qua CDP
 async function testBrowserE2E() {
-    console.log("\n--- STAGE 2: HEADLESS CHROME CDP E2E BROWSER TESTING ---");
+    console.log("\n--- BƯỚC 2: KIỂM THỬ TRÌNH DUYỆT E2E (CHROME CDP) ---");
 
     const chrome = spawn(CHROME_PATH, [
         '--headless',
@@ -90,7 +92,7 @@ async function testBrowserE2E() {
     let page = list.find(t => t.type === 'page');
     if (!page) {
         chrome.kill();
-        throw new Error("Headless Chrome page not found on port 9244");
+        throw new Error("Không kết nối được trang Chrome trên cổng 9244");
     }
 
     const ws = new WebSocket(page.webSocketDebuggerUrl);
@@ -108,7 +110,7 @@ async function testBrowserE2E() {
         if (data.method === 'Runtime.exceptionThrown') {
             const desc = data.params?.exceptionDetails?.exception?.description || data.params?.exceptionDetails?.text;
             consoleErrors.push(`[EXCEPTION] ${desc}`);
-            console.error("  [UNCAUGHT EXCEPTION]:", desc);
+            console.error("  [LỖI JS]:", desc);
         }
         if (data.id && callbacks.has(data.id)) {
             const cb = callbacks.get(data.id);
@@ -131,17 +133,24 @@ async function testBrowserE2E() {
     await send('Page.enable');
 
     async function evalCode(expression) {
-        const trimmed = expression.trim();
-        const isBlock = trimmed.startsWith('{') && trimmed.includes('return');
-        const wrapped = isBlock
-            ? `(() => { try ${trimmed} catch (e) { return { error: e.message, stack: e.stack }; } })()`
-            : `(() => { try { return (${trimmed}); } catch (e) { return { error: e.message, stack: e.stack }; } })()`;
+        let code = expression.trim();
+        let wrapped;
+        if (/^\s*\{\s*(const|let|var|if|for|while|switch|try|openQuickView|closeQuickView|document)/.test(code)) {
+            const inner = code.replace(/^\s*\{/, '').replace(/\}\s*$/, '');
+            wrapped = `(() => { try { ${inner} } catch (e) { return { error: e.message, stack: e.stack }; } })()`;
+        } else {
+            const cleanExpr = code.replace(/;+$/, '');
+            wrapped = `(() => { try { return (${cleanExpr}); } catch (e) { return { error: e.message, stack: e.stack }; } })()`;
+        }
         const res = await send('Runtime.evaluate', {
             expression: wrapped,
             returnByValue: true
         });
+        if (res?.exceptionDetails) {
+            console.error('  [LỖI EVAL EXCEPTION]:', res.exceptionDetails.text, res.exceptionDetails.exception?.description);
+        }
         if (res?.result?.value && res.result.value.error) {
-            console.error("  [EVAL ERROR]:", res.result.value.error, res.result.value.stack);
+            console.error('  [LỖI EVAL]:', res.result.value.error, res.result.value.stack);
         }
         return res?.result?.value;
     }
@@ -151,171 +160,194 @@ async function testBrowserE2E() {
         if (res && res.data) {
             const buffer = Buffer.from(res.data, 'base64');
             writeFileSync(`${ARTIFACTS_DIR}\\${fileName}`, buffer);
-            console.log(`  [SCREENSHOT] Saved: ${fileName}`);
+            console.log(`  [ẢNH CHỤP] Đã lưu: ${fileName}`);
         }
     }
 
-    // Wait for DOM and products to render
+    // Đợi DOM và danh sách sản phẩm hiển thị xong
     for (let i = 0; i < 20; i++) {
         const check = await evalCode(`({ readyState: document.readyState, cards: document.querySelectorAll('.product-card').length })`);
         if (check && check.cards > 0) break;
         await sleep(300);
     }
 
-    // 1. Verify Catalog on Homepage
-    console.log("\n[Test 2.1: Catalog Rendering & Products Data]");
+    // 1. Kiểm tra hiển thị thực đơn ở trang chủ
+    console.log("\n[Test 2.1: Hiển thị thực đơn và dữ liệu sản phẩm]");
     const catalogInfo = await evalCode(`{
         productsCount: (typeof PRODUCTS !== 'undefined' && Array.isArray(PRODUCTS)) ? PRODUCTS.length : 0,
         toppingsCount: (typeof COMMON_TOPPINGS !== 'undefined' && Array.isArray(COMMON_TOPPINGS)) ? COMMON_TOPPINGS.length : 0,
         renderedCards: document.querySelectorAll('.product-card').length,
         categories: Array.from(document.querySelectorAll('.catalog-tab-btn, .category-card')).map(el => el.textContent.trim()).filter(Boolean)
     }`);
-    console.log("  Catalog Info:", JSON.stringify(catalogInfo));
+    console.log("  Thông tin thực đơn:", JSON.stringify(catalogInfo));
     if (catalogInfo.productsCount !== 47) {
-        throw new Error(`Expected 47 products, got ${catalogInfo.productsCount}`);
+        throw new Error(`Mong đợi 47 sản phẩm, thực tế có ${catalogInfo.productsCount}`);
     }
     if (catalogInfo.toppingsCount !== 16) {
-        throw new Error(`Expected 16 toppings, got ${catalogInfo.toppingsCount}`);
+        throw new Error(`Mong đợi 16 topping, thực tế có ${catalogInfo.toppingsCount}`);
     }
-    console.log("  [PASS] 47 products and 16 toppings validated.");
+    console.log("  [PASS] Đã kiểm tra 47 sản phẩm và 16 topping.");
 
-    // 2. Test Quick View Modal for Single-Spec: Cà phê Hạt Rêve Espresso Blend (1kg, 539.000đ)
-    console.log("\n[Test 2.2: Quick View - Espresso Blend (Single Spec 1kg)]");
-    const openEspresso = await evalCode(`{
-        const espresso = PRODUCTS.find(p => p.name.includes('Espresso Blend'));
-        if (espresso) {
-            openQuickView(espresso.id);
-            return {
-                id: espresso.id,
-                name: espresso.name,
-                price: espresso.price,
-                modalTitle: document.getElementById('modalProductName')?.textContent,
-                modalVisible: document.getElementById('quickViewModal')?.classList.contains('active')
-            };
-        }
-        return null;
-    }`);
-    console.log("  Opened Espresso Blend:", JSON.stringify(openEspresso));
-    await sleep(400);
+    // 2. Kiểm tra chi tiết 6 sản phẩm Quick View theo thiết kế thống nhất
+    console.log("\n[Test 2.2: Kiểm tra 6 sản phẩm theo thiết kế Quick View thống nhất]");
 
-    const espressoModalCheck = await evalCode(`{
-        const title = document.getElementById('modalProductName')?.textContent;
-        const total = document.getElementById('modalTotalPrice')?.textContent;
-        const specSection = document.getElementById('modalSectionCapacity')?.style.display;
-        const specTitle = document.getElementById('modalCapacityTitle')?.textContent;
-        const specPills = Array.from(document.querySelectorAll('#modalCapacityOptions .modal-spec-pill')).map(p => ({
-            text: p.textContent.trim(),
-            active: p.classList.contains('active')
-        }));
-        const sizeSection = document.getElementById('modalSectionDrinkSize')?.style.display;
-        const noteSection = document.getElementById('modalSectionNote');
+    // 2a. Croissant Bơ (Mô tả ngắn bên trái, popup gọn không có modal-wide)
+    const checkCroissant = await evalCode(`{
+        const p = PRODUCTS.find(item => item.name.includes('Croissant'));
+        if (!p) return { error: 'Không tìm thấy Croissant Bơ' };
+        openQuickView(p.id);
+        const modal = document.getElementById('quickViewModal');
+        const leftCol = document.querySelector('.modal-product-preview');
+        const rightCol = document.querySelector('.modal-options-wrap');
         const descSection = document.getElementById('modalSectionDescription');
-        const isNoteAboveDesc = noteSection && descSection ? (noteSection.compareDocumentPosition(descSection) & Node.DOCUMENT_POSITION_FOLLOWING) > 0 : false;
-        
-        return {
-            title,
-            total,
-            specSectionVisible: specSection !== 'none',
-            specTitle,
-            specPills,
-            sizeSectionHidden: sizeSection === 'none',
-            isNoteAboveDesc
-        };
+        const descTitle = descSection?.querySelector('.preview-desc-title')?.textContent;
+        const descText = document.getElementById('modalProductFullDesc')?.textContent.trim();
+        const hasDescInLeft = leftCol && descSection && leftCol.contains(descSection);
+        const hasDescInRight = rightCol ? Boolean(rightCol.querySelector('#modalProductFullDesc, .modal-preview-desc-section')) : false;
+        const isWide = modal?.classList.contains('modal-wide');
+        return { name: p.name, hasDescInLeft, hasDescInRight, isWide, descTitle, descTextSnippet: descText?.slice(0, 50) };
     }`);
-    console.log("  Espresso Modal Check:", JSON.stringify(espressoModalCheck, null, 2));
-    if (!espressoModalCheck.specSectionVisible || espressoModalCheck.specPills.length !== 1) {
-        throw new Error("Espresso Blend must show single spec pill (1kg · 539.000đ)");
+    console.log("  [1/6] Croissant Bơ:", JSON.stringify(checkCroissant));
+    if (!checkCroissant.hasDescInLeft || checkCroissant.hasDescInRight || checkCroissant.isWide) {
+        throw new Error("Croissant Bơ phải hiển thị mô tả bên trái, không lặp ở bên phải và modal gọn");
     }
-    if (!espressoModalCheck.isNoteAboveDesc) {
-        throw new Error("Note section must be positioned above description!");
-    }
-    await takeScreenshot("verify_refactored_espresso_modal.png");
+    await takeScreenshot("verify_qv_croissant.png");
+    await evalCode(`closeQuickView();`);
+    await sleep(250);
 
-    // Add Espresso to Cart
-    await evalCode(`document.getElementById('modalAddToCartBtn')?.click()`);
-    await sleep(500);
-
-    const cartAfterEspresso = await evalCode(`{
-        cartCount: getCartCount(),
-        cartTotal: getCartTotal(),
-        drawerActive: document.getElementById('miniCartDrawer')?.classList.contains('active')
+    // 2b. Trà Sen Vàng (Mô tả bên trái, topping/đá/đường/ghi chú bên phải)
+    const checkTraSenVang = await evalCode(`{
+        const p = PRODUCTS.find(item => item.name.includes('Sen Vàng') || item.name.includes('Trà Sen Vàng'));
+        if (!p) return { error: 'Không tìm thấy Trà Sen Vàng' };
+        openQuickView(p.id);
+        const leftCol = document.querySelector('.modal-product-preview');
+        const rightCol = document.querySelector('.modal-options-wrap');
+        const hasDescInLeft = Boolean(leftCol?.querySelector('#modalSectionDescription'));
+        const hasToppingSection = document.getElementById('modalSectionTopping')?.style.display !== 'none';
+        const hasSugarSection = document.getElementById('modalSectionSugar')?.style.display !== 'none';
+        const hasIceSection = document.getElementById('modalSectionIce')?.style.display !== 'none';
+        const noteTitle = document.getElementById('modalNoteTitle')?.textContent;
+        return { name: p.name, hasDescInLeft, hasToppingSection, hasSugarSection, hasIceSection, noteTitle };
     }`);
-    console.log("  Cart after adding Espresso Blend:", JSON.stringify(cartAfterEspresso));
-    if (cartAfterEspresso.cartCount !== 1 || cartAfterEspresso.cartTotal !== 539000) {
-        throw new Error(`Cart state mismatch: count ${cartAfterEspresso.cartCount}, total ${cartAfterEspresso.cartTotal}`);
+    console.log("  [2/6] Trà Sen Vàng:", JSON.stringify(checkTraSenVang));
+    if (!checkTraSenVang.hasDescInLeft || !checkTraSenVang.hasToppingSection || checkTraSenVang.noteTitle !== 'GHI CHÚ CHO QUÁN') {
+        throw new Error("Trà Sen Vàng phải có mô tả bên trái và topping, ghi chú cho quán bên phải");
     }
-    console.log("  [PASS] Espresso Blend added to cart and drawer activated.");
-    await takeScreenshot("verify_refactored_drawer_espresso.png");
+    await takeScreenshot("verify_qv_tra_sen_vang.png");
+    await evalCode(`closeQuickView();`);
+    await sleep(250);
 
-    // Close modal & drawer
-    await evalCode(`closeMiniCart(); closeQuickView();`);
-    await sleep(300);
+    // 2c. Bình Rêve Original (Mô tả bên trái, chọn dung tích bên phải)
+    const checkBinhOriginal = await evalCode(`{
+        const p = PRODUCTS.find(item => item.slug === 'binh-reve-original');
+        if (!p) return { error: 'Không tìm thấy Bình Rêve Original' };
+        openQuickView(p.id);
+        const leftCol = document.querySelector('.modal-product-preview');
+        const hasDescInLeft = Boolean(leftCol?.querySelector('#modalSectionDescription'));
+        const capSection = document.getElementById('modalSectionCapacity')?.style.display !== 'none';
+        const capPills = Array.from(document.querySelectorAll('#modalCapacityOptions .modal-spec-pill')).map(el => el.textContent.trim());
+        const noteTitle = document.getElementById('modalNoteTitle')?.textContent;
+        return { name: p.name, hasDescInLeft, capSection, capPillsCount: capPills.length, capPills, noteTitle };
+    }`);
+    console.log("  [3/6] Bình Rêve Original:", JSON.stringify(checkBinhOriginal));
+    if (!checkBinhOriginal.hasDescInLeft || !checkBinhOriginal.capSection || checkBinhOriginal.capPillsCount !== 2) {
+        throw new Error("Bình Rêve Original phải có mô tả bên trái và 2 dung tích bên phải");
+    }
+    await takeScreenshot("verify_qv_binh_original.png");
+    await evalCode(`closeQuickView();`);
+    await sleep(250);
 
-    // 3. Test Quick View Modal for Multi-Spec: Cà phê Rang Xay Rêve Original (200g & 500g)
-    console.log("\n[Test 2.3: Quick View - Rêve Original (200g / 500g)]");
-    const openOriginal = await evalCode(`{
-        const orig = PRODUCTS.find(p => p.name.includes('Original') && p.category === 'ca-phe-dong-goi');
-        if (orig) {
-            openQuickView(orig.id);
-            return { id: orig.id, name: orig.name };
-        }
-        return null;
+    // 2d. Cà Phê Rang Xay Rêve Original (Mô tả dài bên trái, modal-wide, cuộn dọc được)
+    const checkCafeOriginal = await evalCode(`{
+        const p = PRODUCTS.find(item => item.slug === 'ca-phe-rang-xay-reve-original');
+        if (!p) return { error: 'Không tìm thấy Cà Phê Rang Xay Rêve Original' };
+        openQuickView(p.id);
+        const modal = document.getElementById('quickViewModal');
+        const leftCol = document.querySelector('.modal-product-preview');
+        const isWide = modal?.classList.contains('modal-wide');
+        const fullDesc = document.getElementById('modalProductFullDesc');
+        const hasPackaging = fullDesc?.innerHTML.includes('Thông Tin Bao Bì');
+        const hasImprint = fullDesc?.innerHTML.includes('Dấu Ấn Sản Phẩm');
+        const scrollable = leftCol ? (leftCol.scrollHeight > leftCol.clientHeight) : false;
+        const capPills = Array.from(document.querySelectorAll('#modalCapacityOptions .modal-spec-pill input')).map(i => i.value);
+        return { name: p.name, isWide, hasPackaging, hasImprint, scrollable, capPills };
+    }`);
+    console.log("  [4/6] Cà Phê Rang Xay Rêve Original:", JSON.stringify(checkCafeOriginal));
+    if (!checkCafeOriginal.isWide || !checkCafeOriginal.hasPackaging || !checkCafeOriginal.hasImprint || checkCafeOriginal.capPills.length !== 2) {
+        throw new Error("Cà Phê Rang Xay Rêve Original phải là modal-wide, đầy đủ bao bì và dấu ấn");
+    }
+    await takeScreenshot("verify_qv_reve_original.png");
+
+    // Chọn biến thể 500g và thêm vào giỏ
+    await evalCode(`{
+        const pills = document.querySelectorAll('#modalCapacityOptions .modal-spec-pill input');
+        if (pills[1]) pills[1].click();
+        document.getElementById('modalAddToCartBtn')?.click();
     }`);
     await sleep(400);
+    await evalCode(`closeMiniCart(); closeQuickView();`);
+    await sleep(250);
 
-    const originalCheck = await evalCode(`{
-        const pills = Array.from(document.querySelectorAll('#modalCapacityOptions .modal-spec-pill')).map(p => ({
-            text: p.textContent.trim(),
-            active: p.classList.contains('active')
-        }));
-        return { pills, total: document.getElementById('modalTotalPrice')?.textContent };
+    // 2e. Cà Phê Hạt Rêve Espresso Blend (Mô tả dài đầy đủ, quy cách 1kg hiển thị đúng)
+    const checkEspresso = await evalCode(`{
+        const p = PRODUCTS.find(item => item.slug === 'ca-phe-hat-reve-espresso-blend');
+        if (!p) return { error: 'Không tìm thấy Espresso Blend' };
+        openQuickView(p.id);
+        const modal = document.getElementById('quickViewModal');
+        const isWide = modal?.classList.contains('modal-wide');
+        const fullDesc = document.getElementById('modalProductFullDesc');
+        const hasPackaging = fullDesc?.innerHTML.includes('Thông Tin Bao Bì');
+        const hasImprint = fullDesc?.innerHTML.includes('Dấu Ấn Sản Phẩm');
+        const capPills = Array.from(document.querySelectorAll('#modalCapacityOptions .modal-spec-pill')).map(p => p.textContent.trim());
+        const total = document.getElementById('modalTotalPrice')?.textContent;
+        return { name: p.name, isWide, hasPackaging, hasImprint, capPills, total };
     }`);
-    console.log("  Original Pills:", JSON.stringify(originalCheck));
-    if (originalCheck.pills.length !== 2) {
-        throw new Error(`Expected 2 spec pills for Rêve Original, got ${originalCheck.pills.length}`);
+    console.log("  [5/6] Espresso Blend:", JSON.stringify(checkEspresso));
+    if (!checkEspresso.isWide || !checkEspresso.hasPackaging || checkEspresso.capPills.length !== 1 || !checkEspresso.total.includes('539.000')) {
+        throw new Error("Espresso Blend phải hiển thị modal-wide, 1 quy cách 1kg và giá 539.000đ");
     }
+    await takeScreenshot("verify_qv_espresso_blend.png");
 
-    // Switch to 500g
-    const clickResult = await evalCode(`{
-        const pills = document.querySelectorAll('#modalCapacityOptions .modal-spec-pill input');
-        const before = document.getElementById('modalTotalPrice')?.textContent;
-        if (pills[1]) {
-            pills[1].click();
-        }
-        const after = document.getElementById('modalTotalPrice')?.textContent;
-        const checkedVal = document.querySelector('input[name="modal_capacity"]:checked')?.value;
-        const variant = typeof getSelectedModalVariant === 'function' ? getSelectedModalVariant() : null;
-        return { before, after, checkedVal, variantPrice: variant?.price };
-    }`);
-    console.log("  Click Result:", JSON.stringify(clickResult));
-    await sleep(200);
+    // Thêm Espresso 1kg vào giỏ
+    await evalCode(`document.getElementById('modalAddToCartBtn')?.click();`);
+    await sleep(400);
+    await evalCode(`closeMiniCart(); closeQuickView();`);
+    await sleep(250);
 
-    const after500g = await evalCode(`{
-        total: document.getElementById('modalTotalPrice')?.textContent
+    // 2f. Bột Matcha Rêve Yame (Mô tả dài không bị cắt, giá và quy cách chính xác)
+    const checkMatchaYame = await evalCode(`{
+        const p = PRODUCTS.find(item => item.slug === 'bot-matcha-reve-yame');
+        if (!p) return { error: 'Không tìm thấy Bột Matcha Rêve Yame' };
+        openQuickView(p.id);
+        const modal = document.getElementById('quickViewModal');
+        const isWide = modal?.classList.contains('modal-wide');
+        const fullDesc = document.getElementById('modalProductFullDesc');
+        const hasPackaging = fullDesc?.innerHTML.includes('Thông Tin Bao Bì');
+        const hasImprint = fullDesc?.innerHTML.includes('Dấu Ấn Sản Phẩm');
+        const capPills = Array.from(document.querySelectorAll('#modalCapacityOptions .modal-spec-pill')).map(p => p.textContent.trim());
+        const total = document.getElementById('modalTotalPrice')?.textContent;
+        return { name: p.name, isWide, hasPackaging, hasImprint, capPills, total };
     }`);
-    console.log("  Price after selecting 500g:", after500g.total);
-    if (!after500g.total.includes('199.000')) {
-        throw new Error(`Expected 199.000 đ for 500g Original, got ${after500g.total}`);
+    console.log("  [6/6] Bột Matcha Rêve Yame:", JSON.stringify(checkMatchaYame));
+    if (!checkMatchaYame.isWide || !checkMatchaYame.hasPackaging || checkMatchaYame.capPills.length !== 1 || !checkMatchaYame.total.includes('1.299.000')) {
+        throw new Error("Bột Matcha Yame phải có quy cách 100g và giá 1.299.000đ");
     }
-
-    // Add Original 500g to cart
-    await evalCode(`document.getElementById('modalAddToCartBtn')?.click()`);
-    await sleep(500);
+    await takeScreenshot("verify_qv_matcha_yame.png");
+    await evalCode(`closeQuickView();`);
+    await sleep(300);
 
     const cartAfter2Items = await evalCode(`{
         count: getCartCount(),
         total: getCartTotal()
     }`);
-    console.log("  Cart after 2 items:", JSON.stringify(cartAfter2Items));
-    if (cartAfter2Items.count !== 2 || cartAfter2Items.total !== (539000 + 199000)) {
-        throw new Error(`Cart total calculation error: ${JSON.stringify(cartAfter2Items)}`);
+    console.log("  Giỏ hàng sau khi thêm Original 500g & Espresso 1kg:", JSON.stringify(cartAfter2Items));
+    if (cartAfter2Items.count !== 2 || cartAfter2Items.total !== (199000 + 539000)) {
+        throw new Error(`Tổng giỏ hàng sai: ${JSON.stringify(cartAfter2Items)}`);
     }
-    console.log("  [PASS] Multi-spec variant selection and cart calculation verified.");
-    await evalCode(`closeMiniCart(); closeQuickView();`);
-    await sleep(300);
+    console.log("  [PASS] Đã xác nhận đầy đủ 6 sản phẩm theo thiết kế Quick View thống nhất.");
 
-    // 4. Test Cart Page (/gio-hang/)
-    console.log("\n[Test 2.4: Cart Page (/gio-hang/)]");
+    // 4. Kiểm tra trang giỏ hàng đầy đủ (/gio-hang/)
+    console.log("\n[Test 2.4: Trang giỏ hàng (/gio-hang/)]");
     await send('Page.navigate', { url: 'http://localhost:3000/gio-hang/' });
     await sleep(1500);
 
@@ -324,12 +356,12 @@ async function testBrowserE2E() {
         names: Array.from(document.querySelectorAll('.cart-cell-name')).map(el => el.textContent.trim()),
         totalAmount: document.querySelector('.summary-total-val')?.textContent.trim()
     }`);
-    console.log("  Cart Page Check:", JSON.stringify(cartPageCheck));
+    console.log("  Kiểm tra trang giỏ hàng:", JSON.stringify(cartPageCheck));
     if (cartPageCheck.itemRows !== 2) {
-        throw new Error(`Expected 2 items in cart table, got ${cartPageCheck.itemRows}`);
+        throw new Error(`Mong đợi 2 món trong bảng giỏ hàng, thực tế có ${cartPageCheck.itemRows}`);
     }
 
-    // Apply voucher REVE30 on cart page
+    // Áp dụng voucher REVE30 tại trang giỏ hàng
     const applyVoucherCheck = await evalCode(`{
         const input = document.getElementById('cartVoucherInput');
         if (input) {
@@ -341,11 +373,11 @@ async function testBrowserE2E() {
         }
         return { success: false };
     }`);
-    console.log("  Applied Voucher Result:", JSON.stringify(applyVoucherCheck));
+    console.log("  Kết quả áp mã giảm giá:", JSON.stringify(applyVoucherCheck));
     await takeScreenshot("verify_refactored_cart_page.png");
 
-    // 5. Test Checkout Page (/thanh-toan/)
-    console.log("\n[Test 2.5: Checkout Page (/thanh-toan/)]");
+    // 5. Kiểm tra trang thanh toán (/thanh-toan/)
+    console.log("\n[Test 2.5: Trang thanh toán (/thanh-toan/)]");
     await send('Page.navigate', { url: 'http://localhost:3000/thanh-toan/' });
     await sleep(1500);
 
@@ -378,15 +410,15 @@ async function testBrowserE2E() {
             } : null
         };
     }`);
-    console.log("  Checkout Submit Result:", JSON.stringify(checkoutFillAndSubmit));
+    console.log("  Kết quả đặt hàng:", JSON.stringify(checkoutFillAndSubmit));
     if (!checkoutFillAndSubmit.latestOrder || checkoutFillAndSubmit.latestOrder.itemsCount !== 2) {
-        throw new Error("Order placement failed or items not recorded in reve_orders");
+        throw new Error("Đặt hàng không thành công hoặc đơn chưa lưu vào reve_orders");
     }
-    console.log("  [PASS] Order successfully placed and saved into reve_orders.");
+    console.log("  [PASS] Đặt hàng thành công và đã lưu vào reve_orders.");
     await takeScreenshot("verify_refactored_order_success.png");
 
-    // 6. Test Account Page (/tai-khoan/?tab=orders)
-    console.log("\n[Test 2.6: Account Order History (/tai-khoan/?tab=orders)]");
+    // 6. Kiểm tra trang lịch sử đơn hàng (/tai-khoan/?tab=orders)
+    console.log("\n[Test 2.6: Lịch sử đơn hàng (/tai-khoan/?tab=orders)]");
     await send('Page.navigate', { url: 'http://localhost:3000/tai-khoan/?tab=orders' });
     await sleep(1500);
 
@@ -394,11 +426,11 @@ async function testBrowserE2E() {
         orderCards: document.querySelectorAll('.order-history-card, .order-item-row, .order-card').length,
         hasPlacedOrder: document.body.textContent.includes('Trần Minh Hoàng') || document.body.textContent.includes('REV-')
     }`);
-    console.log("  Account Orders Check:", JSON.stringify(accountOrdersCheck));
+    console.log("  Kiểm tra đơn hàng trong tài khoản:", JSON.stringify(accountOrdersCheck));
     await takeScreenshot("verify_refactored_account_orders.png");
 
-    // 7. Test Admin Dashboard (/admin/)
-    console.log("\n[Test 2.7: Admin Dashboard (/admin/)]");
+    // 7. Kiểm tra trang quản trị (/admin/)
+    console.log("\n[Test 2.7: Cổng quản trị (/admin/)]");
     await send('Page.navigate', { url: 'http://localhost:3000/admin/' });
     await sleep(1500);
 
@@ -408,11 +440,11 @@ async function testBrowserE2E() {
         hasStats: document.querySelectorAll('.stat-card, .dashboard-stat').length > 0,
         bodyText: document.body.textContent.slice(0, 150)
     }`);
-    console.log("  Admin Dashboard Check:", JSON.stringify(adminCheck));
+    console.log("  Kiểm tra trang admin:", JSON.stringify(adminCheck));
     await takeScreenshot("verify_refactored_admin_dashboard.png");
 
-    // 8. Test Mobile Viewport Emulation (390 x 844)
-    console.log("\n[Test 2.8: Mobile Responsiveness Emulation (390 x 844)]");
+    // 8. Giả lập hiển thị điện thoại (390 x 844)
+    console.log("\n[Test 2.8: Giả lập responsive điện thoại (390 x 844)]");
     await send('Emulation.setDeviceMetricsOverride', {
         width: 390,
         height: 844,
@@ -428,21 +460,21 @@ async function testBrowserE2E() {
         searchVisible: document.querySelector('.header-search-wrap') !== null,
         catalogVisible: document.querySelector('.catalog-products-grid') !== null
     }`);
-    console.log("  Mobile Check:", JSON.stringify(mobileCheck));
+    console.log("  Kiểm tra giao diện mobile:", JSON.stringify(mobileCheck));
     if (!mobileCheck.mobileToggleVisible) {
-        throw new Error("Mobile menu toggle must be visible on 390px viewport!");
+        throw new Error("Nút mở menu mobile phải hiển thị trên màn hình 390px");
     }
     await takeScreenshot("verify_refactored_mobile_homepage.png");
 
-    console.log("\n[Console Errors Check]");
-    console.log("  Recorded console errors during test:", consoleErrors.length);
+    console.log("\n[Kiểm tra lỗi console]");
+    console.log("  Số lỗi console ghi nhận:", consoleErrors.length);
     if (consoleErrors.length > 0) {
-        console.warn("  Errors logged:", consoleErrors);
+        console.warn("  Chi tiết lỗi:", consoleErrors);
     }
 
     chrome.kill();
     console.log("\n========================================================");
-    console.log("  ALL TESTS PASSED WITH 100% SUCCESS!");
+    console.log("  TOÀN BỘ KIỂM THỬ ĐÃ VƯỢT QUA 100%!");
     console.log("========================================================");
 }
 
@@ -451,7 +483,7 @@ async function main() {
         await testHttpEndpoints();
         await testBrowserE2E();
     } catch (e) {
-        console.error("\nFATAL ERROR DURING VERIFICATION:", e);
+        console.error("\nLỖI NGHIÊM TRỌNG TRONG QUÁ TRÌNH KIỂM THỬ:", e);
         process.exit(1);
     }
 }
