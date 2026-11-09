@@ -1,0 +1,1320 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="/">
+    <title>Rêve Café & Tea - Quản Trị Hệ Thống</title>
+    <link rel="icon" type="image/png" href="Reve_logo.png">
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <!-- Stylesheets -->
+    <link rel="stylesheet" href="admin/admin.css">
+
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+
+    <!-- Toast Notification Container -->
+    <div id="adminToastContainer" class="admin-toast-container"></div>
+
+    <div class="admin-layout">
+        <!-- ====================================================
+             LEFT SIDEBAR NAVIGATION
+             ==================================================== -->
+        <aside class="admin-sidebar" id="adminSidebar">
+            <div class="sidebar-brand">
+                <img src="Reve_logo.png" alt="Rêve Logo" class="brand-logo-img">
+                <div class="brand-text-wrap">
+                    <span class="brand-title">RÊVE CAFÉ</span>
+                    <span class="brand-subtitle">Quản trị hệ thống</span>
+                </div>
+            </div>
+
+            <nav class="sidebar-nav">
+                <div class="nav-section-title">Menu Điều Hành</div>
+
+                <button type="button" class="nav-item active" data-view="dashboard" id="navDashboard">
+                    <i class="fa-solid fa-chart-pie"></i>
+                    <span>Tổng quan</span>
+                </button>
+
+                <button type="button" class="nav-item" data-view="orders" id="navOrders">
+                    <i class="fa-solid fa-bag-shopping"></i>
+                    <span>Đơn hàng</span>
+                    <span class="nav-badge" id="badgePendingOrders">0</span>
+                </button>
+
+                <button type="button" class="nav-item" data-view="products" id="navProducts">
+                    <i class="fa-solid fa-mug-hot"></i>
+                    <span>Sản phẩm</span>
+                </button>
+
+                <button type="button" class="nav-item" data-view="customers" id="navCustomers">
+                    <i class="fa-solid fa-user-group"></i>
+                    <span>Khách hàng</span>
+                </button>
+
+                <button type="button" class="nav-item" data-view="promotions" id="navPromotions">
+                    <i class="fa-solid fa-tags"></i>
+                    <span>Khuyến mãi</span>
+                </button>
+
+                <div class="nav-section-title">Kho & Vận Hành</div>
+
+                <button type="button" class="nav-item" data-view="inventory" id="navInventory">
+                    <i class="fa-solid fa-boxes-stacked"></i>
+                    <span>Quản lý kho</span>
+                    <span class="nav-badge danger" id="badgeLowStock" style="display: none;">!</span>
+                </button>
+
+                <button type="button" class="nav-item" data-view="reports" id="navReports">
+                    <i class="fa-solid fa-chart-line"></i>
+                    <span>Báo cáo & Thống kê</span>
+                </button>
+
+                <button type="button" class="nav-item" data-view="settings" id="navSettings">
+                    <i class="fa-solid fa-sliders"></i>
+                    <span>Cài đặt hệ thống</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="sidebar-user-info">
+                    <div class="user-avatar-initial" id="sidebarAvatar">A</div>
+                    <div style="overflow: hidden;">
+                        <div class="user-name" id="sidebarUserName">Quản Trị Viên</div>
+                        <div class="user-role-badge" id="sidebarUserRole">Super Admin</div>
+                    </div>
+                </div>
+                <button type="button" class="btn-sidebar-logout" id="btnAdminLogout" title="Đăng xuất">
+                    <i class="fa-solid fa-arrow-right-from-bracket"></i>
+                </button>
+            </div>
+        </aside>
+
+        <!-- ====================================================
+             MAIN AREA
+             ==================================================== -->
+        <main class="admin-main">
+            <!-- Top Sticky Header -->
+            <header class="admin-header">
+                <div class="header-left">
+                    <button type="button" class="btn-mobile-sidebar-toggle" id="btnToggleMobileSidebar" aria-label="Mở menu">
+                        <i class="fa-solid fa-bars"></i>
+                    </button>
+                    <div class="breadcrumb-trail">
+                        <span>Admin</span>
+                        <span>/</span>
+                        <span class="current-page" id="headerBreadcrumbCurrent">Tổng quan</span>
+                    </div>
+                </div>
+
+                <div class="header-right">
+                    <a href="/" target="_blank" class="header-btn-store" title="Xem cửa hàng khách hàng">
+                        <i class="fa-solid fa-store"></i>
+                        <span>Xem Website</span>
+                    </a>
+                    <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--color-text-muted);">
+                        <i class="fa-regular fa-clock"></i>
+                        <span id="headerLiveClock">00:00:00</span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Admin Views Body -->
+            <div class="admin-content-area">
+
+                <!-- ================================================
+                     1. VIEW: DASHBOARD (TỔNG QUAN)
+                     ================================================ -->
+                <section class="admin-view active" id="view-dashboard">
+                    <div class="page-title-row">
+                        <div>
+                            <h1 class="page-title">Tổng Quan Hoạt Động Kinh Doanh</h1>
+                            <p class="page-subtitle">Theo dõi số liệu doanh thu, đơn hàng và hiệu suất thời gian thực</p>
+                        </div>
+                        <div class="page-actions-group">
+                            <select class="filter-select" id="dashboardDateFilter">
+                                <option value="today">Hôm nay</option>
+                                <option value="7days">7 ngày qua</option>
+                                <option value="month" selected>Tháng này</option>
+                                <option value="year">Năm nay</option>
+                                <option value="all">Toàn thời gian</option>
+                            </select>
+                            <button type="button" class="btn-secondary" id="btnRefreshDashboard">
+                                <i class="fa-solid fa-rotate"></i>
+                                <span>Làm mới</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Primary KPIs (4 Cards) -->
+                    <div class="stats-grid-primary">
+                        <div class="stat-card">
+                            <div class="stat-card-header">
+                                <span class="stat-label">Tổng Doanh Thu Thuần</span>
+                                <div class="stat-icon-box"><i class="fa-solid fa-coins"></i></div>
+                            </div>
+                            <div class="stat-value" id="kpiTotalRevenue">0 đ</div>
+                            <div class="stat-footer">
+                                <span class="stat-badge-trend trend-up"><i class="fa-solid fa-arrow-trend-up"></i> Thực nhận</span>
+                                <span>(Không tính đơn hủy)</span>
+                            </div>
+                        </div>
+
+                        <div class="stat-card">
+                            <div class="stat-card-header">
+                                <span class="stat-label">Lợi Nhuận Gộp Ước Tính</span>
+                                <div class="stat-icon-box"><i class="fa-solid fa-chart-line"></i></div>
+                            </div>
+                            <div class="stat-value" id="kpiGrossProfit">0 đ</div>
+                            <div class="stat-footer">
+                                <span class="stat-badge-trend trend-up" id="kpiProfitMargin">Tỷ suất 58%</span>
+                                <span>sau khi trừ giá vốn</span>
+                            </div>
+                        </div>
+
+                        <div class="stat-card">
+                            <div class="stat-card-header">
+                                <span class="stat-label">Tổng Đơn Hàng</span>
+                                <div class="stat-icon-box"><i class="fa-solid fa-cart-shopping"></i></div>
+                            </div>
+                            <div class="stat-value" id="kpiTotalOrders">0</div>
+                            <div class="stat-footer">
+                                <span id="kpiCancelledInfo" style="color: #C62828;">0 đơn đã hủy</span>
+                            </div>
+                        </div>
+
+                        <div class="stat-card">
+                            <div class="stat-card-header">
+                                <span class="stat-label">Tổng Khách Hàng</span>
+                                <div class="stat-icon-box"><i class="fa-solid fa-users"></i></div>
+                            </div>
+                            <div class="stat-value" id="kpiTotalCustomers">0</div>
+                            <div class="stat-footer">
+                                <span class="stat-badge-trend trend-neutral">Thành viên Rêve</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Secondary KPIs (4 Cards) -->
+                    <div class="stats-grid-secondary">
+                        <div class="stat-card" style="padding: 14px 18px;">
+                            <div class="stat-label" style="font-size: 12px;">Doanh thu hôm nay</div>
+                            <div class="stat-value" id="kpiTodayRevenue" style="font-size: 18px; margin-top: 4px;">0 đ</div>
+                        </div>
+                        <div class="stat-card" style="padding: 14px 18px;">
+                            <div class="stat-label" style="font-size: 12px;">Doanh thu tháng này</div>
+                            <div class="stat-value" id="kpiMonthRevenue" style="font-size: 18px; margin-top: 4px;">0 đ</div>
+                        </div>
+                        <div class="stat-card" style="padding: 14px 18px;">
+                            <div class="stat-label" style="font-size: 12px;">Đơn cần xử lý ngay</div>
+                            <div class="stat-value" id="kpiPendingCount" style="font-size: 18px; margin-top: 4px; color: #8A4E00;">0 đơn</div>
+                        </div>
+                        <div class="stat-card" style="padding: 14px 18px;">
+                            <div class="stat-label" style="font-size: 12px;">Giá trị đơn TB (AOV)</div>
+                            <div class="stat-value" id="kpiAOV" style="font-size: 18px; margin-top: 4px;">0 đ</div>
+                        </div>
+                    </div>
+
+                    <!-- Charts Grid 1 -->
+                    <div class="charts-grid-two-col">
+                        <div class="dashboard-card">
+                            <div class="dashboard-card-header">
+                                <div>
+                                    <h3 class="card-title">Doanh Thu & Lượng Đơn Theo Thời Gian</h3>
+                                    <p class="card-subtitle">Xu hướng doanh thu theo mốc ngày đã chọn</p>
+                                </div>
+                            </div>
+                            <div class="chart-wrapper">
+                                <canvas id="chartRevenueTimeline"></canvas>
+                            </div>
+                        </div>
+
+                        <div class="dashboard-card">
+                            <div class="dashboard-card-header">
+                                <div>
+                                    <h3 class="card-title">Tỷ Lệ Đơn Theo Trạng Thái</h3>
+                                    <p class="card-subtitle">Phân bổ tiến độ các đơn hàng</p>
+                                </div>
+                            </div>
+                            <div class="chart-wrapper">
+                                <canvas id="chartOrderStatus"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Charts Grid 2 -->
+                    <div class="charts-grid-equal-col">
+                        <div class="dashboard-card">
+                            <div class="dashboard-card-header">
+                                <div>
+                                    <h3 class="card-title">Top 10 Sản Phẩm Bán Chạy Nhất</h3>
+                                    <p class="card-subtitle">Xếp hạng theo số lượng món bán ra</p>
+                                </div>
+                            </div>
+                            <div class="chart-wrapper">
+                                <canvas id="chartTopProducts"></canvas>
+                            </div>
+                        </div>
+
+                        <div class="dashboard-card">
+                            <div class="dashboard-card-header">
+                                <div>
+                                    <h3 class="card-title">Doanh Thu Theo Danh Mục Sản Phẩm</h3>
+                                    <p class="card-subtitle">Tỷ trọng doanh số từng dòng sản phẩm Rêve</p>
+                                </div>
+                            </div>
+                            <div class="chart-wrapper">
+                                <canvas id="chartCategoryRevenue"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Recent Orders Card -->
+                    <div class="dashboard-card">
+                        <div class="dashboard-card-header">
+                            <div>
+                                <h3 class="card-title">Đơn Hàng Mới Nhất Cần Xử Lý</h3>
+                                <p class="card-subtitle">Các đơn phát sinh gần đây nhất trên hệ thống</p>
+                            </div>
+                            <button type="button" class="btn-secondary" onclick="ReveAdminApp.switchTab('orders')">
+                                <span>Xem tất cả đơn</span>
+                                <i class="fa-solid fa-arrow-right"></i>
+                            </button>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="admin-table">
+                                <thead>
+                                    <tr>
+                                        <th>Mã đơn</th>
+                                        <th>Khách hàng</th>
+                                        <th>Thời gian</th>
+                                        <th>Phương thức</th>
+                                        <th>Tổng tiền</th>
+                                        <th>Trạng thái</th>
+                                        <th style="text-align: right;">Thao tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dashboardRecentOrdersTbody">
+                                    <!-- Rendered dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ================================================
+                     2. VIEW: ORDERS (QUẢN LÝ ĐƠN HÀNG)
+                     ================================================ -->
+                <section class="admin-view" id="view-orders">
+                    <div class="page-title-row">
+                        <div>
+                            <h1 class="page-title">Quản Lý Đơn Hàng</h1>
+                            <p class="page-subtitle">Theo dõi, xác nhận và xử lý tiến độ giao hàng cho khách</p>
+                        </div>
+                        <div class="page-actions-group">
+                            <button type="button" class="btn-secondary" id="btnExportOrdersCSV">
+                                <i class="fa-solid fa-file-csv"></i>
+                                <span>Xuất file Excel/CSV</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="admin-toolbar">
+                        <div class="toolbar-left">
+                            <div class="search-input-wrap">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                                <input type="text" class="search-input" id="searchOrdersInput" placeholder="Tìm theo mã đơn, tên khách, SĐT...">
+                            </div>
+
+                            <select class="filter-select" id="filterOrdersPayment">
+                                <option value="all">Tất cả phương thức</option>
+                                <option value="COD">Thanh toán khi nhận (COD)</option>
+                                <option value="VietQR">Quét mã QR (VietQR)</option>
+                            </select>
+                        </div>
+
+                        <div class="toolbar-right">
+                            <div class="status-tabs-nav" id="orderStatusTabsNav">
+                                <button type="button" class="status-tab-btn active" data-status="all">Tất cả</button>
+                                <button type="button" class="status-tab-btn" data-status="Chờ xác nhận">Chờ xác nhận</button>
+                                <button type="button" class="status-tab-btn" data-status="Đã xác nhận">Đã xác nhận</button>
+                                <button type="button" class="status-tab-btn" data-status="Đang chuẩn bị">Đang chuẩn bị</button>
+                                <button type="button" class="status-tab-btn" data-status="Đang giao">Đang giao</button>
+                                <button type="button" class="status-tab-btn" data-status="Hoàn tất">Hoàn tất</button>
+                                <button type="button" class="status-tab-btn" data-status="Đã hủy">Đã hủy</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="table-card">
+                        <div class="table-responsive">
+                            <table class="admin-table">
+                                <thead>
+                                    <tr>
+                                        <th>Mã đơn</th>
+                                        <th>Khách hàng</th>
+                                        <th>Thời gian đặt</th>
+                                        <th>Phương thức</th>
+                                        <th>Tạm tính</th>
+                                        <th>Voucher</th>
+                                        <th>Tổng thanh toán</th>
+                                        <th>Trạng thái</th>
+                                        <th style="text-align: right;">Thao tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="ordersTableBody">
+                                    <!-- Rendered dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="table-pagination-footer" id="ordersPagination">
+                            <span id="ordersCountSummary">Hiển thị 0 đơn hàng</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ================================================
+                     3. VIEW: PRODUCTS (QUẢN LÝ SẢN PHẨM)
+                     ================================================ -->
+                <section class="admin-view" id="view-products">
+                    <div class="page-title-row">
+                        <div>
+                            <h1 class="page-title">Quản Lý Sản Phẩm Rêve</h1>
+                            <p class="page-subtitle">Thêm mới, điều chỉnh giá, định lượng size và danh mục món</p>
+                        </div>
+                        <div class="page-actions-group">
+                            <button type="button" class="btn-primary" id="btnOpenAddProductModal">
+                                <i class="fa-solid fa-plus"></i>
+                                <span>Thêm Sản Phẩm Mới</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="admin-toolbar">
+                        <div class="toolbar-left">
+                            <div class="search-input-wrap">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                                <input type="text" class="search-input" id="searchProductsInput" placeholder="Tìm theo tên sản phẩm, mã SKU...">
+                            </div>
+
+                            <select class="filter-select" id="filterProductCategory">
+                                <option value="all">Tất cả danh mục</option>
+                                <option value="ca-phe">Cà phê</option>
+                                <option value="tra">Trà & Matcha</option>
+                                <option value="banh-ngot">Bánh ngọt</option>
+                                <option value="phu-kien-reve">Phụ kiện Rêve</option>
+                                <option value="ca-phe-dong-goi">Cà phê đóng gói</option>
+                                <option value="bot-matcha">Bột Matcha</option>
+                            </select>
+
+                            <select class="filter-select" id="filterProductStatus">
+                                <option value="all">Tất cả trạng thái</option>
+                                <option value="ACTIVE">Đang bán</option>
+                                <option value="OUT_OF_STOCK">Tạm hết</option>
+                                <option value="INACTIVE">Ngừng bán</option>
+                            </select>
+                        </div>
+
+                        <div class="toolbar-right">
+                            <select class="filter-select" id="sortProductsSelect">
+                                <option value="newest">Mới nhất trước</option>
+                                <option value="price_asc">Giá tăng dần</option>
+                                <option value="price_desc">Giá giảm dần</option>
+                                <option value="name_asc">Tên A ➔ Z</option>
+                                <option value="stock_asc">Tồn kho ít nhất</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="table-card">
+                        <div class="table-responsive">
+                            <table class="admin-table">
+                                <thead>
+                                    <tr>
+                                        <th>Sản phẩm / SKU</th>
+                                        <th>Danh mục</th>
+                                        <th>Giá gốc</th>
+                                        <th>Giá vốn (COGS)</th>
+                                        <th>Định giá Size</th>
+                                        <th>Tồn kho</th>
+                                        <th>Đã bán</th>
+                                        <th>Trạng thái</th>
+                                        <th style="text-align: right;">Thao tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="productsTableBody">
+                                    <!-- Rendered dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="table-pagination-footer" id="productsPagination">
+                            <span id="productsCountSummary">Hiển thị 0 sản phẩm</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ================================================
+                     4. VIEW: CUSTOMERS (QUẢN LÝ KHÁCH HÀNG)
+                     ================================================ -->
+                <section class="admin-view" id="view-customers">
+                    <div class="page-title-row">
+                        <div>
+                            <h1 class="page-title">Quản Lý Khách Hàng</h1>
+                            <p class="page-subtitle">Hồ sơ khách hàng, lịch sử đặt món và tình trạng tài khoản</p>
+                        </div>
+                    </div>
+
+                    <div class="admin-toolbar">
+                        <div class="toolbar-left">
+                            <div class="search-input-wrap">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                                <input type="text" class="search-input" id="searchCustomersInput" placeholder="Tìm tên khách, số điện thoại, email...">
+                            </div>
+
+                            <select class="filter-select" id="filterCustomerStatus">
+                                <option value="all">Tất cả tình trạng</option>
+                                <option value="ACTIVE">Đang hoạt động</option>
+                                <option value="LOCKED">Đang tạm khóa</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="table-card">
+                        <div class="table-responsive">
+                            <table class="admin-table">
+                                <thead>
+                                    <tr>
+                                        <th>Mã & Tên khách hàng</th>
+                                        <th>Số điện thoại</th>
+                                        <th>Email</th>
+                                        <th>Hạng thành viên</th>
+                                        <th>Tổng đơn</th>
+                                        <th>Tổng chi tiêu</th>
+                                        <th>Trạng thái</th>
+                                        <th style="text-align: right;">Thao tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="customersTableBody">
+                                    <!-- Rendered dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="table-pagination-footer">
+                            <span id="customersCountSummary">Hiển thị 0 khách hàng</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ================================================
+                     5. VIEW: PROMOTIONS (QUẢN LÝ KHUYẾN MÃI)
+                     ================================================ -->
+                <section class="admin-view" id="view-promotions">
+                    <div class="page-title-row">
+                        <div>
+                            <h1 class="page-title">Quản Lý Chương Trình Khuyến Mãi & Voucher</h1>
+                            <p class="page-subtitle">Thiết lập mã giảm giá, giới hạn ngân sách và điều kiện áp dụng</p>
+                        </div>
+                        <div class="page-actions-group">
+                            <button type="button" class="btn-primary" id="btnOpenAddPromoModal">
+                                <i class="fa-solid fa-plus"></i>
+                                <span>Tạo Mã Khuyến Mãi Mới</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="admin-toolbar">
+                        <div class="toolbar-left">
+                            <div class="search-input-wrap">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                                <input type="text" class="search-input" id="searchPromoInput" placeholder="Tìm theo mã voucher, tên ưu đãi...">
+                            </div>
+
+                            <select class="filter-select" id="filterPromoStatus">
+                                <option value="all">Tất cả tình trạng</option>
+                                <option value="ACTIVE">Đang áp dụng</option>
+                                <option value="PAUSED">Tạm dừng</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="table-card">
+                        <div class="table-responsive">
+                            <table class="admin-table">
+                                <thead>
+                                    <tr>
+                                        <th>Mã Voucher</th>
+                                        <th>Tên chương trình</th>
+                                        <th>Loại ưu đãi</th>
+                                        <th>Mức giảm</th>
+                                        <th>Đơn tối thiểu</th>
+                                        <th>Giảm tối đa</th>
+                                        <th>Lượt dùng</th>
+                                        <th>Hiệu lực</th>
+                                        <th>Tình trạng</th>
+                                        <th style="text-align: right;">Thao tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="promotionsTableBody">
+                                    <!-- Rendered dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ================================================
+                     6. VIEW: INVENTORY (QUẢN LÝ KHO HÀNG)
+                     ================================================ -->
+                <section class="admin-view" id="view-inventory">
+                    <div class="page-title-row">
+                        <div>
+                            <h1 class="page-title">Quản Lý Kho Hàng & Nguyên Vật Liệu</h1>
+                            <p class="page-subtitle">Theo dõi tồn kho hạt cà phê, lá trà, bột matcha, ly bao bì và lịch sử nhập xuất</p>
+                        </div>
+                        <div class="page-actions-group">
+                            <button type="button" class="btn-secondary" id="btnOpenRecipeModal">
+                                <i class="fa-solid fa-flask"></i>
+                                <span>Xem Định Lượng Pha Chế</span>
+                            </button>
+                            <button type="button" class="btn-primary" id="btnOpenStockAdjustModal">
+                                <i class="fa-solid fa-right-left"></i>
+                                <span>Nhập / Xuất Kho</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Low Stock Alert Banner -->
+                    <div id="lowStockAlertBanner" style="display: none; background-color: #FFF3E0; border: 1px solid #FFE0B2; border-left: 4px solid #F57C00; border-radius: var(--radius-sm); padding: 12px 18px; margin-bottom: 18px; font-size: 13px; color: #E65100; align-items: center; justify-content: space-between;">
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <i class="fa-solid fa-triangle-exclamation" style="font-size: 16px;"></i>
+                            <span id="lowStockAlertText">Phát hiện nguyên vật liệu sắp chạm ngưỡng định mức tối thiểu!</span>
+                        </div>
+                        <button type="button" class="btn-secondary" style="padding: 4px 10px; font-size: 12px;" onclick="document.getElementById('filterInventoryStatus').value = 'LOW_STOCK'; ReveAdminApp.loadInventory();">Xem danh sách</button>
+                    </div>
+
+                    <div class="admin-toolbar">
+                        <div class="toolbar-left">
+                            <div class="search-input-wrap">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                                <input type="text" class="search-input" id="searchInventoryInput" placeholder="Tìm theo tên vật tư, SKU, NCC...">
+                            </div>
+
+                            <select class="filter-select" id="filterInventoryType">
+                                <option value="all">Tất cả phân loại</option>
+                                <option value="MATERIAL">Nguyên vật liệu pha chế</option>
+                                <option value="RETAIL_PRODUCT">Sản phẩm bán lẻ</option>
+                                <option value="PACKAGING">Bao bì & Ly nắp</option>
+                            </select>
+
+                            <select class="filter-select" id="filterInventoryStatus">
+                                <option value="all">Tất cả tình trạng</option>
+                                <option value="LOW_STOCK">Cảnh báo sắp hết</option>
+                                <option value="IN_STOCK">Tồn an toàn</option>
+                            </select>
+                        </div>
+                        <div class="toolbar-right">
+                            <button type="button" class="btn-secondary" id="btnExportInventoryCSV">
+                                <i class="fa-solid fa-file-csv"></i>
+                                <span>Xuất Tồn Kho CSV</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="table-card" style="margin-bottom: 24px;">
+                        <div class="table-responsive">
+                            <table class="admin-table">
+                                <thead>
+                                    <tr>
+                                        <th>Mã SKU</th>
+                                        <th>Tên vật tư / Hàng hóa</th>
+                                        <th>Phân loại</th>
+                                        <th>ĐVT</th>
+                                        <th>Tồn kho hiện tại</th>
+                                        <th>Định mức tối thiểu</th>
+                                        <th>Giá vốn nhập</th>
+                                        <th>Nhà cung cấp</th>
+                                        <th>Hạn sử dụng</th>
+                                        <th>Tình trạng</th>
+                                        <th style="text-align: right;">Thao tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="inventoryTableBody">
+                                    <!-- Rendered dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Recent Stock Movements Log Card -->
+                    <div class="dashboard-card">
+                        <div class="dashboard-card-header">
+                            <div>
+                                <h3 class="card-title">Lịch Sử Biến Động Kho Gần Đây</h3>
+                                <p class="card-subtitle">Nhật ký các lượt nhập hàng và xuất phục vụ quầy pha chế</p>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="admin-table">
+                                <thead>
+                                    <tr>
+                                        <th>Mã phiếu</th>
+                                        <th>Vật tư</th>
+                                        <th>Loại biến động</th>
+                                        <th>Số lượng</th>
+                                        <th>Tồn sau GD</th>
+                                        <th>Lý do / Mục đích</th>
+                                        <th>Nhân viên</th>
+                                        <th>Thời gian</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="movementsTableBody">
+                                    <!-- Rendered dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ================================================
+                     7. VIEW: REPORTS (BÁO CÁO & THỐNG KÊ)
+                     ================================================ -->
+                <section class="admin-view" id="view-reports">
+                    <div class="page-title-row">
+                        <div>
+                            <h1 class="page-title">Báo Cáo & Thống Kê Tài Chính</h1>
+                            <p class="page-subtitle">Tổng hợp kết quả kinh doanh, giá vốn, biên lợi nhuận và xuất dữ liệu kế toán</p>
+                        </div>
+                        <div class="page-actions-group">
+                            <button type="button" class="btn-secondary" id="btnExportFullSalesCSV">
+                                <i class="fa-solid fa-file-excel"></i>
+                                <span>Xuất Báo Cáo Doanh Thu (CSV)</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="admin-toolbar">
+                        <div class="toolbar-left">
+                            <label style="font-size: 13px; font-weight: 600;">Kỳ báo cáo:</label>
+                            <select class="filter-select" id="reportsPeriodSelect">
+                                <option value="today">Hôm nay</option>
+                                <option value="7days">7 ngày vừa qua</option>
+                                <option value="month" selected>Tháng hiện tại</option>
+                                <option value="year">Cả năm nay</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Financial Statement Summary Grid -->
+                    <div class="stats-grid-primary">
+                        <div class="stat-card">
+                            <div class="stat-label">Doanh thu gộp (Tiền hàng)</div>
+                            <div class="stat-value" id="repGrossSales">0 đ</div>
+                            <div class="stat-footer">Tổng tiền món theo giá niêm yết</div>
+                        </div>
+
+                        <div class="stat-card">
+                            <div class="stat-label">Tổng giảm giá voucher</div>
+                            <div class="stat-value" id="repDiscounts" style="color: #C62828;">-0 đ</div>
+                            <div class="stat-footer">Chiết khấu ưu đãi khách hàng</div>
+                        </div>
+
+                        <div class="stat-card">
+                            <div class="stat-label">Doanh thu thuần thực nhận</div>
+                            <div class="stat-value" id="repNetRevenue" style="color: var(--color-primary);">0 đ</div>
+                            <div class="stat-footer">Doanh số thực tế ghi nhận</div>
+                        </div>
+
+                        <div class="stat-card">
+                            <div class="stat-label">Lợi nhuận gộp ước tính</div>
+                            <div class="stat-value" id="repGrossProfit" style="color: #2E7D32;">0 đ</div>
+                            <div class="stat-footer" id="repProfitMargin">Biên LN gộp: 58%</div>
+                        </div>
+                    </div>
+
+                    <div class="charts-grid-two-col">
+                        <div class="dashboard-card">
+                            <div class="dashboard-card-header">
+                                <h3 class="card-title">Hiệu Suất Doanh Thu Theo Từng Danh Mục</h3>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="admin-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Danh mục</th>
+                                            <th>Doanh số đóng góp</th>
+                                            <th>Tỷ lệ đóng góp</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="reportsCategoryTbody">
+                                        <!-- Rendered dynamically -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="dashboard-card">
+                            <div class="dashboard-card-header">
+                                <h3 class="card-title">Cấu Trúc Chi Phí Ước Tính</h3>
+                            </div>
+                            <div style="padding: 10px 0; font-size: 13px;">
+                                <div class="fin-row" style="padding: 10px 0; border-bottom: 1px dashed var(--color-border);">
+                                    <span>Doanh thu thuần (100%):</span>
+                                    <strong id="repStructNet">0 đ</strong>
+                                </div>
+                                <div class="fin-row" style="padding: 10px 0; border-bottom: 1px dashed var(--color-border);">
+                                    <span>Giá vốn hàng bán (COGS ~42%):</span>
+                                    <strong id="repStructCOGS">0 đ</strong>
+                                </div>
+                                <div class="fin-row" style="padding: 10px 0; border-bottom: 1px dashed var(--color-border);">
+                                    <span>Thu phí vận chuyển (15k/đơn):</span>
+                                    <strong id="repStructShipping">0 đ</strong>
+                                </div>
+                                <div class="fin-row total-row" style="padding: 14px 0 0;">
+                                    <span>Lợi nhuận gộp sau giá vốn:</span>
+                                    <strong id="repStructProfit">0 đ</strong>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ================================================
+                     8. VIEW: SETTINGS (CÀI ĐẶT HỆ THỐNG)
+                     ================================================ -->
+                <section class="admin-view" id="view-settings">
+                    <div class="page-title-row">
+                        <div>
+                            <h1 class="page-title">Cài Đặt Hệ Thống & Phân Quyền</h1>
+                            <p class="page-subtitle">Thông tin cửa hàng, chính sách giao nhận và danh sách tài khoản quản trị</p>
+                        </div>
+                    </div>
+
+                    <div class="charts-grid-two-col">
+                        <!-- Store Info Settings -->
+                        <div class="dashboard-card">
+                            <div class="dashboard-card-header">
+                                <h3 class="card-title">Thông Tin Cửa Hàng & Vận Hành</h3>
+                            </div>
+                            <form id="formStoreSettings">
+                                <div class="form-group">
+                                    <label class="form-label">Tên thương hiệu:</label>
+                                    <input type="text" class="form-input" id="settingStoreName" value="Rêve Café & Tea" required>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Slogan thương hiệu:</label>
+                                    <input type="text" class="form-input" id="settingSlogan" value="Hương vị trà và cà phê phong cách Pháp thanh lịch">
+                                </div>
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label class="form-label">Hotline đặt hàng:</label>
+                                        <input type="text" class="form-input" id="settingHotline" value="1900 8866">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">Email liên hệ:</label>
+                                        <input type="email" class="form-input" id="settingEmail" value="contact@reve.vn">
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Địa chỉ trụ sở:</label>
+                                    <input type="text" class="form-input" id="settingAddress" value="128 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh">
+                                </div>
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label class="form-label">Giờ mở cửa phục vụ:</label>
+                                        <input type="text" class="form-input" id="settingHours" value="07:00 - 22:30">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">Phí ship cố định (VNĐ):</label>
+                                        <input type="number" class="form-input" id="settingShippingFee" value="15000">
+                                    </div>
+                                </div>
+                                <button type="submit" class="btn-primary" style="margin-top: 8px;">
+                                    <i class="fa-solid fa-floppy-disk"></i>
+                                    <span>Lưu Cài Đặt Cửa Hàng</span>
+                                </button>
+                            </form>
+                        </div>
+
+                        <!-- Admin Users & Roles -->
+                        <div class="dashboard-card">
+                            <div class="dashboard-card-header">
+                                <h3 class="card-title">Tài Khoản Phân Quyền Quản Trị</h3>
+                                <button type="button" class="btn-secondary" id="btnOpenAddAdminModal" style="padding: 6px 12px; font-size: 12px;">
+                                    <i class="fa-solid fa-user-plus"></i>
+                                    <span>Thêm Nhân Viên</span>
+                                </button>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="admin-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Tài khoản</th>
+                                            <th>Họ tên</th>
+                                            <th>Vai trò (Role)</th>
+                                            <th>Tình trạng</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="adminUsersTbody">
+                                        <!-- Rendered dynamically -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- ====================================================
+         ALL ADMIN MODALS
+         ==================================================== -->
+
+    <!-- 1. ORDER DETAIL MODAL -->
+    <div class="modal-backdrop" id="modalOrderDetail">
+        <div class="admin-modal modal-lg" role="dialog" aria-modal="true">
+            <div class="modal-header">
+                <div>
+                    <h3 class="modal-title" id="orderModalTitle">Chi Tiết Đơn Hàng REV-20261109-1082</h3>
+                    <div style="font-size: 12px; color: var(--color-text-muted);" id="orderModalCreatedAt">Thời gian đặt: --</div>
+                </div>
+                <button type="button" class="btn-modal-close" onclick="ReveAdminApp.closeModal('modalOrderDetail')">&times;</button>
+            </div>
+            <div class="modal-body" id="orderModalBody">
+                <!-- Rendered dynamically in admin.js -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" id="btnOrderPrintInvoice">
+                    <i class="fa-solid fa-print"></i>
+                    <span>In Hóa Đơn</span>
+                </button>
+                <button type="button" class="btn-outline-danger" id="btnOrderCancelAction">
+                    <i class="fa-solid fa-ban"></i>
+                    <span>Hủy Đơn Hàng</span>
+                </button>
+                <button type="button" class="btn-primary" id="btnOrderNextStatusAction">
+                    <span>Xác Nhận Đơn</span>
+                    <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. PRODUCT ADD/EDIT MODAL -->
+    <div class="modal-backdrop" id="modalProductForm">
+        <div class="admin-modal modal-lg" role="dialog" aria-modal="true">
+            <div class="modal-header">
+                <h3 class="modal-title" id="productModalTitle">Thêm Sản Phẩm Mới</h3>
+                <button type="button" class="btn-modal-close" onclick="ReveAdminApp.closeModal('modalProductForm')">&times;</button>
+            </div>
+            <form id="formProduct">
+                <div class="modal-body">
+                    <input type="hidden" id="prodFormId">
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">Tên sản phẩm (*):</label>
+                            <input type="text" class="form-input" id="prodFormName" placeholder="vd: Cà Phê Rêve Chữ Ký" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Mã SKU (tự sinh nếu để trống):</label>
+                            <input type="text" class="form-input" id="prodFormSku" placeholder="REV-PRD-xxx">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">Danh mục (*):</label>
+                            <select class="form-select" id="prodFormCategory" required>
+                                <option value="ca-phe">Cà phê</option>
+                                <option value="tra">Trà & Matcha</option>
+                                <option value="banh-ngot">Bánh ngọt</option>
+                                <option value="phu-kien-reve">Phụ kiện Rêve</option>
+                                <option value="ca-phe-dong-goi">Cà phê đóng gói</option>
+                                <option value="bot-matcha">Bột Matcha</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Trạng thái bán (*):</label>
+                            <select class="form-select" id="prodFormStatus">
+                                <option value="ACTIVE">Đang bán</option>
+                                <option value="OUT_OF_STOCK">Tạm hết hàng</option>
+                                <option value="INACTIVE">Ngừng kinh doanh</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">Giá bán niêm yết (VNĐ) (*):</label>
+                            <input type="number" class="form-input" id="prodFormPrice" min="1000" step="1000" placeholder="vd: 45000" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Giá vốn ước tính / COGS (VNĐ):</label>
+                            <input type="number" class="form-input" id="prodFormCostPrice" min="0" step="1000" placeholder="Tự tính ~40% nếu để trống">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">Số lượng tồn kho:</label>
+                            <input type="number" class="form-input" id="prodFormStock" min="0" value="50">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Đường dẫn hình ảnh (URL):</label>
+                            <input type="text" class="form-input" id="prodFormImage" placeholder="assets/images/product_milk_tea.jpg">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Mô tả sản phẩm:</label>
+                        <textarea class="form-textarea" id="prodFormDesc" rows="3" placeholder="Nhập mô tả chi tiết hương vị, thành phần..."></textarea>
+                    </div>
+
+                    <!-- Size Pricing Matrix (For Drinks) -->
+                    <div id="prodDrinkOptionsContainer" style="margin-top: 14px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 14px;">
+                        <h4 style="font-size: 13px; font-weight: 700; margin-bottom: 8px;">Định Giá Biến Thể Size (Đồ Uống)</h4>
+                        <table class="matrix-table">
+                            <thead>
+                                <tr>
+                                    <th>Kích thước</th>
+                                    <th>Chênh lệch giá</th>
+                                    <th>Giá bán thành phẩm</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><strong>Size S (Nhỏ)</strong></td>
+                                    <td>-5.000đ</td>
+                                    <td id="sizePriceS">Tự động tính</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Size M (Chuẩn)</strong></td>
+                                    <td>0đ (Giá gốc)</td>
+                                    <td id="sizePriceM">Tự động tính</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Size L (Lớn)</strong></td>
+                                    <td>+10.000đ</td>
+                                    <td id="sizePriceL">Tự động tính</td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <h4 style="font-size: 13px; font-weight: 700; margin: 14px 0 8px;">Topping Cho Phép Thêm Vào Món</h4>
+                        <div class="checkbox-list-grid">
+                            <label class="checkbox-item"><input type="checkbox" checked value="t1"> Trân châu đường đen (+8k)</label>
+                            <label class="checkbox-item"><input type="checkbox" checked value="t2"> Trân châu trắng 3Q (+10k)</label>
+                            <label class="checkbox-item"><input type="checkbox" checked value="t3"> Kem Cheese phô mai (+12k)</label>
+                            <label class="checkbox-item"><input type="checkbox" checked value="t4"> Pudding trứng nướng (+9k)</label>
+                            <label class="checkbox-item"><input type="checkbox" checked value="t5"> Thạch củ năng tươi (+9k)</label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn-secondary" onclick="ReveAdminApp.closeModal('modalProductForm')">Hủy</button>
+                    <button type="submit" class="btn-primary">
+                        <i class="fa-solid fa-floppy-disk"></i>
+                        <span>Lưu Sản Phẩm</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 3. CUSTOMER DETAIL MODAL -->
+    <div class="modal-backdrop" id="modalCustomerDetail">
+        <div class="admin-modal modal-lg" role="dialog" aria-modal="true">
+            <div class="modal-header">
+                <div>
+                    <h3 class="modal-title" id="custModalName">Hồ Sơ Khách Hàng</h3>
+                    <div style="font-size: 12px; color: var(--color-text-muted);" id="custModalCode">Mã KH: --</div>
+                </div>
+                <button type="button" class="btn-modal-close" onclick="ReveAdminApp.closeModal('modalCustomerDetail')">&times;</button>
+            </div>
+            <div class="modal-body" id="custModalBody">
+                <!-- Rendered dynamically -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-outline-danger" id="btnToggleCustLock">
+                    <i class="fa-solid fa-lock"></i>
+                    <span id="custLockBtnText">Khóa tài khoản</span>
+                </button>
+                <button type="button" class="btn-secondary" onclick="ReveAdminApp.closeModal('modalCustomerDetail')">Đóng</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. PROMOTION ADD/EDIT MODAL -->
+    <div class="modal-backdrop" id="modalPromoForm">
+        <div class="admin-modal" role="dialog" aria-modal="true">
+            <div class="modal-header">
+                <h3 class="modal-title" id="promoModalTitle">Tạo Mã Khuyến Mãi Mới</h3>
+                <button type="button" class="btn-modal-close" onclick="ReveAdminApp.closeModal('modalPromoForm')">&times;</button>
+            </div>
+            <form id="formPromotion">
+                <div class="modal-body">
+                    <input type="hidden" id="promoFormId">
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">Mã Voucher (* viết hoa):</label>
+                            <input type="text" class="form-input" id="promoFormCode" placeholder="vd: REVE30, TET2026" style="text-transform: uppercase;" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Loại ưu đãi (*):</label>
+                            <select class="form-select" id="promoFormType">
+                                <option value="PERCENT">Giảm theo phần trăm (%)</option>
+                                <option value="FIXED">Giảm số tiền cố định (đ)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Tên chương trình ưu đãi (*):</label>
+                        <input type="text" class="form-input" id="promoFormName" placeholder="vd: Giảm 30% cho đơn hàng đầu tiên" required>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">Giá trị giảm (*):</label>
+                            <input type="number" class="form-input" id="promoFormValue" min="1" placeholder="vd: 30 (nếu là %) hoặc 50000 (đ)" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Mức giảm tối đa (đ) (cho voucher %):</label>
+                            <input type="number" class="form-input" id="promoFormMaxDiscount" placeholder="vd: 30000 (0 nếu không giới hạn)">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">Giá trị đơn hàng tối thiểu (đ):</label>
+                            <input type="number" class="form-input" id="promoFormMinOrder" placeholder="vd: 80000">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Tổng lượt sử dụng tối đa:</label>
+                            <input type="number" class="form-input" id="promoFormUsageLimit" value="500">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">Ngày bắt đầu:</label>
+                            <input type="date" class="form-input" id="promoFormStartDate">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Ngày kết thúc:</label>
+                            <input type="date" class="form-input" id="promoFormEndDate">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="checkbox-item" style="margin-top: 4px;">
+                            <input type="checkbox" id="promoFormNewCustOnly">
+                            <span>Chỉ áp dụng cho đơn hàng đầu tiên của khách mới</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn-secondary" onclick="ReveAdminApp.closeModal('modalPromoForm')">Hủy</button>
+                    <button type="submit" class="btn-primary">
+                        <i class="fa-solid fa-floppy-disk"></i>
+                        <span>Lưu Mã Giảm Giá</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 5. INVENTORY STOCK ADJUST MODAL -->
+    <div class="modal-backdrop" id="modalStockAdjust">
+        <div class="admin-modal modal-sm" role="dialog" aria-modal="true">
+            <div class="modal-header">
+                <h3 class="modal-title">Phiếu Nhập / Xuất Kho</h3>
+                <button type="button" class="btn-modal-close" onclick="ReveAdminApp.closeModal('modalStockAdjust')">&times;</button>
+            </div>
+            <form id="formStockAdjust">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label class="form-label">Chọn nguyên vật liệu / sản phẩm (*):</label>
+                        <select class="form-select" id="stockAdjustSku" required>
+                            <!-- Populated dynamically -->
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Loại giao dịch (*):</label>
+                        <select class="form-select" id="stockAdjustType">
+                            <option value="STOCK_IN">Nhập kho (+)</option>
+                            <option value="STOCK_OUT">Xuất kho (-)</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Số lượng điều chỉnh (*):</label>
+                        <input type="number" class="form-input" id="stockAdjustDelta" min="0.1" step="0.1" placeholder="Nhập số lượng" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Lý do / Mục đích giao dịch (*):</label>
+                        <textarea class="form-textarea" id="stockAdjustReason" rows="2" placeholder="vd: Nhập bổ sung định kỳ từ Nông Trường Đắk Lắk" required></textarea>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn-secondary" onclick="ReveAdminApp.closeModal('modalStockAdjust')">Hủy</button>
+                    <button type="submit" class="btn-primary">
+                        <i class="fa-solid fa-check"></i>
+                        <span>Xác Nhận Lưu Kho</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 6. RECIPE / FORMULATION VIEWER MODAL -->
+    <div class="modal-backdrop" id="modalRecipeViewer">
+        <div class="admin-modal" role="dialog" aria-modal="true">
+            <div class="modal-header">
+                <h3 class="modal-title">Bảng Định Lượng Pha Chế Tiêu Chuẩn (Recipe)</h3>
+                <button type="button" class="btn-modal-close" onclick="ReveAdminApp.closeModal('modalRecipeViewer')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size: 13px; color: var(--color-text-muted); margin-bottom: 14px;">Mỗi ly đồ uống xuất bán sẽ tự động tiêu hao lượng nguyên vật liệu tương ứng từ kho:</p>
+                <div class="table-responsive">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>Món đồ uống</th>
+                                <th>Nguyên vật liệu tiêu hao (Ly chuẩn Size M)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>Cà Phê Rêve Chữ Ký</strong></td>
+                                <td>25g Cà phê Robusta + 40ml Sữa đặc + 1 Ly giấy 500ml</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Bạc Xỉu Sữa Dừa</strong></td>
+                                <td>20g Cà phê Arabica + 30ml Nước cốt dừa + 40ml Sữa đặc + 1 Ly giấy 500ml</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Trà Sữa Truyền Thống</strong></td>
+                                <td>15g Trà đen Ceylon + 35g Bột sữa béo + 1 Ly giấy 500ml</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Trà Ô Long Sen Vàng</strong></td>
+                                <td>15g Trà Ô Long Cao Sơn + 40g Hạt sen ngâm + 1 Ly giấy 500ml</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Matcha Latte Nhật Bản</strong></td>
+                                <td>8g Bột Matcha Uji + 120ml Sữa tươi thanh trùng Dalat Milk + 1 Ly giấy 500ml</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" onclick="ReveAdminApp.closeModal('modalRecipeViewer')">Đóng</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 7. ADD ADMIN USER MODAL -->
+    <div class="modal-backdrop" id="modalAdminUserForm">
+        <div class="admin-modal modal-sm" role="dialog" aria-modal="true">
+            <div class="modal-header">
+                <h3 class="modal-title">Thêm Tài Khoản Quản Trị</h3>
+                <button type="button" class="btn-modal-close" onclick="ReveAdminApp.closeModal('modalAdminUserForm')">&times;</button>
+            </div>
+            <form id="formAdminUser">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label class="form-label">Tên đăng nhập (*):</label>
+                        <input type="text" class="form-input" id="adminFormUsername" placeholder="vd: le.ha" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Họ và tên (*):</label>
+                        <input type="text" class="form-input" id="adminFormFullName" placeholder="vd: Lê Thị Thu Hà" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Email công vụ:</label>
+                        <input type="email" class="form-input" id="adminFormEmail" placeholder="ha.le@reve.vn">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Mật khẩu (*):</label>
+                        <input type="password" class="form-input" id="adminFormPassword" value="reve123456" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Phân quyền chức vụ (*):</label>
+                        <select class="form-select" id="adminFormRole">
+                            <option value="ORDER_MANAGER">Quản lý đơn hàng (Order Staff)</option>
+                            <option value="WAREHOUSE_MANAGER">Quản lý kho hàng (Warehouse Staff)</option>
+                            <option value="SUPER_ADMIN">Quản trị viên cấp cao (Super Admin)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-secondary" onclick="ReveAdminApp.closeModal('modalAdminUserForm')">Hủy</button>
+                    <button type="submit" class="btn-primary">
+                        <i class="fa-solid fa-user-check"></i>
+                        <span>Tạo Tài Khoản</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 8. UNIVERSAL DELETE CONFIRM MODAL -->
+    <div class="modal-backdrop" id="modalConfirmDelete">
+        <div class="admin-modal modal-sm" role="dialog" aria-modal="true">
+            <div class="modal-header">
+                <h3 class="modal-title" style="color: #C62828;">Xác Nhận Xóa Dữ Liệu</h3>
+                <button type="button" class="btn-modal-close" onclick="ReveAdminApp.closeModal('modalConfirmDelete')">&times;</button>
+            </div>
+            <div class="modal-body" style="text-align: center; padding: 28px 20px;">
+                <div style="width: 50px; height: 50px; border-radius: 50%; background-color: #FFEBEE; color: #C62828; display: flex; align-items: center; justify-content: center; font-size: 22px; margin: 0 auto 14px;">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <p id="deleteConfirmMessage" style="font-size: 14px; font-weight: 500; color: var(--color-text);">Bạn có chắc chắn muốn xóa bản ghi này? Hành động này không thể hoàn tác.</p>
+            </div>
+            <div class="modal-footer" style="justify-content: center;">
+                <button type="button" class="btn-secondary" onclick="ReveAdminApp.closeModal('modalConfirmDelete')">Hủy bỏ</button>
+                <button type="button" class="btn-primary" id="btnExecuteDeleteConfirm" style="background-color: #C62828; border-color: #C62828;">
+                    <i class="fa-solid fa-trash"></i>
+                    <span>Xác Nhận Xóa</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ====================================================
+         PRINT INVOICE TEMPLATE (Hidden from normal screen)
+         ==================================================== -->
+    <div id="invoicePrintSection" style="display: none;">
+        <!-- Populated on print action -->
+    </div>
+
+    <!-- Scripts: Products Seed -> Admin API -> Admin Controller App -->
+    <script src="products.js"></script>
+    <script src="admin/admin-api.js"></script>
+    <script src="admin/admin.js"></script>
+</body>
+
+</html>

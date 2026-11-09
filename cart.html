@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="/">
+    <title>Rêve</title>
+    <link rel="icon" type="image/png" href="Reve_logo.png">
+    <link rel="apple-touch-icon" href="Reve_logo.png">
+    <meta name="description" content="Giỏ hàng mua sắm - Thương hiệu trà sữa và đồ uống Rêve Café & Tea.">
+
+    <!-- Google Fonts: Be Vietnam Pro -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&display=swap" rel="stylesheet">
+
+    <!-- Stylesheets -->
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="responsive.css">
+</head>
+
+<body>
+
+    <!-- Notification Toast Container -->
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+    <!-- Top Announcement Bar -->
+    <aside class="top-bar">
+        <div class="container top-bar-content">
+            <div class="top-bar-left">
+                <span class="top-bar-badge">Ưu Đãi Đặc Biệt</span>
+                <span>Nhập mã <strong>REVE30</strong> giảm ngay 30% cho đơn hàng đầu tiên!</span>
+            </div>
+            <div class="top-bar-right">
+                <span class="top-bar-link">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    08:00 - 22:30 hàng ngày
+                </span>
+                <a href="#footerContact" class="top-bar-link">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                    Liên hệ
+                </a>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Header -->
+    <header class="main-header">
+        <div class="container header-inner">
+
+            <!-- Mobile Hamburger Toggle -->
+            <button type="button" id="mobileMenuToggle" class="mobile-menu-btn" aria-label="Mở menu">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" x2="21" y1="6" y2="6"/><line x1="3" x2="21" y1="12" y2="12"/><line x1="3" x2="21" y1="18" y2="18"/></svg>
+            </button>
+
+            <!-- Brand Logo -->
+            <a href="/" class="brand-logo-wrap" title="Trang chủ Rêve">
+                <img src="assets/images/Reve_logo.png" alt="Logo Rêve - Café & Tea" class="brand-logo-img">
+                <div class="brand-title-group">
+                    <span class="brand-title">Rêve</span>
+                    <span class="brand-slogan">CAFÉ & TEA</span>
+                </div>
+            </a>
+
+            <!-- Search Bar -->
+            <div class="header-search-wrap">
+                <div class="search-input-group">
+                    <input type="text" id="headerSearchInput" class="search-input" autocomplete="off" aria-label="Tìm kiếm sản phẩm">
+                    <div class="search-animated-placeholder" aria-hidden="true">
+                        <span class="placeholder-text-item">Xin chào, hôm nay bạn muốn uống gì?</span>
+                    </div>
+                    <button type="button" id="headerSearchBtn" class="search-btn" aria-label="Tìm kiếm">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Header Actions -->
+            <div class="header-actions">
+                <!-- User Account -->
+                <a href="/dang-nhap/" class="account-action" id="headerUserAccount" title="Tài khoản khách hàng">
+                    <div class="action-icon-circle">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    </div>
+                    <div class="account-text-wrap">
+                        <span class="account-label">Xin chào,</span>
+                        <span class="account-val">Đăng nhập</span>
+                    </div>
+                </a>
+
+                <!-- Shopping Cart -->
+                <a href="/gio-hang/" class="cart-action-btn" title="Xem giỏ hàng" style="background-color: var(--color-primary-light); border-color: var(--color-primary);">
+                    <div class="cart-icon-wrap">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+                        <span class="cart-count-badge" id="headerCartCount">0</span>
+                    </div>
+                    <div class="cart-btn-info">
+                        <span class="cart-btn-label">Giỏ hàng</span>
+                        <span class="header-cart-subtotal" id="headerCartSubtotal">0 đ</span>
+                    </div>
+                </a>
+            </div>
+
+        </div>
+
+        <!-- Mobile Search Row -->
+        <div class="container mobile-search-bar" style="display: none;">
+            <div class="search-input-group">
+                <input type="text" class="search-input" placeholder="Tìm cà phê, trà, bánh ngọt, matcha..." onkeypress="if(event.key==='Enter'){ window.location.href='/thuc-don/?q='+encodeURIComponent(this.value); }">
+                <button type="button" class="search-btn" aria-label="Tìm kiếm">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Highlands Style Wine Red Navigation Bar -->
+    <nav class="main-nav-bar" aria-label="Điều hướng chính">
+        <div class="container nav-container">
+            <ul class="nav-list" id="mainNavList">
+                <li>
+                    <a href="/" class="nav-link">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-home nav-item-icon"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+                        <span>Trang chủ</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/thuc-don/" class="nav-link">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-coffee nav-item-icon"><path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/></svg>
+                        <span>Thực đơn</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/#promotions" class="nav-link">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-badge-percent nav-item-icon"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path d="m15 9-6 6"/><path d="M9 9h.01"/><path d="M15 15h.01"/></svg>
+                        <span>Khuyến mãi</span>
+                        <span class="nav-link-badge">Hot</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/#brandStory" class="nav-link">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-book-open nav-item-icon"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>
+                        <span>Giới thiệu</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/#contact" class="nav-link">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-phone nav-item-icon"><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/></svg>
+                        <span>Liên hệ</span>
+                    </a>
+                </li>
+            </ul>
+
+            <div class="nav-right-notice">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="16" height="16" x="4" y="4" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                <span>Giao nhanh 30 phút • Giữ lạnh trọn vị</span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Mobile Menu Backdrop Overlay -->
+    <div id="mobileMenuOverlay" class="cart-drawer-overlay"></div>
+
+    <!-- BREADCRUMB BAR -->
+    <section class="page-header-bar">
+        <div class="container">
+            <nav class="breadcrumb-nav">
+                <a href="/">Trang chủ</a>
+                <span>/</span>
+                <span class="breadcrumb-current">Giỏ hàng của bạn</span>
+            </nav>
+            <h1 class="page-title">Giỏ Hàng Mua Sắm</h1>
+        </div>
+    </section>
+
+    <!-- MAIN CART CONTENT -->
+    <main class="container" style="min-height: 480px;">
+        <div id="cartPageContent">
+            <!-- Dynamically populated by renderCartPage() -->
+            <div style="text-align: center; padding: 60px 0; font-size: 15px; color: var(--color-text-muted);">
+                Đang tải giỏ hàng...
+            </div>
+        </div>
+    </main>
+
+    <!-- FOOTER -->
+    <footer id="contact" class="main-footer" style="margin-top: 60px;">
+        <div class="container footer-grid">
+
+            <!-- Col 1: Brand Info -->
+            <div class="footer-brand-col">
+                <a href="/" class="brand-logo-wrap footer-brand-logo-wrap" title="Trang chủ Rêve">
+                    <img src="assets/images/Reve_logo.png" alt="Logo Rêve - Café & Tea" class="brand-logo-img">
+                    <div class="brand-title-group">
+                        <span class="brand-title footer-brand-title">Rêve</span>
+                        <span class="brand-slogan">CAFÉ & TEA</span>
+                    </div>
+                </a>
+            </div>
+
+            <!-- Col 2: Quick Links -->
+            <div>
+                <h3 class="footer-col-title">Khám Phá</h3>
+                <ul class="footer-links-list">
+                    <li><a href="/">Trang chủ</a></li>
+                    <li><a href="/thuc-don/">Thực đơn đồ uống</a></li>
+                    <li><a href="/#bestsellers">Món bán chạy</a></li>
+                    <li><a href="/#promotions">Chương trình khuyến mãi</a></li>
+                    <li><a href="/#brandStory">Về thương hiệu Rêve</a></li>
+                </ul>
+            </div>
+
+            <!-- Col 3: Customer Policies -->
+            <div>
+                <h3 class="footer-col-title">Chính Sách</h3>
+                <ul class="footer-links-list">
+                    <li><a href="javascript:void(0);">Chính sách vận chuyển</a></li>
+                    <li><a href="javascript:void(0);">Chính sách đổi trả & hoàn tiền</a></li>
+                    <li><a href="javascript:void(0);">Bảo vệ thông tin người dùng</a></li>
+                    <li><a href="javascript:void(0);">Điều khoản sử dụng dịch vụ</a></li>
+                    <li><a href="javascript:void(0);">Quy trình xử lý khiếu nại</a></li>
+                </ul>
+            </div>
+
+            <!-- Col 4: Contact & Newsletter -->
+            <div>
+                <h3 class="footer-col-title">Thông Tin Liên Hệ</h3>
+                <ul class="footer-contact-info">
+                    <li>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                        <span>123 Đại Lộ Giấc Mơ, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh</span>
+                    </li>
+                    <li>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                        <span><a href="/#contact">Hỗ trợ khách hàng & Hợp tác</a></span>
+                    </li>
+                    <li>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                        <span>contact@reve.vn</span>
+                    </li>
+                </ul>
+
+                <p class="footer-newsletter-text">Đăng ký nhận tin tức & mã giảm giá mới:</p>
+                <form class="newsletter-form" onsubmit="event.preventDefault(); showToast('Cảm ơn bạn đã đăng ký nhận bản tin Rêve!', 'success'); this.reset();">
+                    <input type="email" class="newsletter-input" placeholder="Email của bạn..." required>
+                    <button type="submit" class="newsletter-btn">Gửi</button>
+                </form>
+            </div>
+
+        </div>
+
+        <!-- Footer Copyright Bar -->
+        <div class="footer-bottom-bar">
+            <div class="container footer-bottom-content">
+                <p>© 2026 Rêve Café & Tea.</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- QUICK VIEW / PRODUCT CUSTOMIZER MODAL -->
+    <div id="quickViewOverlay" class="modal-overlay"></div>
+    <div id="quickViewModal" class="custom-modal" role="dialog" aria-modal="true" aria-labelledby="modalProductName">
+        <button type="button" id="closeQuickViewBtn" class="modal-close-btn" aria-label="Đóng cửa sổ">✕</button>
+
+        <div class="modal-grid">
+            <!-- Left: Product Preview (Image, Name, Short Teaser & Badge) -->
+            <div class="modal-product-preview">
+                <div class="modal-img-wrap">
+                    <img id="modalProductImg" src="assets/images/milktea_hero.jpg" alt="Đồ uống Rêve">
+                </div>
+                <div class="modal-product-preview-info">
+                    <h3 id="modalProductName" class="modal-product-title">Tên sản phẩm</h3>
+                    <div id="modalProductMetaBadge" style="margin-top: 8px;"></div>
+                    <p id="modalProductDesc" class="modal-product-desc modal-product-short-desc" style="display: none;"></p>
+                </div>
+            </div>
+
+            <!-- Right: Customizer Options & Detailed Description -->
+            <div class="modal-options-wrap">
+                <div class="modal-scroll-body">
+                    <!-- Accessory / Packaged Capacity Selection (Quy cách / Dung tích) -->
+                    <div class="modal-option-section" id="modalSectionCapacity" style="display: none;">
+                        <h4 class="option-group-title">
+                            <span id="modalCapacityTitle">QUY CÁCH</span>
+                        </h4>
+                        <div class="modal-spec-pill-group" id="modalCapacityOptions">
+                            <!-- Populated dynamically with pills: e.g. 200g · 89.000đ -->
+                        </div>
+                    </div>
+
+                    <!-- Accessory Color Selection (Màu sắc Phụ kiện) -->
+                    <div class="modal-option-section" id="modalSectionColor" style="display: none;">
+                        <h4 class="option-group-title">
+                            <span>MÀU SẮC</span>
+                        </h4>
+                        <div class="modal-spec-pill-group" id="modalColorOptions">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- Size Selection (Đồ uống) -->
+                    <div class="modal-option-section" id="modalSectionSize">
+                        <h4 class="option-group-title">
+                            <span>KÍCH CỠ</span>
+                        </h4>
+                        <div class="modal-options-grid modal-size-grid" id="modalSizeOptions">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- Sugar Level Selection -->
+                    <div class="modal-option-section" id="modalSectionSugar">
+                        <h4 class="option-group-title">
+                            <span>LƯỢNG ĐƯỜNG</span>
+                        </h4>
+                        <div class="pill-options-row" id="modalSugarOptions">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- Temperature Selection (Nóng / Đá) -->
+                    <div class="modal-option-section" id="modalSectionTemp" style="display: none;">
+                        <h4 class="option-group-title">
+                            <span>NHIỆT ĐỘ</span>
+                        </h4>
+                        <div class="pill-options-row" id="modalTempOptions">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- Ice Level Selection -->
+                    <div class="modal-option-section" id="modalSectionIce">
+                        <h4 class="option-group-title">
+                            <span>LƯỢNG ĐÁ</span>
+                        </h4>
+                        <div class="pill-options-row" id="modalIceOptions">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- Topping Selection with Portions Stepper -->
+                    <div class="modal-option-section" id="modalSectionTopping">
+                        <h4 class="option-group-title">
+                            <span>TOPPING</span>
+                        </h4>
+                        <div class="modal-toppings-portion-list" id="modalToppingOptions">
+                            <!-- Populated dynamically with portion steppers -->
+                        </div>
+                    </div>
+
+                    <!-- Note for Barista / Store -->
+                    <div class="modal-option-section" id="modalSectionNote">
+                        <h4 class="option-group-title">
+                            <span id="modalNoteTitle">GHI CHÚ CHO QUÁN</span>
+                        </h4>
+                        <textarea id="modalNote" class="modal-note-input" rows="2" placeholder="Ví dụ: Ít đường, ít đá, đóng gói mang đi..."></textarea>
+                    </div>
+
+                    <!-- Detailed Product Description Section (Right Column) -->
+                    <div class="modal-option-section" id="modalSectionDescription" style="display: none;">
+                        <h4 class="option-group-title">
+                            <span>MÔ TẢ SẢN PHẨM</span>
+                        </h4>
+                        <div id="modalProductFullDesc" class="modal-full-description">
+                            <!-- Populated dynamically with full description from Excel -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sticky Footer: Quantity & Submit Add to Cart Button -->
+                <div class="modal-footer-actions">
+                    <div class="modal-qty-control qty-stepper-compact">
+                        <button type="button" id="modalQtyDecrease" class="modal-qty-btn btn-step" onclick="changeModalProductQty(-1)" aria-label="Giảm số lượng">−</button>
+                        <input type="text" id="modalQtyInput" class="modal-qty-input qty-input" value="1" inputmode="numeric" aria-label="Số lượng sản phẩm" onfocus="this.select()" oninput="handleModalQtyInput(this)" onblur="handleModalQtyBlur(this)" onkeydown="if(event.key==='Enter')this.blur()">
+                        <button type="button" id="modalQtyIncrease" class="modal-qty-btn btn-step" onclick="changeModalProductQty(1)" aria-label="Tăng số lượng">+</button>
+                    </div>
+
+                    <button type="button" id="modalAddToCartBtn" class="modal-add-cart-btn">
+                        <span id="modalAddBtnText">Thêm vào giỏ hàng</span>
+                        <span id="modalTotalPrice">0 đ</span>
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- MINI CART DRAWER -->
+    <div id="cartOverlay" class="cart-drawer-overlay"></div>
+    <aside id="miniCartDrawer" class="mini-cart-drawer" aria-label="Giỏ hàng mini">
+        <div class="mini-cart-header">
+            <h3 class="mini-cart-header-title">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+                <span>Giỏ Hàng <strong id="miniCartItemsCount">(0)</strong></span>
+            </h3>
+            <button type="button" id="closeCartBtn" class="close-cart-btn" aria-label="Đóng giỏ hàng">✕</button>
+        </div>
+        <div class="mini-cart-body" id="miniCartList"></div>
+        <div class="mini-cart-footer">
+            <div class="mini-cart-subtotal-row">
+                <span class="subtotal-label">Tổng thanh toán:</span>
+                <span class="subtotal-value" id="miniCartTotal">0 đ</span>
+            </div>
+            <div class="mini-cart-actions">
+                <a href="/thanh-toan/" class="btn-drawer-checkout" id="miniCartCheckoutBtn">
+                    Tiến hành thanh toán
+                </a>
+            </div>
+        </div>
+    </aside>
+
+    <!-- JavaScript Files -->
+    <script src="lucide.min.js"></script>
+    <script src="products.js"></script>
+    <script src="cart.js"></script>
+    <script src="auth.js"></script>
+    <script src="script.js"></script>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            renderCartPage();
+            updateCartBadge();
+            if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                window.lucide.createIcons();
+            }
+        });
+
+        function renderCartPage() {
+            const container = document.getElementById('cartPageContent');
+            if (!container) return;
+
+            const cart = getCart();
+
+            if (!cart || cart.length === 0) {
+                container.innerHTML = `
+                    <div class="cart-empty-panel">
+                        <div class="cart-empty-icon">☕</div>
+                        <h2 class="cart-empty-title">Giỏ hàng của bạn đang trống</h2>
+                        <p class="cart-empty-desc">Hãy khám phá thực đơn đồ uống và bánh ngọt thơm ngon từ Rêve nhé!</p>
+                        <a href="/thuc-don/" class="btn-proceed-checkout" style="display: inline-block; width: auto; padding: 12px 32px;">
+                            Khám phá thực đơn ngay
+                        </a>
+                    </div>
+                `;
+                return;
+            }
+
+            const totalAmount = getCartTotal();
+            const totalCount = getCartCount();
+
+            const rowsHtml = cart.map(item => {
+                const maxQty = getItemMaxQuantity(item.productId, item.variantId);
+                const optionsList = [];
+                if (item.temp) optionsList.push(item.temp);
+                if (item.capacity) {
+                    const isPkg = item.isPackaged || item.category === 'ca-phe-dong-goi' || item.category === 'bot-matcha';
+                    if (isPkg) {
+                        const isBoxOrUnits = item.capacity.toLowerCase().includes('hộp') || item.capacity.toLowerCase().includes('gói');
+                        optionsList.push(isBoxOrUnits ? `Quy cách: ${item.capacity}` : `Khối lượng: ${item.capacity}`);
+                    } else if (item.category === 'phu-kien-reve' && item.capacity.toLowerCase().includes('freesize')) {
+                        optionsList.push(`Kích thước: ${item.capacity}`);
+                    } else {
+                        optionsList.push(`Dung tích: ${item.capacity}`);
+                    }
+                }
+                if (item.color) optionsList.push(`Màu: ${item.color}`);
+                if (item.sizeName) optionsList.push(item.sizeName);
+                if (item.sugar) optionsList.push(`Đường: ${item.sugar}`);
+                if (item.ice && item.temp !== 'Nóng') optionsList.push(`Đá: ${item.ice}`);
+                const optionsStr = optionsList.join(' • ');
+
+                let toppingsHtml = '';
+                if (item.toppings && item.toppings.length > 0) {
+                    const toppingStrs = item.toppings.map(t => {
+                        const countStr = t.portions > 1 ? ` × ${t.portions}` : '';
+                        return `+ ${escapeHtml(t.name)}${countStr}`;
+                    });
+                    toppingsHtml = `<div class="cart-cell-toppings">Topping: ${toppingStrs.join(', ')}</div>`;
+                }
+
+                let noteHtml = '';
+                if (item.note && item.note.trim()) {
+                    noteHtml = `<div class="cart-cell-note">"${escapeHtml(item.note)}"</div>`;
+                }
+
+                return `
+                    <div class="cart-item-row" id="cartRow_${item.id}">
+                        <div class="cart-product-cell">
+                            <img src="${item.image}" alt="${escapeHtml(item.name)}" class="cart-thumb-img" onerror="this.src='assets/images/milktea_hero.jpg'">
+                            <div class="cart-cell-details">
+                                <span class="cart-cell-name">${escapeHtml(item.name)}</span>
+                                ${optionsStr ? `<div class="cart-cell-options">${optionsStr}</div>` : ''}
+                                ${toppingsHtml}
+                                ${noteHtml}
+                            </div>
+                        </div>
+
+                        <div class="cart-unit-price">${formatCurrency(item.unitPrice)}</div>
+
+                        <div class="cart-qty-stepper qty-stepper-compact">
+                            <button type="button" class="btn-step btn-decrease" onclick="handleCartItemQtyChange('${item.id}', -1)" ${item.quantity <= 1 ? 'disabled' : ''} aria-label="Giảm số lượng">−</button>
+                            <input type="text" inputmode="numeric" class="qty-input cart-qty-input" value="${item.quantity}" data-item-id="${item.id}" onfocus="this.select()" oninput="handleCartQtyInput(this, '${item.id}')" onblur="handleCartQtyBlur(this, '${item.id}')" onkeydown="if(event.key==='Enter')this.blur()" aria-label="Số lượng sản phẩm">
+                            <button type="button" class="btn-step btn-increase" onclick="handleCartItemQtyChange('${item.id}', 1)" ${item.quantity >= maxQty ? 'disabled' : ''} aria-label="Tăng số lượng">+</button>
+                        </div>
+
+                        <div class="cart-line-total">${formatCurrency(item.unitPrice * item.quantity)}</div>
+
+                        <div class="cart-cell-actions">
+                            <button type="button" class="cart-action-icon-btn btn-edit-item" onclick="openEditCartItem('${item.id}')" title="Chỉnh sửa" aria-label="Chỉnh sửa">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+                            </button>
+                            <button type="button" class="cart-action-icon-btn btn-delete-item" onclick="removeItemFromCart('${item.id}')" title="Xóa" aria-label="Xóa">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            const shippingFee = totalAmount > 0 ? 15000 : 0;
+            let appliedVoucher = null;
+            try {
+                appliedVoucher = JSON.parse(sessionStorage.getItem('reve_applied_voucher') || 'null');
+            } catch(e) {}
+
+            let discount = 0;
+            if (appliedVoucher) {
+                // Kiểm tra lại điều kiện minOrder
+                if (appliedVoucher.minOrder && totalAmount < appliedVoucher.minOrder) {
+                    sessionStorage.removeItem('reve_applied_voucher');
+                    appliedVoucher = null;
+                } else if (appliedVoucher.type === 'percent' || appliedVoucher.type === 'percentage') {
+                    const percent = appliedVoucher.value || appliedVoucher.discountPercent || 0;
+                    discount = Math.round(totalAmount * (percent / 100));
+                    if (appliedVoucher.maxDiscount && discount > appliedVoucher.maxDiscount) {
+                        discount = appliedVoucher.maxDiscount;
+                    }
+                } else if (appliedVoucher.type === 'fixed') {
+                    discount = appliedVoucher.discountAmount || appliedVoucher.value || 0;
+                }
+                discount = Math.min(discount, totalAmount);
+            }
+
+            const finalCartTotal = Math.max(0, totalAmount + shippingFee - discount);
+
+            container.innerHTML = `
+                <div class="cart-layout-grid">
+                    <!-- Left: Items Table Card -->
+                    <div class="cart-table-card">
+                        <div class="cart-table-head">
+                            <span>Sản phẩm</span>
+                            <span>Đơn giá</span>
+                            <span style="text-align:center;">Số lượng</span>
+                            <span>Tạm tính</span>
+                            <span style="text-align:center;">Thao tác</span>
+                        </div>
+                        <div class="cart-items-body">
+                            ${rowsHtml}
+                        </div>
+                    </div>
+
+                    <!-- Right: Order Summary Card -->
+                    <aside class="order-summary-box">
+                        <h2 class="summary-title">Tóm Tắt Đơn Hàng</h2>
+
+                        <!-- Promo Voucher in Cart -->
+                        <div style="margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--color-border);">
+                            <label for="cartVoucherInput" class="form-field-label" style="display: block; margin-bottom: 8px;">
+                                <i class="fa-solid fa-ticket" style="color: var(--color-primary); margin-right: 4px;"></i> Mã Giảm Giá Rêve
+                            </label>
+                            <div class="voucher-form-wrap">
+                                <input type="text" id="cartVoucherInput" class="voucher-input-field" placeholder="REVE30, REVE50K..." value="${appliedVoucher ? escapeHtml(appliedVoucher.code) : ''}">
+                                <button type="button" class="btn-voucher-apply" onclick="applyCartVoucher()">Áp Dụng</button>
+                            </div>
+                            ${appliedVoucher ? `
+                                <div class="applied-voucher-badge" style="margin-top: 10px;">
+                                    <div>
+                                        <i class="fa-solid fa-tag"></i> Đã áp dụng: <strong>${escapeHtml(appliedVoucher.code)}</strong>
+                                    </div>
+                                    <button type="button" class="btn-remove-voucher" onclick="removeCartVoucher()" title="Bỏ mã giảm giá">✕</button>
+                                </div>
+                            ` : ''}
+                        </div>
+
+                        <div class="summary-rows-wrap">
+                            <div class="summary-row">
+                                <span>Tổng số lượng:</span>
+                                <strong>${totalCount} món</strong>
+                            </div>
+                            <div class="summary-row">
+                                <span>Tạm tính tiền món:</span>
+                                <strong>${formatCurrency(totalAmount)}</strong>
+                            </div>
+                            <div class="summary-row">
+                                <span>Phí giao hàng:</span>
+                                <strong>${formatCurrency(shippingFee)}</strong>
+                            </div>
+                            ${discount > 0 ? `
+                                <div class="summary-row discount-row">
+                                    <span>Ưu đãi voucher:</span>
+                                    <strong style="color: var(--color-primary);">- ${formatCurrency(discount)}</strong>
+                                </div>
+                            ` : ''}
+                            <div class="summary-divider"></div>
+                            <div class="summary-row total-row">
+                                <span>Tổng thanh toán:</span>
+                                <span class="summary-total-val">${formatCurrency(finalCartTotal)}</span>
+                            </div>
+                        </div>
+
+                        <div class="summary-actions-wrap">
+                            <a href="/thanh-toan/" class="btn-proceed-checkout">
+                                Tiến hành thanh toán
+                            </a>
+                            <a href="/thuc-don/" class="btn-continue-shop">
+                                Tiếp tục chọn món
+                            </a>
+                        </div>
+                    </aside>
+                </div>
+            `;
+        }
+
+        function applyCartVoucher() {
+            const input = document.getElementById('cartVoucherInput');
+            const code = (input ? input.value : '').trim().toUpperCase();
+            if (!code) {
+                showToast('Vui lòng nhập mã giảm giá.', 'info');
+                return;
+            }
+
+            const totalAmount = getCartTotal();
+            const voucher = PROMO_VOUCHERS.find(v => v.code === code);
+            if (!voucher) {
+                showToast(`Mã "${code}" không hợp lệ hoặc đã hết hạn.`, 'error');
+                return;
+            }
+
+            if (voucher.minOrder && totalAmount < voucher.minOrder) {
+                showToast(`Mã "${code}" yêu cầu đơn hàng tối thiểu ${formatCurrency(voucher.minOrder)}.`, 'error');
+                return;
+            }
+
+            sessionStorage.setItem('reve_applied_voucher', JSON.stringify(voucher));
+            showToast(`Đã áp dụng mã "${voucher.code}"!`, 'success');
+            renderCartPage();
+        }
+
+        function removeCartVoucher() {
+            sessionStorage.removeItem('reve_applied_voucher');
+            showToast('Đã bỏ mã giảm giá.', 'info');
+            renderCartPage();
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str.replace(/[&<>"']/g, function(m) {
+                return {
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#039;'
+                }[m];
+            });
+        }
+    </script>
+</body>
+</html>

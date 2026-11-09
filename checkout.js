@@ -1,0 +1,402 @@
+/**
+ * RÊVE FRENCH CAFÉ & TEA - CHECKOUT SCRIPT (checkout.js)
+ * Quản lý quy trình đặt hàng, áp dụng phí giao hàng cố định 15.000đ cho mỗi đơn,
+ * kiểm tra các mã giảm giá REVE30 và REVE50K, và lưu đơn hàng vào localStorage (reve_orders).
+ */
+
+// Trạng thái đơn hàng hiện tại
+let checkoutState = {
+    shippingFee: 15000, // Phí giao hàng cố định 15.000đ cho mỗi đơn
+    appliedVoucher: null,
+    discountAmount: 0,
+    paymentMethod: 'COD'
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+    initCheckoutPage();
+});
+
+function initCheckoutPage() {
+    // 1. Kiểm tra giỏ hàng
+    const cart = getCart();
+    if (!cart || cart.length === 0) {
+        window.location.href = '/gio-hang/';
+        return;
+    }
+
+    // 2. Điền thông tin tự động nếu người dùng đã đăng nhập
+    const user = getLoggedInUser();
+    if (user) {
+        const nameInput = document.getElementById('checkoutName');
+        const phoneInput = document.getElementById('checkoutPhone');
+        const addressInput = document.getElementById('checkoutAddress');
+
+        if (nameInput && user.name) nameInput.value = user.name;
+        if (phoneInput && user.phone) phoneInput.value = user.phone;
+
+        // Kiểm tra địa chỉ mặc định trong sổ địa chỉ (reve_addresses)
+        try {
+            const savedAddresses = JSON.parse(localStorage.getItem('reve_addresses') || '[]');
+            const defaultAddr = savedAddresses.find(a => a.isDefault) || savedAddresses[0];
+            if (defaultAddr && addressInput && !addressInput.value) {
+                addressInput.value = defaultAddr.address;
+                if (defaultAddr.name && nameInput) nameInput.value = defaultAddr.name;
+                if (defaultAddr.phone && phoneInput) phoneInput.value = defaultAddr.phone;
+            }
+        } catch (e) {
+            console.error('Lỗi đọc sổ địa chỉ:', e);
+        }
+    }
+
+    // 3. Render danh sách sản phẩm tóm tắt
+    renderCheckoutItemsPreview();
+
+    // 4. Lắng nghe phương thức thanh toán
+    initPaymentSelector();
+
+    // 5. Tính toán đơn hàng lần đầu (Phí cố định 15.000đ)
+    // Tự động nạp voucher đã chọn từ trang giỏ hàng (nếu có)
+    try {
+        const savedVoucher = JSON.parse(sessionStorage.getItem('reve_applied_voucher') || 'null');
+        if (savedVoucher && savedVoucher.code) {
+            applyVoucherCode(savedVoucher.code, false);
+        } else {
+            recalculateCheckoutSummary();
+        }
+    } catch(e) {
+        recalculateCheckoutSummary();
+    }
+
+    // 6. Lắng nghe submit đặt hàng
+    const checkoutForm = document.getElementById('checkoutForm');
+    if (checkoutForm) {
+        checkoutForm.addEventListener('submit', handlePlaceOrder);
+    }
+}
+
+/**
+ * Hiển thị danh sách sản phẩm trong giỏ hàng ở cột tóm tắt
+ */
+function renderCheckoutItemsPreview() {
+    const listEl = document.getElementById('checkoutItemsList');
+    if (!listEl) return;
+
+    const cart = getCart();
+    listEl.innerHTML = cart.map(item => {
+        const options = [];
+        if (item.temp) options.push(item.temp);
+        if (item.capacity) {
+            const isPkg = item.isPackaged || item.category === 'ca-phe-dong-goi' || item.category === 'bot-matcha';
+            if (isPkg) {
+                const isBoxOrUnits = item.capacity.toLowerCase().includes('hộp') || item.capacity.toLowerCase().includes('gói');
+                options.push(isBoxOrUnits ? `Quy cách: ${item.capacity}` : `Khối lượng: ${item.capacity}`);
+            } else if (item.category === 'phu-kien-reve' && item.capacity.toLowerCase().includes('freesize')) {
+                options.push(`Kích thước: ${item.capacity}`);
+            } else {
+                options.push(`Dung tích: ${item.capacity}`);
+            }
+        }
+        if (item.color) options.push(`Màu: ${item.color}`);
+        if (item.sizeName) options.push(item.sizeName);
+        if (item.sugar) options.push(`Đường: ${item.sugar}`);
+        if (item.ice && item.temp !== 'Nóng') options.push(`Đá: ${item.ice}`);
+        const optStr = options.join(' • ');
+
+        let toppingsStr = '';
+        if (item.toppings && item.toppings.length > 0) {
+            toppingsStr = item.toppings.map(t => `${t.name}${t.portions > 1 ? ` × ${t.portions}` : ''}`).join(', ');
+        }
+
+        return `
+            <div class="checkout-item-preview">
+                <img src="${item.image}" alt="${escapeHtml(item.name)}" class="checkout-item-thumb" onerror="this.src='assets/images/milktea_hero.jpg'">
+                <div class="checkout-item-info">
+                    <div class="checkout-item-name">${escapeHtml(item.name)} <span style="color: var(--color-text-muted); font-weight: normal;">× ${item.quantity}</span></div>
+                    ${optStr ? `<div class="checkout-item-sub">${optStr}</div>` : ''}
+                    ${toppingsStr ? `<div class="checkout-item-toppings">+ Topping: ${escapeHtml(toppingsStr)}</div>` : ''}
+                </div>
+                <div class="checkout-item-price">${formatCurrency(item.unitPrice * item.quantity)}</div>
+            </div>
+        `;
+    }).join('');
+}
+
+/**
+ * Khởi tạo lựa chọn phương thức thanh toán
+ */
+function initPaymentSelector() {
+    const radios = document.querySelectorAll('input[name="paymentMethod"]');
+    radios.forEach(radio => {
+        radio.addEventListener('change', (e) => {
+            checkoutState.paymentMethod = e.target.value;
+            document.querySelectorAll('.payment-method-card').forEach(card => card.classList.remove('selected'));
+            e.target.closest('.payment-method-card').classList.add('selected');
+        });
+    });
+}
+
+/**
+ * Áp dụng mã Voucher (REVE30, REVE50K)
+ */
+function applyVoucherCode(codeParam = null, showToastMsg = true) {
+    const input = document.getElementById('voucherInput');
+    const code = (codeParam || (input ? input.value : '')).trim().toUpperCase();
+
+    if (!code) {
+        if (showToastMsg) showToast('Vui lòng nhập mã ưu đãi.', 'info');
+        return;
+    }
+
+    const cartTotal = getCartTotal();
+
+    // 1. Kiểm tra tồn tại mã trong PROMO_VOUCHERS (chỉ có REVE30 và REVE50K)
+    const voucher = PROMO_VOUCHERS.find(v => v.code === code);
+    if (!voucher) {
+        if (showToastMsg) showToast(`Mã "${code}" không hợp lệ hoặc đã hết hạn.`, 'error');
+        return;
+    }
+
+    // 2. Kiểm tra điều kiện đơn hàng tối thiểu
+    if (voucher.minOrder && cartTotal < voucher.minOrder) {
+        if (showToastMsg) showToast(`Mã "${code}" yêu cầu đơn hàng tối thiểu ${formatCurrency(voucher.minOrder)}.`, 'error');
+        return;
+    }
+
+    // 3. Tính toán số tiền giảm
+    let discount = 0;
+    if (voucher.type === 'percent' || voucher.type === 'percentage') {
+        const percent = voucher.value || voucher.discountPercent || 0;
+        discount = Math.round(cartTotal * (percent / 100));
+        if (voucher.maxDiscount && discount > voucher.maxDiscount) {
+            discount = voucher.maxDiscount;
+        }
+    } else if (voucher.type === 'fixed') {
+        discount = voucher.discountAmount || voucher.value || 0;
+    }
+
+    // Không giảm vượt quá giá trị đơn hàng
+    discount = Math.min(discount, cartTotal);
+
+    checkoutState.appliedVoucher = voucher;
+    checkoutState.discountAmount = discount;
+
+    if (input) input.value = voucher.code;
+
+    // Lưu vào session để đồng bộ
+    sessionStorage.setItem('reve_applied_voucher', JSON.stringify(voucher));
+
+    renderVoucherBadge(voucher);
+    recalculateCheckoutSummary();
+    if (showToastMsg) showToast(`Đã áp dụng mã "${voucher.code}"!`, 'success');
+}
+
+/**
+ * Hiển thị huy hiệu voucher đã áp dụng
+ */
+function renderVoucherBadge(voucher) {
+    const wrap = document.getElementById('appliedVoucherContainer');
+    if (!wrap) return;
+
+    wrap.innerHTML = `
+        <div class="applied-voucher-badge">
+            <div>
+                <i class="fa-solid fa-tag"></i> Đã áp dụng: <strong>${voucher.code}</strong> (${voucher.name || voucher.desc})
+            </div>
+            <button type="button" class="btn-remove-voucher" onclick="removeVoucher()" title="Bỏ mã giảm giá" aria-label="Bỏ mã giảm giá">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+    `;
+    wrap.style.display = 'block';
+}
+
+/**
+ * Hủy bỏ voucher đang áp dụng
+ */
+function removeVoucher() {
+    checkoutState.appliedVoucher = null;
+    checkoutState.discountAmount = 0;
+    sessionStorage.removeItem('reve_applied_voucher');
+
+    const wrap = document.getElementById('appliedVoucherContainer');
+    if (wrap) {
+        wrap.innerHTML = '';
+        wrap.style.display = 'none';
+    }
+
+    const input = document.getElementById('voucherInput');
+    if (input) input.value = '';
+
+    recalculateCheckoutSummary();
+}
+
+/**
+ * Tính toán lại tổng tiền thanh toán (Tạm tính + Phí giao hàng cố định 15.000đ - Giảm giá)
+ */
+function recalculateCheckoutSummary() {
+    const subtotal = getCartTotal();
+    const shippingFee = checkoutState.shippingFee; // 15.000đ cố định
+    const discount = checkoutState.discountAmount || 0;
+
+    const subtotalEl = document.getElementById('checkoutSubtotal');
+    const shippingEl = document.getElementById('checkoutShippingFee');
+    const discountRow = document.getElementById('checkoutDiscountRow');
+    const discountValEl = document.getElementById('checkoutDiscountVal');
+    const totalEl = document.getElementById('checkoutTotalPayment');
+
+    if (subtotalEl) subtotalEl.textContent = formatCurrency(subtotal);
+    if (shippingEl) shippingEl.textContent = formatCurrency(shippingFee);
+
+    if (discountRow && discountValEl) {
+        if (discount > 0 && checkoutState.appliedVoucher) {
+            discountRow.style.display = 'flex';
+            discountValEl.textContent = `-${formatCurrency(discount)}`;
+        } else {
+            discountRow.style.display = 'none';
+        }
+    }
+
+    const totalPayment = Math.max(0, subtotal + shippingFee - discount);
+    if (totalEl) totalEl.textContent = formatCurrency(totalPayment);
+}
+
+/**
+ * Xử lý hoàn tất đặt hàng
+ */
+function handlePlaceOrder(e) {
+    e.preventDefault();
+
+    const nameInput = document.getElementById('checkoutName');
+    const phoneInput = document.getElementById('checkoutPhone');
+    const addressInput = document.getElementById('checkoutAddress');
+    const noteInput = document.getElementById('checkoutNote');
+
+    const name = nameInput ? nameInput.value.trim() : '';
+    const phone = phoneInput ? phoneInput.value.trim() : '';
+    const address = addressInput ? addressInput.value.trim() : '';
+    const note = noteInput ? noteInput.value.trim() : '';
+    const currentUser = getLoggedInUser();
+    const email = currentUser && currentUser.email ? currentUser.email : null;
+
+    // Validation
+    let isValid = true;
+
+    if (!name) {
+        setFieldError('checkoutName', 'Vui lòng nhập họ tên người nhận');
+        isValid = false;
+    } else {
+        clearFieldError('checkoutName');
+    }
+
+    if (!phone || !isValidPhone(phone)) {
+        setFieldError('checkoutPhone', 'Vui lòng nhập số điện thoại hợp lệ (10 số)');
+        isValid = false;
+    } else {
+        clearFieldError('checkoutPhone');
+    }
+
+    if (!address || address.length < 5) {
+        setFieldError('checkoutAddress', 'Vui lòng nhập địa chỉ giao nhận chi tiết');
+        showToast('Vui lòng nhập địa chỉ giao hàng trước khi đặt hàng.', 'error');
+        if (addressInput) addressInput.focus();
+        isValid = false;
+    } else {
+        clearFieldError('checkoutAddress');
+    }
+
+    if (!isValid) return;
+
+    const cart = getCart();
+    const subtotal = getCartTotal();
+    const finalShippingFee = checkoutState.shippingFee; // 15.000đ
+    const finalTotal = Math.max(0, subtotal + finalShippingFee - checkoutState.discountAmount);
+
+    // Tạo mã đơn hàng chuẩn định dạng đồ án
+    const orderCode = 'REV-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + Math.floor(1000 + Math.random() * 9000);
+
+    // Payload đơn hàng
+    const orderPayload = {
+        orderCode: orderCode,
+        customerName: name,
+        customerPhone: phone,
+        customerEmail: email,
+        shippingAddress: address,
+        orderNote: note,
+        paymentMethod: checkoutState.paymentMethod,
+        voucherCode: checkoutState.appliedVoucher ? checkoutState.appliedVoucher.code : null,
+        items: cart,
+        subtotal: subtotal,
+        discountAmount: checkoutState.discountAmount,
+        shippingFee: finalShippingFee,
+        totalPayment: finalTotal,
+        status: 'Đang xử lý',
+        statusClass: 'status-processing',
+        createdAt: new Date().toISOString()
+    };
+
+    console.log('Đơn hàng mới tạo:', orderPayload);
+
+    // Lưu vào lịch sử đơn hàng reve_orders trong localStorage
+    try {
+        const existingOrders = JSON.parse(localStorage.getItem('reve_orders') || '[]');
+        existingOrders.unshift(orderPayload);
+        localStorage.setItem('reve_orders', JSON.stringify(existingOrders));
+    } catch (e) {
+        console.error('Lỗi lưu đơn hàng vào localStorage:', e);
+    }
+
+    // Hiển thị modal đặt hàng thành công
+    showOrderSuccessModal(orderPayload);
+
+    // Xóa giỏ hàng sau khi đặt thành công
+    clearCart();
+}
+
+/**
+ * Hiển thị Modal Đặt hàng thành công
+ */
+function showOrderSuccessModal(order) {
+    const modal = document.getElementById('orderSuccessModal');
+    const overlay = document.getElementById('orderSuccessOverlay');
+    if (!modal || !overlay) return;
+
+    const codeEl = document.getElementById('successOrderCode');
+    const nameEl = document.getElementById('successCustomerName');
+    const phoneEl = document.getElementById('successPhone');
+    const addressEl = document.getElementById('successAddress');
+    const totalEl = document.getElementById('successTotal');
+    const paymentEl = document.getElementById('successPayment');
+
+    if (codeEl) codeEl.textContent = order.orderCode;
+    if (nameEl) nameEl.textContent = order.customerName;
+    if (phoneEl) phoneEl.textContent = order.customerPhone;
+    if (addressEl) addressEl.textContent = order.shippingAddress;
+    if (totalEl) totalEl.textContent = formatCurrency(order.totalPayment);
+    if (paymentEl) paymentEl.textContent = order.paymentMethod === 'COD' ? 'Thanh toán khi nhận hàng (COD)' : 'Quét mã QR Ngân Hàng (VietQR)';
+
+    modal.classList.add('active');
+    overlay.classList.add('active');
+    document.body.classList.add('overflow-hidden');
+}
+
+/**
+ * Xóa sạch giỏ hàng
+ */
+function clearCart() {
+    localStorage.removeItem('reve_cart_items');
+    sessionStorage.removeItem('reve_applied_voucher');
+    updateCartBadge();
+}
+
+function escapeHtml(str) {
+    if (!str) return '';
+    return str.replace(/[&<>"']/g, function(m) {
+        return {
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#039;'
+        }[m];
+    });
+}
