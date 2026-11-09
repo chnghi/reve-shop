@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="/">
+    <title>Đăng Nhập Quản Trị - Rêve Café & Tea</title>
+    <link rel="icon" type="image/png" href="Reve_logo.png">
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <style>
+        :root {
+            --color-primary: #8C292E;
+            --color-primary-dark: #6E1F23;
+            --color-primary-light: #FBEBEB;
+            --color-bg: #F8F5F0;
+            --color-surface: #FFFFFF;
+            --color-text: #2B1D19;
+            --color-text-muted: #6B5C57;
+            --color-border: #E8DDCF;
+            --radius-md: 10px;
+            --radius-sm: 6px;
+            --font-sans: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: var(--font-sans);
+            background-color: var(--color-bg);
+            color: var(--color-text);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+
+        .login-card {
+            background-color: var(--color-surface);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-md);
+            box-shadow: 0 4px 20px rgba(43, 29, 25, 0.08);
+            width: 100%;
+            max-width: 440px;
+            padding: 36px 32px;
+        }
+
+        .brand-header {
+            text-align: center;
+            margin-bottom: 28px;
+        }
+
+        .brand-logo {
+            width: 58px;
+            height: 58px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 1px solid var(--color-border);
+            margin-bottom: 12px;
+        }
+
+        .brand-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--color-primary);
+            letter-spacing: 0.5px;
+        }
+
+        .brand-subtitle {
+            font-size: 13px;
+            color: var(--color-text-muted);
+            margin-top: 4px;
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--color-text);
+            margin-bottom: 6px;
+        }
+
+        .input-wrap {
+            position: relative;
+        }
+
+        .input-wrap i {
+            position: absolute;
+            left: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #9C8C85;
+            font-size: 14px;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 11px 14px 11px 38px;
+            font-size: 13.5px;
+            font-family: inherit;
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-sm);
+            outline: none;
+            transition: border-color 0.15s ease;
+            background-color: #FFFFFF;
+        }
+
+        .form-input:focus {
+            border-color: var(--color-primary);
+        }
+
+        .btn-submit {
+            width: 100%;
+            padding: 12px;
+            background-color: var(--color-primary);
+            color: #FFFFFF;
+            border: 1px solid var(--color-primary);
+            border-radius: var(--radius-sm);
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.15s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .btn-submit:hover {
+            background-color: var(--color-primary-dark);
+            border-color: var(--color-primary-dark);
+        }
+
+        .demo-accounts-box {
+            margin-top: 24px;
+            padding-top: 20px;
+            border-top: 1px dashed var(--color-border);
+        }
+
+        .demo-title {
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--color-text-muted);
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        .demo-buttons-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .btn-demo-pill {
+            background-color: #F8F5F0;
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-sm);
+            padding: 8px 12px;
+            font-size: 12px;
+            color: var(--color-text);
+            cursor: pointer;
+            text-align: left;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: all 0.15s ease;
+        }
+
+        .btn-demo-pill:hover {
+            border-color: var(--color-primary);
+            background-color: var(--color-primary-light);
+            color: var(--color-primary);
+        }
+
+        .btn-demo-pill strong {
+            font-weight: 600;
+        }
+
+        .back-to-store-link {
+            display: block;
+            text-align: center;
+            margin-top: 22px;
+            font-size: 13px;
+            color: var(--color-text-muted);
+            text-decoration: none;
+            transition: color 0.15s ease;
+        }
+
+        .back-to-store-link:hover {
+            color: var(--color-primary);
+        }
+
+        .error-banner {
+            display: none;
+            background-color: #FFEBEE;
+            border: 1px solid #FFCDD2;
+            border-radius: var(--radius-sm);
+            padding: 10px 14px;
+            margin-bottom: 18px;
+            font-size: 13px;
+            color: #C62828;
+            align-items: center;
+            gap: 8px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="login-card">
+        <div class="brand-header">
+            <img src="Reve_logo.png" alt="Rêve Logo" class="brand-logo">
+            <h1 class="brand-title">RÊVE CAFÉ & TEA</h1>
+            <p class="brand-subtitle">Cổng Đăng Nhập Quản Trị Hệ Thống</p>
+        </div>
+
+        <div id="loginErrorBanner" class="error-banner">
+            <i class="fa-solid fa-circle-exclamation"></i>
+            <span id="loginErrorText">Tài khoản hoặc mật khẩu không chính xác.</span>
+        </div>
+
+        <form id="adminLoginForm">
+            <div class="form-group">
+                <label class="form-label" for="adminUsername">Tên đăng nhập:</label>
+                <div class="input-wrap">
+                    <i class="fa-solid fa-user"></i>
+                    <input type="text" id="adminUsername" class="form-input" placeholder="Nhập tên đăng nhập" required autofocus>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="adminPassword">Mật khẩu:</label>
+                <div class="input-wrap">
+                    <i class="fa-solid fa-lock"></i>
+                    <input type="password" id="adminPassword" class="form-input" placeholder="Nhập mật khẩu quản trị" required>
+                </div>
+            </div>
+
+            <button type="submit" class="btn-submit" id="btnLoginSubmit">
+                <i class="fa-solid fa-right-to-bracket"></i>
+                <span>Đăng Nhập Quản Trị</span>
+            </button>
+        </form>
+
+        <!-- Fast Demo Credentials Helper -->
+        <div class="demo-accounts-box">
+            <div class="demo-title">Tài khoản thử nghiệm đồ án</div>
+            <div class="demo-buttons-grid">
+                <button type="button" class="btn-demo-pill" onclick="fillCredentials('admin', 'reve123456')">
+                    <span><strong>Super Admin:</strong> admin</span>
+                    <span style="color: var(--color-primary); font-size: 11px;">Chọn nhanh &rarr;</span>
+                </button>
+                <button type="button" class="btn-demo-pill" onclick="fillCredentials('donhang', 'reve123456')">
+                    <span><strong>Quản lý đơn hàng:</strong> donhang</span>
+                    <span style="color: var(--color-primary); font-size: 11px;">Chọn nhanh &rarr;</span>
+                </button>
+                <button type="button" class="btn-demo-pill" onclick="fillCredentials('kho', 'reve123456')">
+                    <span><strong>Quản lý kho:</strong> kho</span>
+                    <span style="color: var(--color-primary); font-size: 11px;">Chọn nhanh &rarr;</span>
+                </button>
+            </div>
+        </div>
+
+        <a href="/" class="back-to-store-link">
+            <i class="fa-solid fa-arrow-left"></i> Quay lại website khách hàng
+        </a>
+    </div>
+
+    <!-- Scripts -->
+    <script src="products.js"></script>
+    <script src="admin/admin-api.js"></script>
+    <script>
+        // Check if already logged in
+        if (ReveAdminAPI.getCurrentAdmin()) {
+            window.location.href = '/admin/';
+        }
+
+        function fillCredentials(user, pass) {
+            document.getElementById('adminUsername').value = user;
+            document.getElementById('adminPassword').value = pass;
+            document.getElementById('adminLoginForm').dispatchEvent(new Event('submit'));
+        }
+
+        document.getElementById('adminLoginForm').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const errBanner = document.getElementById('loginErrorBanner');
+            const errText = document.getElementById('loginErrorText');
+            const submitBtn = document.getElementById('btnLoginSubmit');
+
+            errBanner.style.display = 'none';
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Đang xác thực...</span>';
+
+            const u = document.getElementById('adminUsername').value;
+            const p = document.getElementById('adminPassword').value;
+
+            try {
+                await ReveAdminAPI.login(u, p);
+                window.location.href = '/admin/';
+            } catch (err) {
+                errBanner.style.display = 'flex';
+                errText.textContent = err.message || 'Đăng nhập không thành công.';
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> <span>Đăng Nhập Quản Trị</span>';
+            }
+        });
+    </script>
+</body>
+
+</html>
