@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <base href="/">
     <title>Rêve</title>
-    <link rel="icon" type="image/png" href="Reve_logo.png">
-    <link rel="apple-touch-icon" href="Reve_logo.png">
-    <meta name="description" content="Đăng nhập tài khoản thành viên - Rêve Café & Tea.">
+    <link rel="icon" type="image/png" href="/assets/Reve_logo.png">
+    <link rel="apple-touch-icon" href="/assets/Reve_logo.png">
+    <meta name="description" content="Đăng ký tài khoản thành viên - Rêve Café & Tea.">
 
     <!-- Google Fonts: Be Vietnam Pro -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -18,8 +18,8 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
     <!-- Main Style & Responsive -->
-    <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="responsive.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/responsive.css">
 </head>
 <body>
 
@@ -80,9 +80,9 @@
             <!-- Header Actions -->
             <div class="header-actions">
                 <!-- User Account -->
-                <a href="/dang-nhap/" class="account-action active-page" id="headerUserAccount" title="Tài khoản khách hàng">
-                    <div class="action-icon-circle" style="background-color: var(--color-primary-light);">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--color-primary);"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                <a href="/dang-nhap/" class="account-action" id="headerUserAccount" title="Tài khoản khách hàng">
+                    <div class="action-icon-circle">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                     </div>
                     <div class="account-text-wrap">
                         <span class="account-label">Xin chào,</span>
@@ -169,58 +169,84 @@
             <nav class="breadcrumb-nav">
                 <a href="/">Trang chủ</a>
                 <span>/</span>
-                <span class="breadcrumb-current">Đăng nhập</span>
+                <span class="breadcrumb-current">Đăng ký thành viên</span>
             </nav>
-            <h1 class="page-title">Đăng Nhập Tài Khoản</h1>
+            <h1 class="page-title">Đăng Ký Tài Khoản</h1>
         </div>
     </section>
 
     <!-- Main Auth Content -->
     <main class="auth-page-wrap">
-        <div class="auth-card">
+        <div class="auth-card" style="max-width: 500px;">
             <div class="auth-header-box">
-                <h2 class="auth-title">Chào Mừng Trở Lại</h2>
-                <p class="auth-subtitle">Trọn vị trà, ngọt từng khoảnh khắc</p>
+                <h2 class="auth-title">Đăng Ký Thành Viên</h2>
+                <p class="auth-subtitle">Trở thành thành viên Rêve Club để nhận nhiều ưu đãi đặc quyền</p>
             </div>
 
             <!-- Global Alert Container -->
-            <div id="loginAlert" class="auth-alert-box" role="alert"></div>
+            <div id="registerAlert" class="auth-alert-box" role="alert"></div>
 
-            <form id="reveLoginForm" class="auth-form" novalidate>
+            <form id="reveRegisterForm" class="auth-form" novalidate>
                 <div class="form-field-group">
-                    <label for="loginEmail" class="form-field-label">Email hoặc Số điện thoại <span class="required-mark">*</span></label>
+                    <label for="regName" class="form-field-label">Họ và tên <span class="required-mark">*</span></label>
                     <div class="form-input-wrap">
-                        <input type="text" id="loginEmail" class="form-input-control" placeholder="Ví dụ: khachhang@reve.vn hoặc 0901234567" autocomplete="username" required>
+                        <input type="text" id="regName" class="form-input-control" placeholder="Ví dụ: Nguyễn Văn A" required>
                     </div>
-                    <div id="loginEmailError" class="field-error-msg"></div>
+                    <div id="regNameError" class="field-error-msg"></div>
                 </div>
 
                 <div class="form-field-group">
-                    <label for="loginPassword" class="form-field-label">Mật khẩu <span class="required-mark">*</span></label>
+                    <label for="regPhone" class="form-field-label">Số điện thoại <span class="required-mark">*</span></label>
                     <div class="form-input-wrap">
-                        <input type="password" id="loginPassword" class="form-input-control" placeholder="Nhập mật khẩu của bạn" autocomplete="current-password" required>
-                        <button type="button" class="btn-toggle-pw" onclick="togglePasswordVisibility('loginPassword', this)" aria-label="Hiện mật khẩu">
+                        <input type="tel" id="regPhone" class="form-input-control" placeholder="Ví dụ: 0901234567" required>
+                    </div>
+                    <div id="regPhoneError" class="field-error-msg"></div>
+                </div>
+
+                <div class="form-field-group">
+                    <label for="regEmail" class="form-field-label">Địa chỉ Email <span class="required-mark">*</span></label>
+                    <div class="form-input-wrap">
+                        <input type="email" id="regEmail" class="form-input-control" placeholder="Ví dụ: ban@reve.vn" required>
+                    </div>
+                    <div id="regEmailError" class="field-error-msg"></div>
+                </div>
+
+                <div class="form-field-group">
+                    <label for="regPassword" class="form-field-label">Mật khẩu <span class="required-mark">*</span></label>
+                    <div class="form-input-wrap">
+                        <input type="password" id="regPassword" class="form-input-control" placeholder="Tối thiểu 6 ký tự" required>
+                        <button type="button" class="btn-toggle-pw" onclick="togglePasswordVisibility('regPassword', this)" aria-label="Hiện mật khẩu">
                             <i class="fa-regular fa-eye"></i>
                         </button>
                     </div>
-                    <div id="loginPasswordError" class="field-error-msg"></div>
+                    <div id="regPasswordError" class="field-error-msg"></div>
                 </div>
 
-                <div class="auth-helper-row">
-                    <label class="remember-label">
-                        <input type="checkbox" id="rememberMe" checked>
-                        <span>Ghi nhớ đăng nhập</span>
+                <div class="form-field-group">
+                    <label for="regConfirmPassword" class="form-field-label">Xác nhận mật khẩu <span class="required-mark">*</span></label>
+                    <div class="form-input-wrap">
+                        <input type="password" id="regConfirmPassword" class="form-input-control" placeholder="Nhập lại mật khẩu vừa đặt" required>
+                        <button type="button" class="btn-toggle-pw" onclick="togglePasswordVisibility('regConfirmPassword', this)" aria-label="Hiện mật khẩu">
+                            <i class="fa-regular fa-eye"></i>
+                        </button>
+                    </div>
+                    <div id="regConfirmPasswordError" class="field-error-msg"></div>
+                </div>
+
+                <div class="auth-helper-row" style="margin-top: 4px;">
+                    <label class="remember-label" style="font-size: 12px; line-height: 1.4;">
+                        <input type="checkbox" id="agreeTerms" checked required>
+                        <span>Tôi đồng ý với các điều khoản dịch vụ và chính sách thành viên của Rêve</span>
                     </label>
-                    <a href="javascript:void(0);" onclick="alert('Vui lòng liên hệ hotline 1900 6868 hoặc nhân viên Rêve để được hỗ trợ cấp lại mật khẩu.')" class="link-forgot-pw">Quên mật khẩu?</a>
                 </div>
 
-                <button type="submit" id="btnLoginSubmit" class="btn-auth-submit">
-                    <i class="fa-solid fa-right-to-bracket"></i> Đăng nhập
+                <button type="submit" id="btnRegisterSubmit" class="btn-auth-submit">
+                    <i class="fa-solid fa-user-plus"></i> Đăng ký tài khoản
                 </button>
             </form>
 
             <div class="auth-switch-text">
-                Chưa có tài khoản Rêve? <a href="/dang-ky/">Đăng ký thành viên mới</a>
+                Đã có tài khoản Rêve? <a href="/dang-nhap/">Đăng nhập ngay</a>
             </div>
         </div>
     </main>
@@ -300,9 +326,14 @@
     </footer>
 
     <!-- Auth Script -->
-    <script src="products.js"></script>
-    <script src="cart.js"></script>
-    <script src="auth.js"></script>
-    <script src="script.js"></script>
+    <script src="/js/utils/formatters.js"></script>
+    <script src="/js/utils/toast.js"></script>
+    <script src="/js/data/products.js"></script>
+    <script src="/js/services/storage.js"></script>
+    <script src="/js/pages/auth.js"></script>
+    <script src="/js/main.js"></script>
+    
+    
+    
 </body>
 </html>
