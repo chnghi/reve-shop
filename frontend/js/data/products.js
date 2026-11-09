@@ -1,7 +1,7 @@
 /**
- * Data layer for Reve Milk Tea & Coffee website
- * Formatted for easy integration with Spring Boot REST API
- * Synchronized with Rêve_SP.xlsx official catalog (47 products & 16 toppings)
+ * Dữ liệu sản phẩm Rêve Café & Tea
+ * Đồng bộ từ Excel Rêve_SP.xlsx (47 món + 16 topping)
+ * Sẵn sàng kết nối REST API với Spring Boot
  */
 
 const PRODUCT_BRAND_LABEL = "RÊVE CAFÉ & TEA";
@@ -1473,9 +1473,7 @@ const PRODUCTS = [
     }
 ];
 
-/**
- * Currency Formatter (VND)
- */
+// Format tiền tệ VND
 function formatCurrency(amount) {
     return new Intl.NumberFormat("vi-VN", {
         style: "currency",
@@ -1504,9 +1502,7 @@ function getCategoryBySlug(slug) {
     return CATEGORIES.find(c => c.slug === clean || c.id === clean) || null;
 }
 
-/**
- * Filter products by category (displays all products in that category)
- */
+// Lọc sản phẩm theo danh mục
 function getProductsByCategory(filterKey) {
     if (!filterKey || filterKey === "all") return PRODUCTS;
 
@@ -1519,12 +1515,12 @@ function getProductsByCategory(filterKey) {
 }
 
 function getBestsellers() {
-    // 4 representative bestsellers across core categories
+    // 4 món bán chạy đại diện
     return PRODUCTS.filter(p => [1, 12, 18, 26].includes(p.id));
 }
 
 function getNewArrivals() {
-    // 4 signature arrivals
+    // 4 món mới đặc trưng
     return PRODUCTS.filter(p => [7, 20, 31, 41].includes(p.id));
 }
 
@@ -1540,13 +1536,13 @@ function searchProducts(keyword) {
 }
 
 /**
- * Filter and Sort products based on Spring Boot FilterCriteria
- * Supports category, search keyword, and 6 sorting modes
+ * Lọc và sắp xếp sản phẩm theo tiêu chí
+ * Hỗ trợ danh mục, từ khóa tìm kiếm và 6 kiểu sort
  */
 function filterAndSortProducts(criteria = {}) {
     let items = [...PRODUCTS];
 
-    // 1. Filter by category
+    // Lọc theo danh mục
     if (criteria.category && criteria.category !== "all") {
         const cat = criteria.category === "binh-giu-nhiet" ? "phu-kien-reve" : criteria.category;
         items = items.filter(item =>
@@ -1554,7 +1550,7 @@ function filterAndSortProducts(criteria = {}) {
         );
     }
 
-    // 2. Filter by search keyword (if active)
+    // Lọc theo từ khóa tìm kiếm (nếu có)
     if (criteria.keyword && criteria.keyword.trim() !== "") {
         const q = criteria.keyword.trim().toLowerCase();
         items = items.filter(p =>
@@ -1564,7 +1560,7 @@ function filterAndSortProducts(criteria = {}) {
         );
     }
 
-    // 3. Sort
+    // Sắp xếp
     const sortBy = criteria.sortBy || "default";
     if (sortBy === "name-asc") {
         items.sort((a, b) => a.name.localeCompare(b.name, "vi"));
@@ -1577,7 +1573,7 @@ function filterAndSortProducts(criteria = {}) {
     } else if (sortBy === "newest") {
         items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     } else {
-        // "default" keeps original ordering (by id)
+        // Mặc định giữ thứ tự ban đầu theo id
         items.sort((a, b) => a.id - b.id);
     }
 
@@ -1585,8 +1581,7 @@ function filterAndSortProducts(criteria = {}) {
 }
 
 /**
- * Spring Boot REST API Adapter:
- * Builds Spring-compliant query string:
+ * Tạo query string chuẩn REST API cho Spring Boot
  * GET /api/v1/products?category=...&minPrice=...&maxPrice=...&keyword=...&sort=price,asc
  */
 function buildSpringBootQueryParams(criteria = {}) {
@@ -1619,9 +1614,7 @@ function buildSpringBootQueryParams(criteria = {}) {
     return params.toString();
 }
 
-/**
- * Determine option availability for any product
- */
+// Xác định các tùy chọn áp dụng cho từng món (size, đường, đá, topping...)
 function getProductOptionsConfig(product) {
     if (!product) {
         return { isDrink: false, hasSize: false, hasSugar: false, hasIce: false, hasTopping: false, isAccessory: false, isPackaged: false, isCake: false, hasCapacity: false, hasColor: false };

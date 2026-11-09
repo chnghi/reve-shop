@@ -1,6 +1,4 @@
-/**
- * Rêve Café & Tea - Toast Notification Utility
- */
+// Thông báo toast nổi góc màn hình
 
 function showToast(message, type = "info", duration = 3000) {
     let container = document.getElementById("toastContainer");
@@ -14,7 +12,7 @@ function showToast(message, type = "info", duration = 3000) {
     const toast = document.createElement("div");
     toast.className = `custom-toast toast-${type}`;
     
-    // Icon mapping
+    // Icon theo trạng thái thông báo
     let iconSvg = '';
     if (type === 'success') {
         iconSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6L9 17l-5-5"/></svg>`;
@@ -31,11 +29,12 @@ function showToast(message, type = "info", duration = 3000) {
 
     container.appendChild(toast);
     
-    // Trigger animation
+    // Hiệu ứng hiện dần
     requestAnimationFrame(() => {
         toast.classList.add("show");
     });
 
+    // Tự ẩn và xóa khỏi DOM sau khi hết thời gian
     setTimeout(() => {
         toast.classList.remove("show");
         toast.addEventListener("transitionend", () => {

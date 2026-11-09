@@ -1,17 +1,17 @@
 /**
- * Rêve Café & Tea - Admin Dashboard Stylesheet
- * Brand System: Burgundy (#8C292E), Cream (#F9F6F0, #F3EAE1), White (#FFFFFF)
- * Strictly NO gradients, clean typography, responsive layout
+ * CSS bảng quản trị Rêve Café & Tea
+ * Màu chủ đạo: Đỏ rượu (#8C292E), Kem (#F9F6F0, #F3EAE1), Trắng (#FFFFFF)
+ * Thiết kế phẳng, typography rõ ràng, hỗ trợ responsive
  */
 
 :root {
-    /* Brand Colors */
+    /* Màu sắc thương hiệu */
     --color-primary: #8C292E;
     --color-primary-dark: #6E1F23;
     --color-primary-light: #FBEBEB;
     --color-primary-hover: #A03338;
     
-    /* Backgrounds & Neutrals */
+    /* Màu nền và màu trung tính */
     --color-bg: #F8F5F0;
     --color-surface: #FFFFFF;
     --color-surface-hover: #FAF7F2;
@@ -22,14 +22,14 @@
     --color-sidebar-text: #D5CCC6;
     --color-sidebar-text-active: #FFFFFF;
 
-    /* Text Colors */
+    /* Màu chữ */
     --color-text: #2B1D19;
     --color-text-muted: #6B5C57;
     --color-text-subtle: #968680;
     --color-border: #E8DDCF;
     --color-border-light: #F2EBE1;
 
-    /* Status & Alerts */
+    /* Màu trạng thái & cảnh báo */
     --status-pending-text: #8A4E00;
     --status-pending-bg: #FFF8E6;
     --status-pending-border: #FFE08A;
@@ -54,7 +54,7 @@
     --status-cancelled-bg: #FDECEC;
     --status-cancelled-border: #F8B4B4;
 
-    /* Dimensions & Spacing */
+    /* Kích thước & khoảng cách */
     --sidebar-width: 260px;
     --header-height: 64px;
     --radius-sm: 6px;
@@ -64,11 +64,11 @@
     --shadow-md: 0 4px 12px rgba(43, 29, 25, 0.07);
     --shadow-lg: 0 12px 28px rgba(43, 29, 25, 0.12);
 
-    /* Typography */
+    /* Font chữ */
     --font-sans: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
-/* Base Reset */
+/* Reset cơ bản */
 *, *::before, *::after {
     box-sizing: border-box;
     margin: 0;
@@ -95,7 +95,7 @@ a {
     text-decoration: none;
 }
 
-/* App Shell */
+/* Khung giao diện chính (App Shell) */
 .admin-layout {
     display: flex;
     min-height: 100vh;
@@ -158,7 +158,7 @@ a {
     letter-spacing: 1px;
 }
 
-/* Navigation Links */
+/* Liên kết menu trên sidebar */
 .sidebar-nav {
     flex: 1;
     overflow-y: auto;
@@ -226,7 +226,7 @@ a {
     color: #FFFFFF;
 }
 
-/* Sidebar Footer */
+/* Chân sidebar */
 .sidebar-footer {
     padding: 14px 16px;
     border-top: 1px solid rgba(255, 255, 255, 0.08);
@@ -297,7 +297,7 @@ a {
     min-height: 100vh;
 }
 
-/* Top Header */
+/* Header trên cùng */
 .admin-header {
     height: var(--header-height);
     background-color: var(--color-surface);
@@ -366,7 +366,7 @@ a {
     color: var(--color-primary);
 }
 
-/* View Container */
+/* Khung hiển thị nội dung từng view */
 .admin-content-area {
     flex: 1;
     padding: 24px 28px 40px;
@@ -386,7 +386,7 @@ a {
     to { opacity: 1; transform: translateY(0); }
 }
 
-/* Page Header */
+/* Tiêu đề trang */
 .page-title-row {
     display: flex;
     align-items: center;
@@ -505,7 +505,7 @@ a {
     background-color: var(--color-surface-subtle);
 }
 
-/* Charts Grid */
+/* Lưới biểu đồ */
 .charts-grid-two-col {
     display: grid;
     grid-template-columns: 2fr 1fr;
@@ -578,7 +578,7 @@ a {
     flex-wrap: wrap;
 }
 
-/* Search Box */
+/* Ô tìm kiếm */
 .search-input-wrap {
     position: relative;
     width: 280px;
@@ -610,7 +610,7 @@ a {
     border-color: var(--color-primary);
 }
 
-/* Select Controls */
+/* Dropdown chọn */
 .filter-select {
     padding: 8px 12px;
     font-size: 13px;
@@ -626,7 +626,7 @@ a {
     border-color: var(--color-primary);
 }
 
-/* Status Filter Tabs */
+/* Tab lọc theo trạng thái */
 .status-tabs-nav {
     display: flex;
     align-items: center;
@@ -661,7 +661,7 @@ a {
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
 }
 
-/* Buttons */
+/* Các kiểu nút bấm */
 .btn-primary {
     display: inline-flex;
     align-items: center;
@@ -791,7 +791,7 @@ a {
     border-bottom: none;
 }
 
-/* Status Badges */
+/* Huy hiệu trạng thái */
 .badge-status {
     display: inline-flex;
     align-items: center;
@@ -845,7 +845,7 @@ a {
     border: 1px solid #FFCC80;
 }
 
-/* Product Row Specifics */
+/* Định dạng hàng sản phẩm */
 .product-cell {
     display: flex;
     align-items: center;
@@ -872,7 +872,7 @@ a {
     color: var(--color-text-subtle);
 }
 
-/* Empty State */
+/* Trạng thái danh sách trống */
 .table-empty-state {
     padding: 48px 20px;
     text-align: center;
@@ -885,7 +885,7 @@ a {
     margin-bottom: 12px;
 }
 
-/* Table Pagination */
+/* Phân trang danh sách */
 .table-pagination-footer {
     display: flex;
     align-items: center;
@@ -1030,7 +1030,7 @@ a {
     background-color: var(--color-surface-hover);
 }
 
-/* Modal Form Styles */
+/* Giao diện form trong modal */
 .form-group {
     margin-bottom: 16px;
 }
@@ -1071,7 +1071,7 @@ a {
     margin-top: 4px;
 }
 
-/* Size Pricing Matrix */
+/* Bảng giá theo size đồ uống */
 .matrix-table {
     width: 100%;
     border-collapse: collapse;
@@ -1089,7 +1089,7 @@ a {
     font-weight: 600;
 }
 
-/* Checkbox Groups */
+/* Nhóm ô chọn checkbox */
 .checkbox-list-grid {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
@@ -1112,7 +1112,7 @@ a {
     height: 15px;
 }
 
-/* Order Detail Sheet in Modal */
+/* Chi tiết đơn hàng trong modal */
 .order-sheet-header {
     background-color: var(--color-surface-subtle);
     border-radius: var(--radius-sm);
@@ -1151,7 +1151,7 @@ a {
     min-width: 130px;
 }
 
-/* Order Items Table */
+/* Bảng danh sách món trong đơn */
 .order-items-table {
     width: 100%;
     border-collapse: collapse;
@@ -1213,7 +1213,7 @@ a {
     color: var(--color-primary);
 }
 
-/* Timeline Audit Log */
+/* Nhật ký lịch sử trạng thái */
 .timeline-list {
     position: relative;
     padding-left: 20px;
@@ -1266,7 +1266,7 @@ a {
     margin-top: 2px;
 }
 
-/* Toast Notification */
+/* Thông báo toast */
 .admin-toast-container {
     position: fixed;
     top: 20px;

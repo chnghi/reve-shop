@@ -10,22 +10,22 @@
     <link rel="apple-touch-icon" href="/assets/Reve_logo.png">
     <meta name="description" content="Giỏ hàng mua sắm - Thương hiệu trà sữa và đồ uống Rêve Café & Tea.">
 
-    <!-- Google Fonts: Be Vietnam Pro -->
+    <!-- Font chữ Google Fonts: Be Vietnam Pro -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&display=swap" rel="stylesheet">
 
-    <!-- Stylesheets -->
+    <!-- CSS giao diện -->
     <link rel="stylesheet" href="/css/style.css">
     <link rel="stylesheet" href="/css/responsive.css">
 </head>
 
 <body>
 
-    <!-- Notification Toast Container -->
+    <!-- Khung thông báo toast -->
     <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-    <!-- Top Announcement Bar -->
+    <!-- Thanh thông báo đầu trang -->
     <aside class="top-bar">
         <div class="container top-bar-content">
             <div class="top-bar-left">
@@ -45,25 +45,25 @@
         </div>
     </aside>
 
-    <!-- Main Header -->
+    <!-- Header chính -->
     <header class="main-header">
         <div class="container header-inner">
 
-            <!-- Mobile Hamburger Toggle -->
+            <!-- Nút mở menu trên mobile -->
             <button type="button" id="mobileMenuToggle" class="mobile-menu-btn" aria-label="Mở menu">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" x2="21" y1="6" y2="6"/><line x1="3" x2="21" y1="12" y2="12"/><line x1="3" x2="21" y1="18" y2="18"/></svg>
             </button>
 
-            <!-- Brand Logo -->
+            <!-- Logo thương hiệu -->
             <a href="/" class="brand-logo-wrap" title="Trang chủ Rêve">
-                <img src="assets/images/Reve_logo.png" alt="Logo Rêve - Café & Tea" class="brand-logo-img">
+                <img src="/assets/Reve_logo.png" alt="Logo Rêve - Café & Tea" class="brand-logo-img">
                 <div class="brand-title-group">
                     <span class="brand-title">Rêve</span>
                     <span class="brand-slogan">CAFÉ & TEA</span>
                 </div>
             </a>
 
-            <!-- Search Bar -->
+            <!-- Thanh tìm kiếm -->
             <div class="header-search-wrap">
                 <div class="search-input-group">
                     <input type="text" id="headerSearchInput" class="search-input" autocomplete="off" aria-label="Tìm kiếm sản phẩm">
@@ -76,9 +76,9 @@
                 </div>
             </div>
 
-            <!-- Header Actions -->
+            <!-- Các nút chức năng trên header -->
             <div class="header-actions">
-                <!-- User Account -->
+                <!-- Nút tài khoản -->
                 <a href="/dang-nhap/" class="account-action" id="headerUserAccount" title="Tài khoản khách hàng">
                     <div class="action-icon-circle">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -89,7 +89,7 @@
                     </div>
                 </a>
 
-                <!-- Shopping Cart -->
+                <!-- Nút giỏ hàng -->
                 <a href="/gio-hang/" class="cart-action-btn" title="Xem giỏ hàng" style="background-color: var(--color-primary-light); border-color: var(--color-primary);">
                     <div class="cart-icon-wrap">
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
@@ -104,7 +104,7 @@
 
         </div>
 
-        <!-- Mobile Search Row -->
+        <!-- Thanh tìm kiếm trên mobile -->
         <div class="container mobile-search-bar" style="display: none;">
             <div class="search-input-group">
                 <input type="text" class="search-input" placeholder="Tìm cà phê, trà, bánh ngọt, matcha..." onkeypress="if(event.key==='Enter'){ window.location.href='/thuc-don/?q='+encodeURIComponent(this.value); }">
@@ -115,7 +115,7 @@
         </div>
     </header>
 
-    <!-- Highlands Style Wine Red Navigation Bar -->
+    <!-- Thanh menu điều hướng chính -->
     <nav class="main-nav-bar" aria-label="Điều hướng chính">
         <div class="container nav-container">
             <ul class="nav-list" id="mainNavList">
@@ -159,10 +159,10 @@
         </div>
     </nav>
 
-    <!-- Mobile Menu Backdrop Overlay -->
+    <!-- Lớp nền mờ menu mobile -->
     <div id="mobileMenuOverlay" class="cart-drawer-overlay"></div>
 
-    <!-- BREADCRUMB BAR -->
+    <!-- Đường dẫn điều hướng (Breadcrumb) -->
     <section class="page-header-bar">
         <div class="container">
             <nav class="breadcrumb-nav">
@@ -174,24 +174,24 @@
         </div>
     </section>
 
-    <!-- MAIN CART CONTENT -->
+    <!-- Nội dung trang giỏ hàng -->
     <main class="container" style="min-height: 480px;">
         <div id="cartPageContent">
-            <!-- Dynamically populated by renderCartPage() -->
+            <!-- Render tự động danh sách món trong giỏ -->
             <div style="text-align: center; padding: 60px 0; font-size: 15px; color: var(--color-text-muted);">
                 Đang tải giỏ hàng...
             </div>
         </div>
     </main>
 
-    <!-- FOOTER -->
+    <!-- Chân trang (Footer) -->
     <footer id="contact" class="main-footer" style="margin-top: 60px;">
         <div class="container footer-grid">
 
-            <!-- Col 1: Brand Info -->
+            <!-- Cột 1: Thông tin thương hiệu -->
             <div class="footer-brand-col">
                 <a href="/" class="brand-logo-wrap footer-brand-logo-wrap" title="Trang chủ Rêve">
-                    <img src="assets/images/Reve_logo.png" alt="Logo Rêve - Café & Tea" class="brand-logo-img">
+                    <img src="/assets/Reve_logo.png" alt="Logo Rêve - Café & Tea" class="brand-logo-img">
                     <div class="brand-title-group">
                         <span class="brand-title footer-brand-title">Rêve</span>
                         <span class="brand-slogan">CAFÉ & TEA</span>
@@ -199,7 +199,7 @@
                 </a>
             </div>
 
-            <!-- Col 2: Quick Links -->
+            <!-- Cột 2: Liên kết nhanh -->
             <div>
                 <h3 class="footer-col-title">Khám Phá</h3>
                 <ul class="footer-links-list">
@@ -211,7 +211,7 @@
                 </ul>
             </div>
 
-            <!-- Col 3: Customer Policies -->
+            <!-- Cột 3: Chính sách khách hàng -->
             <div>
                 <h3 class="footer-col-title">Chính Sách</h3>
                 <ul class="footer-links-list">
@@ -223,7 +223,7 @@
                 </ul>
             </div>
 
-            <!-- Col 4: Contact & Newsletter -->
+            <!-- Cột 4: Liên hệ và nhận tin -->
             <div>
                 <h3 class="footer-col-title">Thông Tin Liên Hệ</h3>
                 <ul class="footer-contact-info">
@@ -250,7 +250,7 @@
 
         </div>
 
-        <!-- Footer Copyright Bar -->
+        <!-- Dòng bản quyền cuối trang -->
         <div class="footer-bottom-bar">
             <div class="container footer-bottom-content">
                 <p>© 2026 Rêve Café & Tea.</p>
@@ -258,135 +258,133 @@
         </div>
     </footer>
 
-    <!-- QUICK VIEW / PRODUCT CUSTOMIZER MODAL -->
+    <!-- Modal xem nhanh và tùy chọn món (Quick View) -->
     <div id="quickViewOverlay" class="modal-overlay"></div>
     <div id="quickViewModal" class="custom-modal" role="dialog" aria-modal="true" aria-labelledby="modalProductName">
         <button type="button" id="closeQuickViewBtn" class="modal-close-btn" aria-label="Đóng cửa sổ">✕</button>
 
-        <div class="modal-grid">
-            <!-- Left: Product Preview (Image, Name, Short Teaser & Badge) -->
+                <div class="modal-grid">
+            <!-- Cột trái: Ảnh món, tên món và toàn bộ mô tả sản phẩm -->
             <div class="modal-product-preview">
-                <div class="modal-img-wrap">
-                    <img id="modalProductImg" src="assets/images/milktea_hero.jpg" alt="Đồ uống Rêve">
+                <div class="modal-preview-header">
+                    <div class="modal-img-wrap">
+                        <img id="modalProductImg" src="/assets/Reve_logo.png" alt="Sản phẩm Rêve">
+                    </div>
+                    <div class="modal-product-preview-info">
+                        <h3 id="modalProductName" class="modal-product-title">Tên sản phẩm</h3>
+                        <div id="modalProductMetaBadge" class="modal-product-meta-badge" style="display: none;"></div>
+                    </div>
                 </div>
-                <div class="modal-product-preview-info">
-                    <h3 id="modalProductName" class="modal-product-title">Tên sản phẩm</h3>
-                    <div id="modalProductMetaBadge" style="margin-top: 8px;"></div>
-                    <p id="modalProductDesc" class="modal-product-desc modal-product-short-desc" style="display: none;"></p>
+
+                <!-- Khối MÔ TẢ SẢN PHẨM ở cột bên trái -->
+                <div class="modal-preview-desc-section" id="modalSectionDescription">
+                    <h4 class="preview-desc-title">MÔ TẢ SẢN PHẨM</h4>
+                    <div id="modalProductFullDesc" class="modal-full-description">
+                        <!-- Hiển thị đầy đủ mô tả từ dữ liệu Excel -->
+                    </div>
                 </div>
             </div>
 
-            <!-- Right: Customizer Options & Detailed Description -->
+            <!-- Cột phải: Quy cách / Size / Tùy chọn & Ghi chú -->
             <div class="modal-options-wrap">
                 <div class="modal-scroll-body">
-                    <!-- Accessory / Packaged Capacity Selection (Quy cách / Dung tích) -->
+                    <!-- Chọn quy cách / dung tích (Phụ kiện & Hàng đóng gói) -->
                     <div class="modal-option-section" id="modalSectionCapacity" style="display: none;">
                         <h4 class="option-group-title">
                             <span id="modalCapacityTitle">QUY CÁCH</span>
                         </h4>
                         <div class="modal-spec-pill-group" id="modalCapacityOptions">
-                            <!-- Populated dynamically with pills: e.g. 200g · 89.000đ -->
+                            <!-- Render tự động dạng pill -->
                         </div>
                     </div>
 
-                    <!-- Accessory Color Selection (Màu sắc Phụ kiện) -->
+                    <!-- Chọn màu sắc phụ kiện -->
                     <div class="modal-option-section" id="modalSectionColor" style="display: none;">
                         <h4 class="option-group-title">
                             <span>MÀU SẮC</span>
                         </h4>
                         <div class="modal-spec-pill-group" id="modalColorOptions">
-                            <!-- Populated dynamically -->
+                            <!-- Render tự động bằng JavaScript -->
                         </div>
                     </div>
 
-                    <!-- Size Selection (Đồ uống) -->
+                    <!-- Chọn size đồ uống -->
                     <div class="modal-option-section" id="modalSectionSize">
                         <h4 class="option-group-title">
                             <span>KÍCH CỠ</span>
                         </h4>
                         <div class="modal-options-grid modal-size-grid" id="modalSizeOptions">
-                            <!-- Populated dynamically -->
+                            <!-- Render tự động bằng JavaScript -->
                         </div>
                     </div>
 
-                    <!-- Sugar Level Selection -->
+                    <!-- Chọn mức đường -->
                     <div class="modal-option-section" id="modalSectionSugar">
                         <h4 class="option-group-title">
                             <span>LƯỢNG ĐƯỜNG</span>
                         </h4>
                         <div class="pill-options-row" id="modalSugarOptions">
-                            <!-- Populated dynamically -->
+                            <!-- Render tự động bằng JavaScript -->
                         </div>
                     </div>
 
-                    <!-- Temperature Selection (Nóng / Đá) -->
+                    <!-- Chọn nhiệt độ (Nóng / Đá) -->
                     <div class="modal-option-section" id="modalSectionTemp" style="display: none;">
                         <h4 class="option-group-title">
                             <span>NHIỆT ĐỘ</span>
                         </h4>
                         <div class="pill-options-row" id="modalTempOptions">
-                            <!-- Populated dynamically -->
+                            <!-- Render tự động bằng JavaScript -->
                         </div>
                     </div>
 
-                    <!-- Ice Level Selection -->
+                    <!-- Chọn mức đá -->
                     <div class="modal-option-section" id="modalSectionIce">
                         <h4 class="option-group-title">
                             <span>LƯỢNG ĐÁ</span>
                         </h4>
                         <div class="pill-options-row" id="modalIceOptions">
-                            <!-- Populated dynamically -->
+                            <!-- Render tự động bằng JavaScript -->
                         </div>
                     </div>
 
-                    <!-- Topping Selection with Portions Stepper -->
+                    <!-- Chọn topping kèm theo số lượng -->
                     <div class="modal-option-section" id="modalSectionTopping">
                         <h4 class="option-group-title">
                             <span>TOPPING</span>
                         </h4>
                         <div class="modal-toppings-portion-list" id="modalToppingOptions">
-                            <!-- Populated dynamically with portion steppers -->
+                            <!-- Render danh sách topping tự động -->
                         </div>
                     </div>
 
-                    <!-- Note for Barista / Store -->
+                    <!-- Ghi chú cho quán / cửa hàng -->
                     <div class="modal-option-section" id="modalSectionNote">
                         <h4 class="option-group-title">
                             <span id="modalNoteTitle">GHI CHÚ CHO QUÁN</span>
                         </h4>
                         <textarea id="modalNote" class="modal-note-input" rows="2" placeholder="Ví dụ: Ít đường, ít đá, đóng gói mang đi..."></textarea>
                     </div>
-
-                    <!-- Detailed Product Description Section (Right Column) -->
-                    <div class="modal-option-section" id="modalSectionDescription" style="display: none;">
-                        <h4 class="option-group-title">
-                            <span>MÔ TẢ SẢN PHẨM</span>
-                        </h4>
-                        <div id="modalProductFullDesc" class="modal-full-description">
-                            <!-- Populated dynamically with full description from Excel -->
-                        </div>
-                    </div>
                 </div>
-
-                <!-- Sticky Footer: Quantity & Submit Add to Cart Button -->
-                <div class="modal-footer-actions">
-                    <div class="modal-qty-control qty-stepper-compact">
-                        <button type="button" id="modalQtyDecrease" class="modal-qty-btn btn-step" onclick="changeModalProductQty(-1)" aria-label="Giảm số lượng">−</button>
-                        <input type="text" id="modalQtyInput" class="modal-qty-input qty-input" value="1" inputmode="numeric" aria-label="Số lượng sản phẩm" onfocus="this.select()" oninput="handleModalQtyInput(this)" onblur="handleModalQtyBlur(this)" onkeydown="if(event.key==='Enter')this.blur()">
-                        <button type="button" id="modalQtyIncrease" class="modal-qty-btn btn-step" onclick="changeModalProductQty(1)" aria-label="Tăng số lượng">+</button>
-                    </div>
-
-                    <button type="button" id="modalAddToCartBtn" class="modal-add-cart-btn">
-                        <span id="modalAddBtnText">Thêm vào giỏ hàng</span>
-                        <span id="modalTotalPrice">0 đ</span>
-                    </button>
-                </div>
-
             </div>
+        </div>
+
+        <!-- Khung cố định đáy: Số lượng và nút thêm vào giỏ -->
+        <div class="modal-footer-actions">
+            <div class="modal-qty-control qty-stepper-compact">
+                <button type="button" id="modalQtyDecrease" class="modal-qty-btn btn-step" onclick="changeModalProductQty(-1)" aria-label="Giảm số lượng">−</button>
+                <input type="text" id="modalQtyInput" class="modal-qty-input qty-input" value="1" inputmode="numeric" aria-label="Số lượng sản phẩm" onfocus="this.select()" oninput="handleModalQtyInput(this)" onblur="handleModalQtyBlur(this)" onkeydown="if(event.key==='Enter')this.blur()">
+                <button type="button" id="modalQtyIncrease" class="modal-qty-btn btn-step" onclick="changeModalProductQty(1)" aria-label="Tăng số lượng">+</button>
+            </div>
+
+            <button type="button" id="modalAddToCartBtn" class="modal-add-cart-btn">
+                <span id="modalAddBtnText">Thêm vào giỏ hàng</span>
+                <span id="modalTotalPrice">0 đ</span>
+            </button>
         </div>
     </div>
 
-    <!-- MINI CART DRAWER -->
+    <!-- Drawer giỏ hàng trượt từ bên phải -->
     <div id="cartOverlay" class="cart-drawer-overlay"></div>
     <aside id="miniCartDrawer" class="mini-cart-drawer" aria-label="Giỏ hàng mini">
         <div class="mini-cart-header">
@@ -410,7 +408,7 @@
         </div>
     </aside>
 
-    <!-- JavaScript Files -->
+    <!-- Các file JavaScript -->
     <script src="/js/vendor/lucide.min.js"></script>
     <script src="/js/utils/formatters.js"></script>
     <script src="/js/utils/toast.js"></script>

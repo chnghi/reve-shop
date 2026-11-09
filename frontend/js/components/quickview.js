@@ -1,5 +1,5 @@
 /**
- * Rêve Café & Tea - Quick View Modal Component
+ * Modal Quick View - Xem nhanh và tùy biến món
  */
 
 var currentModalProduct = null;
@@ -159,7 +159,7 @@ function openEditCartItem(cartItemId) {
 }
 
 /* ==========================================================================
-   Quick View Helpers: Description Formatting, Short Teaser & Context Notes
+   Hàm phụ trợ Quick View: Định dạng mô tả, mô tả ngắn và ghi chú
    ========================================================================== */
 function getProductShortDescription(desc) {
     if (!desc) return '';
@@ -264,13 +264,13 @@ function openQuickView(productIdentifier, pushState = true, cartItemToEdit = nul
     currentModalProduct = product;
     editingCartItemId = cartItemToEdit ? cartItemToEdit.id : null;
 
-    // Update submit button text
+    // Cập nhật chữ trên nút thêm/sửa món
     const addBtnText = document.getElementById("modalAddBtnText");
     if (addBtnText) {
         addBtnText.textContent = cartItemToEdit ? "Cập nhật giỏ hàng" : "Thêm vào giỏ hàng";
     }
 
-    // 1. Left Preview: Image, Name, Description, and Badges
+    // Cột trái: Ảnh, tên món, danh mục và mô tả ngắn
     const imgEl = document.getElementById("modalProductImg");
     if (imgEl) {
         imgEl.src = product.image;
@@ -281,27 +281,27 @@ function openQuickView(productIdentifier, pushState = true, cartItemToEdit = nul
         nameEl.textContent = product.name;
     }
 
-    // Options configuration
+    // Cấu hình tùy chọn theo nhóm món
     const config = typeof getProductOptionsConfig === "function"
         ? getProductOptionsConfig(product)
         : { isDrink: true, hasSize: true, hasSugar: true, hasIce: true, hasTopping: true };
 
-    const descEl = document.getElementById("modalProductDesc");
     const metaBadgeEl = document.getElementById("modalProductMetaBadge");
 
-    // 1a. Left Preview: Short Teaser only (max 2-3 lines) to prevent any overflow
-    if (descEl) {
-        const shortText = getProductShortDescription(product.description);
-        if (shortText) {
-            descEl.textContent = shortText;
-            descEl.style.display = "block";
+    // Hiển thị toàn bộ MÔ TẢ SẢN PHẨM ở cột bên trái dưới ảnh và tên món
+    const fullDescSection = document.getElementById("modalSectionDescription");
+    const fullDescEl = document.getElementById("modalProductFullDesc");
+    if (fullDescSection && fullDescEl) {
+        if (product.description && product.description.trim()) {
+            fullDescEl.innerHTML = formatProductDescriptionHTML(product.description);
+            fullDescSection.style.display = "block";
         } else {
-            descEl.textContent = "";
-            descEl.style.display = "none";
+            fullDescEl.innerHTML = "";
+            fullDescSection.style.display = "none";
         }
     }
 
-    // 1b. Left Preview: Collection Tag only (no spec badge under product name)
+    // Chỉ hiện tag danh mục, không hiện nhãn quy cách ở đây
     if (metaBadgeEl) {
         const metaParts = [];
         if (config.isAccessory && product.collectionName) {
@@ -311,13 +311,13 @@ function openQuickView(productIdentifier, pushState = true, cartItemToEdit = nul
         metaBadgeEl.style.display = metaParts.length > 0 ? "block" : "none";
     }
 
-    // Reset controls
+    // Reset các trường chọn
     const qtyInput = document.getElementById("modalQtyInput");
     const initialQty = cartItemToEdit ? (cartItemToEdit.quantity || 1) : 1;
     if (qtyInput) qtyInput.value = initialQty;
     updateModalQtyControls(initialQty);
 
-    // Note title & contextual placeholder setup based on product category
+    // Tiêu đề và placeholder ghi chú theo từng nhóm món
     const noteConfig = getNoteConfigByProduct(product);
     const noteTitleEl = document.getElementById("modalNoteTitle");
     if (noteTitleEl) noteTitleEl.textContent = noteConfig.title;
@@ -327,7 +327,7 @@ function openQuickView(productIdentifier, pushState = true, cartItemToEdit = nul
         noteInput.value = cartItemToEdit ? (cartItemToEdit.note || "") : "";
     }
 
-    // Section containers
+    // Khối các tùy chọn
     const capacitySection = document.getElementById("modalSectionCapacity");
     const colorSection = document.getElementById("modalSectionColor");
     const tempSection = document.getElementById("modalSectionTemp");
@@ -337,14 +337,14 @@ function openQuickView(productIdentifier, pushState = true, cartItemToEdit = nul
     const toppingSection = document.getElementById("modalSectionTopping");
 
     if (config.isAccessory) {
-        // Accessories do NOT have size, sugar, ice, temp, or toppings
+        // Phụ kiện: không có size, đường, đá, topping
         if (tempSection) tempSection.style.display = "none";
         if (sizeSection) sizeSection.style.display = "none";
         if (sugarSection) sugarSection.style.display = "none";
         if (iceSection) iceSection.style.display = "none";
         if (toppingSection) toppingSection.style.display = "none";
 
-        // Capacity: ALWAYS render if product has variants (even with 1 variant)
+        // Dung tích / Quy cách phụ kiện
         const capacityContainer = document.getElementById("modalCapacityOptions");
         if (capacitySection && capacityContainer) {
             const capTitle = capacitySection.querySelector('.option-group-title span');
@@ -379,7 +379,7 @@ function openQuickView(productIdentifier, pushState = true, cartItemToEdit = nul
             }
         }
 
-        // Color: ONLY render if product.hasColor (e.g. Tote)
+        // Màu sắc: chỉ hiện nếu món có tùy chọn màu (như Túi Tote)
         const colorContainer = document.getElementById("modalColorOptions");
         if (colorSection && colorContainer) {
             if (config.hasColor && product.variants && product.variants.length > 0) {
@@ -411,7 +411,7 @@ function openQuickView(productIdentifier, pushState = true, cartItemToEdit = nul
             }
         }
     } else if (config.isPackaged) {
-        // Packaged products do NOT have size, sugar, ice, temp, toppings, or color
+        // Cà phê đóng gói / Bột Matcha: không có size, đường, đá, topping
         if (tempSection) tempSection.style.display = "none";
         if (sizeSection) sizeSection.style.display = "none";
         if (sugarSection) sugarSection.style.display = "none";
@@ -419,7 +419,7 @@ function openQuickView(productIdentifier, pushState = true, cartItemToEdit = nul
         if (toppingSection) toppingSection.style.display = "none";
         if (colorSection) colorSection.style.display = "none";
 
-        // Capacity: ALWAYS render if product has variants (even with 1 variant)
+        // Dung tích / Quy cách phụ kiện
         const capacityContainer = document.getElementById("modalCapacityOptions");
         if (capacitySection && capacityContainer) {
             const capTitle = capacitySection.querySelector('.option-group-title span');
@@ -461,7 +461,7 @@ function openQuickView(productIdentifier, pushState = true, cartItemToEdit = nul
         if (iceSection) iceSection.style.display = config.hasIce ? "block" : "none";
         if (toppingSection) toppingSection.style.display = config.hasTopping ? "block" : "none";
 
-        // 2b. Render Temperature (Nóng / Đá) if product has both
+        // Chọn nhiệt độ (Nóng / Đá nếu có)
         if (tempSection) {
             if (product.hasHotAndIce) {
                 const tempContainer = document.getElementById("modalTempOptions");
@@ -504,7 +504,7 @@ function openQuickView(productIdentifier, pushState = true, cartItemToEdit = nul
             }
         }
 
-        // 3. Render Sizes: S, M, L or M, L based on product.sizes
+        // Chọn size (S/M/L hoặc M/L tùy món)
         const sizeContainer = document.getElementById("modalSizeOptions");
         if (sizeContainer) {
             if (config.hasSize) {
@@ -543,7 +543,7 @@ function openQuickView(productIdentifier, pushState = true, cartItemToEdit = nul
             }
         }
 
-        // 4. Render Sugar (Default: 100%)
+        // Mức đường (mặc định 100%)
         const sugarContainer = document.getElementById("modalSugarOptions");
         if (sugarContainer) {
             if (config.hasSugar) {
@@ -568,7 +568,7 @@ function openQuickView(productIdentifier, pushState = true, cartItemToEdit = nul
             }
         }
 
-        // 5. Render Ice (Default: 100% - Hidden if product is Hot)
+        // Mức đá (mặc định 100%, ẩn nếu là món Nóng)
         const iceContainer = document.getElementById("modalIceOptions");
         if (iceContainer) {
             const shouldShowIce = config.hasIce && !product.isHot;
@@ -594,7 +594,7 @@ function openQuickView(productIdentifier, pushState = true, cartItemToEdit = nul
             }
         }
 
-        // 6. Render Toppings: Only show allowed toppings for this specific drink
+        // Danh sách topping kèm theo đồ uống
         const toppingContainer = document.getElementById("modalToppingOptions");
         if (toppingContainer) {
             modalToppingPortions = {};
@@ -638,32 +638,28 @@ function openQuickView(productIdentifier, pushState = true, cartItemToEdit = nul
         }
     }
 
-    // Render Detailed Product Description in Right Column
-    const fullDescSection = document.getElementById("modalSectionDescription");
-    const fullDescEl = document.getElementById("modalProductFullDesc");
-    if (fullDescSection && fullDescEl) {
-        if (product.description && product.description.trim()) {
-            fullDescEl.innerHTML = formatProductDescriptionHTML(product.description);
-            fullDescSection.style.display = "block";
-        } else {
-            fullDescEl.innerHTML = "";
-            fullDescSection.style.display = "none";
-        }
-    }
+    // Mô tả sản phẩm đã được hiển thị đồng bộ ở cột bên trái
 
-    // Recalculate price
+    // Tính lại tổng tiền
     recalculateModalPrice();
 
-    // Show modal
+    // Mở modal và mở rộng kích thước cho sản phẩm có mô tả dài (Cà phê đóng gói / Bột Matcha)
+    const isLongDesc = (product.category === 'ca-phe-dong-goi' || product.category === 'bot-matcha' || (product.description && product.description.length > 250));
     const modal = document.getElementById("quickViewModal");
     const overlay = document.getElementById("quickViewOverlay");
     if (modal && overlay) {
+        if (isLongDesc) {
+            modal.classList.add("modal-wide");
+        } else {
+            modal.classList.remove("modal-wide");
+        }
+        modal.classList.toggle("modal-compact", product.category === "banh-ngot");
         modal.classList.add("active");
         overlay.classList.add("active");
         document.body.classList.add("overflow-hidden");
     }
 
-    // Update URL if requested
+    // Cập nhật đường dẫn URL nếu cần
     if (pushState && product.slug) {
         const productUrl = `/san-pham/${product.slug}/`;
         if (window.location.pathname !== productUrl) {
@@ -741,6 +737,8 @@ function closeQuickView(pushState = true) {
     const overlay = document.getElementById("quickViewOverlay");
     if (modal && overlay) {
         modal.classList.remove("active");
+        modal.classList.remove("modal-wide");
+        modal.classList.remove("modal-compact");
         overlay.classList.remove("active");
         document.body.classList.remove("overflow-hidden");
     }
@@ -851,7 +849,7 @@ function handleModalAddToCart() {
     if (quantity > maxQty) quantity = maxQty;
     const note = (document.getElementById("modalNote")?.value || "").trim();
 
-    // ACCESSORY / PACKAGED HANDLING
+    // Xử lý thêm vào giỏ cho Phụ kiện & Hàng đóng gói
     if (config.isAccessory || config.isPackaged) {
         const variant = getSelectedModalVariant() || (currentModalProduct.variants ? currentModalProduct.variants[0] : null);
         const unitPrice = variant ? Number(variant.price) : Number(currentModalProduct.price);
@@ -876,7 +874,7 @@ function handleModalAddToCart() {
                     totalPrice: unitPrice * quantity
                 };
 
-                // Check duplicate with another item in cart
+                // Kiểm tra món đã có trong giỏ cùng quy cách chưa
                 const duplicateIndex = cart.findIndex((item, idx) => {
                     if (idx === editIndex) return false;
                     const sameProduct = item.productId === updatedItem.productId;
@@ -924,7 +922,7 @@ function handleModalAddToCart() {
         return;
     }
 
-    // DRINK / CAKE / OTHER PRODUCTS
+    // Xử lý thêm vào giỏ cho Đồ uống & Bánh ngọt
     let tempVal = null;
     if (currentModalProduct.isHot) {
         tempVal = "Nóng";
@@ -991,7 +989,7 @@ function handleModalAddToCart() {
         ? currentModalProduct.imageHot
         : (currentModalProduct.imageIce || currentModalProduct.image);
 
-    // IF WE ARE IN EDITING MODE: UPDATE IN-PLACE & MERGE DUPLICATES
+    // Đang sửa món: cập nhật tại chỗ hoặc gộp nếu trùng cấu hình
     if (editingCartItemId) {
         let cart = getCart();
         const editIndex = cart.findIndex(i => i.id === editingCartItemId);
@@ -1011,7 +1009,7 @@ function handleModalAddToCart() {
                 totalPrice: unitPrice * quantity
             };
 
-            // Check if editing created a configuration identical to another item in cart
+            // Kiểm tra nếu sửa xong trùng với món khác đã có trong giỏ
             const duplicateIndex = cart.findIndex((item, idx) => {
                 if (idx === editIndex) return false;
                 const sameProduct = item.productId === updatedItem.productId;
@@ -1062,10 +1060,10 @@ function handleModalAddToCart() {
 }
 
 /* ==========================================================================
-   Header Search (Supports all 34 products across all categories)
+   Tìm kiếm trên header
    ========================================================================== */
 
-// Global Window Exports
+// Xuất hàm ra global window
 if (typeof window !== 'undefined') {
     window.getSelectedModalVariant = getSelectedModalVariant;
     window.getModalMaxQty = getModalMaxQty;

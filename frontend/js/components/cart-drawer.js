@@ -1,6 +1,6 @@
 /**
- * Rêve Café & Tea - Mini Cart Drawer Component (cart-drawer.js)
- * Manages side drawer mini-cart rendering, interactions, open/close states.
+ * Mini Cart Drawer (ngăn kéo giỏ hàng bên phải)
+ * Quản lý mở/đóng drawer và render danh sách món nhanh
  */
 
 function renderMiniCart() {
@@ -116,7 +116,7 @@ function closeMiniCart() {
 function initCartDrawer() {
     const openBtns = document.querySelectorAll(".btn-open-cart, .cart-action-btn");
     openBtns.forEach(btn => {
-        // Only preventDefault if not on full cart page /gio-hang/
+        // Chỉ chặn mở drawer nếu đang không ở trang giỏ hàng đầy đủ
         btn.addEventListener("click", (e) => {
             const currentPath = window.location.pathname;
             if (currentPath === '/gio-hang/' || currentPath.endsWith('cart.html')) {
@@ -138,7 +138,7 @@ document.addEventListener("DOMContentLoaded", () => {
     initCartDrawer();
 });
 
-// Global Window Exports
+// Xuất hàm ra global window
 if (typeof window !== 'undefined') {
     window.renderMiniCart = renderMiniCart;
     window.openMiniCart = openMiniCart;

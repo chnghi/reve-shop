@@ -1,12 +1,12 @@
-/**
- * Rêve Café & Tea - Formatter Utilities
- */
+// Hàm tiện ích định dạng tiền tệ và xử lý chuỗi
 
+// Định dạng số thành tiền VND
 function formatCurrency(amount) {
     if (amount === undefined || amount === null || isNaN(amount)) return '0 ₫';
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(Number(amount));
 }
 
+// Tránh lỗi XSS khi chèn text vào HTML
 function escapeHTML(str) {
     if (!str) return '';
     return String(str)
@@ -17,6 +17,7 @@ function escapeHTML(str) {
         .replace(/'/g, '&#39;');
 }
 
+// Giảm tần suất gọi hàm (dùng cho ô tìm kiếm)
 function debounce(func, wait) {
     let timeout;
     return function (...args) {
@@ -25,6 +26,7 @@ function debounce(func, wait) {
     };
 }
 
+// Export dùng cho trình duyệt và Node.js
 if (typeof window !== 'undefined') {
     window.formatCurrency = formatCurrency;
     window.escapeHTML = escapeHTML;

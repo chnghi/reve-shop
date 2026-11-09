@@ -1,7 +1,4 @@
-/**
- * Rêve Café & Tea - Local Storage & Cart Service Layer (storage.js)
- * Manages cart, users, orders, and addresses in localStorage / sessionStorage.
- */
+// Quản lý giỏ hàng, đơn hàng và tài khoản trong localStorage / sessionStorage
 
 const STORAGE_KEYS = {
     CART: 'reve_cart_items',
@@ -12,20 +9,16 @@ const STORAGE_KEYS = {
     ADDRESSES: 'reve_addresses'
 };
 
-/**
- * Lấy danh sách sản phẩm trong giỏ hàng từ localStorage
- */
+// Đọc giỏ hàng từ localStorage (tự lọc bỏ món không còn trong thực đơn)
 function getCart() {
     try {
         let stored = localStorage.getItem(STORAGE_KEYS.CART);
         if (!stored) {
-            // Kiểm tra key phụ 'cart' để tương thích ngược
             stored = localStorage.getItem('cart');
         }
         if (!stored) return [];
         let items = JSON.parse(stored);
         if (!Array.isArray(items)) return [];
-        // Lọc bỏ sản phẩm lỗi nếu PRODUCTS đã được load
         if (typeof PRODUCTS !== 'undefined' && Array.isArray(PRODUCTS) && PRODUCTS.length > 0) {
             items = items.filter(item => PRODUCTS.some(p => p.id === item.productId || String(p.id) === String(item.productId)));
         }
@@ -36,9 +29,7 @@ function getCart() {
     }
 }
 
-/**
- * Lưu giỏ hàng vào localStorage và đồng bộ UI (badge, mini cart, full cart nếu có)
- */
+// Lưu giỏ hàng và cập nhật lại giao diện
 function saveCart(cart) {
     try {
         localStorage.setItem(STORAGE_KEYS.CART, JSON.stringify(cart));
@@ -54,25 +45,19 @@ function saveCart(cart) {
     }
 }
 
-/**
- * Tổng số lượng sản phẩm trong giỏ
- */
+// Tổng số lượng ly/món trong giỏ
 function getCartCount() {
     const cart = getCart();
     return cart.reduce((total, item) => total + (item.quantity || 1), 0);
 }
 
-/**
- * Tổng số tiền trong giỏ hàng (chưa bao gồm phí giao hàng / voucher)
- */
+// Tổng tiền hàng trong giỏ (chưa gồm phí ship và voucher)
 function getCartTotal() {
     const cart = getCart();
     return cart.reduce((total, item) => total + ((item.unitPrice || item.price || 0) * (item.quantity || 1)), 0);
 }
 
-/**
- * Cập nhật số lượng hiển thị trên icon giỏ hàng ở header và subtotal
- */
+// Cập nhật số lượng và tạm tính trên icon giỏ hàng ở header
 function updateCartBadge() {
     const count = getCartCount();
     const total = getCartTotal();
@@ -97,9 +82,7 @@ function updateCartBadge() {
     });
 }
 
-/**
- * Xác định số lượng tồn kho tối đa có thể mua cho sản phẩm / biến thể
- */
+// Số lượng mua tối đa dựa theo tồn kho (mặc định 20)
 function getItemMaxQuantity(productId, variantId = null) {
     if (typeof PRODUCTS !== 'undefined' && Array.isArray(PRODUCTS)) {
         const prod = PRODUCTS.find(p => p.id === productId || String(p.id) === String(productId));
@@ -118,9 +101,7 @@ function getItemMaxQuantity(productId, variantId = null) {
     return 20;
 }
 
-/**
- * Thêm sản phẩm vào giỏ hàng
- */
+// Thêm món vào giỏ (trùng toàn bộ tùy chọn thì cộng dồn số lượng)
 function addToCart(newItem) {
     const cart = getCart();
 
@@ -132,6 +113,7 @@ function addToCart(newItem) {
         const sameProduct = item.productId === newItem.productId;
         if (!sameProduct) return false;
 
+        // So sánh theo quy cách, màu sắc đối với hàng đóng gói và phụ kiện
         if (isSpecialItem || item.isAccessory || item.isPackaged) {
             const sameCapacity = (item.capacity || null) === (newItem.capacity || null);
             const sameColor = (item.color || null) === (newItem.color || null);
@@ -140,6 +122,7 @@ function addToCart(newItem) {
             return sameCapacity && sameColor && sameVariant && sameNote;
         }
 
+        // So sánh theo nhiệt độ, size, đường, đá và topping đối với đồ uống
         const sameTemp = (item.temp || null) === (newItem.temp || null);
         const sameSize = (item.size || null) === (newItem.size || null);
         const sameSugar = (item.sugar || null) === (newItem.sugar || null);
@@ -153,10 +136,12 @@ function addToCart(newItem) {
     const maxQty = getItemMaxQuantity(newItem.productId, newItem.variantId);
 
     if (existingIndex > -1) {
+        // Đã có món giống hệt trong giỏ -> tăng số lượng
         const targetQty = Math.min(maxQty, cart[existingIndex].quantity + (newItem.quantity || 1));
         cart[existingIndex].quantity = targetQty;
         cart[existingIndex].totalPrice = cart[existingIndex].unitPrice * targetQty;
     } else {
+        // Chưa có -> tạo dòng sản phẩm mới
         const cartItem = {
             id: "cart_" + Date.now() + "_" + Math.random().toString(36).substr(2, 5),
             productId: newItem.productId,
@@ -192,9 +177,7 @@ function addToCart(newItem) {
     }
 }
 
-/**
- * Đặt số lượng cụ thể cho món hàng trong giỏ
- */
+// Cập nhật số lượng của một món trong giỏ
 function setItemQuantity(itemId, newQty) {
     let cart = getCart();
     const item = cart.find(i => i.id === itemId);
@@ -216,9 +199,7 @@ function setItemQuantity(itemId, newQty) {
     saveCart(cart);
 }
 
-/**
- * Tăng / Giảm số lượng món hàng theo delta (+1 / -1)
- */
+// Tăng / giảm số lượng (+1 hoặc -1)
 function handleCartItemQtyChange(itemId, delta) {
     let cart = getCart();
     const item = cart.find(i => i.id === itemId);
@@ -241,9 +222,7 @@ function handleCartItemQtyChange(itemId, delta) {
     saveCart(cart);
 }
 
-/**
- * Xử lý khi gõ số vào ô input số lượng
- */
+// Tính lại tạm tính trực tiếp khi người dùng đang nhập số lượng
 function handleCartQtyInput(input, itemId) {
     if (!input) return;
     input.value = input.value.replace(/[^0-9]/g, '');
@@ -269,9 +248,7 @@ function handleCartQtyInput(input, itemId) {
     }
 }
 
-/**
- * Xử lý khi blur ra khỏi ô input số lượng
- */
+// Chuẩn hóa và lưu số lượng khi người dùng click ra ngoài ô nhập
 function handleCartQtyBlur(input, itemId) {
     if (!input) return;
     const cart = getCart();
@@ -294,9 +271,7 @@ function handleCartQtyBlur(input, itemId) {
     setItemQuantity(itemId, val);
 }
 
-/**
- * Xóa một món ra khỏi giỏ
- */
+// Xóa một món ra khỏi giỏ
 function removeItemFromCart(itemId) {
     let cart = getCart();
     const item = cart.find(i => i.id === itemId);
@@ -307,9 +282,7 @@ function removeItemFromCart(itemId) {
     }
 }
 
-/**
- * Dọn sạch toàn bộ giỏ hàng
- */
+// Xóa toàn bộ giỏ hàng
 function clearCart() {
     localStorage.removeItem(STORAGE_KEYS.CART);
     saveCart([]);
@@ -318,9 +291,7 @@ function clearCart() {
     }
 }
 
-/**
- * Helper: Đơn hàng & Người dùng
- */
+// Lấy danh sách đơn hàng đã lưu
 function getStoredOrders() {
     try {
         return JSON.parse(localStorage.getItem(STORAGE_KEYS.ORDERS) || '[]');
@@ -329,6 +300,7 @@ function getStoredOrders() {
     }
 }
 
+// Lưu đơn hàng mới vào đầu danh sách lịch sử
 function saveOrder(order) {
     try {
         const orders = getStoredOrders();
@@ -341,7 +313,7 @@ function saveOrder(order) {
     }
 }
 
-// Global Window Exports
+// Export các hàm dùng chung vào window
 if (typeof window !== 'undefined') {
     window.STORAGE_KEYS = STORAGE_KEYS;
     window.getCart = getCart;

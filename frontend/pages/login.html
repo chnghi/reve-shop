@@ -9,24 +9,24 @@
     <link rel="apple-touch-icon" href="/assets/Reve_logo.png">
     <meta name="description" content="Đăng nhập tài khoản thành viên - Rêve Café & Tea.">
 
-    <!-- Google Fonts: Be Vietnam Pro -->
+    <!-- Font chữ Google Fonts: Be Vietnam Pro -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&display=swap" rel="stylesheet">
 
-    <!-- Font Awesome Icons -->
+    <!-- Bộ icon Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
-    <!-- Main Style & Responsive -->
+    <!-- CSS giao diện & Responsive -->
     <link rel="stylesheet" href="/css/style.css">
     <link rel="stylesheet" href="/css/responsive.css">
 </head>
 <body>
 
-    <!-- Notification Toast Container -->
+    <!-- Khung thông báo toast -->
     <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-    <!-- Top Announcement Bar -->
+    <!-- Thanh thông báo đầu trang -->
     <aside class="top-bar">
         <div class="container top-bar-content">
             <div class="top-bar-left">
@@ -46,25 +46,25 @@
         </div>
     </aside>
 
-    <!-- Main Header -->
+    <!-- Header chính -->
     <header class="main-header">
         <div class="container header-inner">
 
-            <!-- Mobile Hamburger Toggle -->
+            <!-- Nút mở menu trên mobile -->
             <button type="button" id="mobileMenuToggle" class="mobile-menu-btn" aria-label="Mở menu">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" x2="21" y1="6" y2="6"/><line x1="3" x2="21" y1="12" y2="12"/><line x1="3" x2="21" y1="18" y2="18"/></svg>
             </button>
 
-            <!-- Brand Logo -->
+            <!-- Logo thương hiệu -->
             <a href="/" class="brand-logo-wrap" title="Trang chủ Rêve">
-                <img src="assets/images/Reve_logo.png" alt="Logo Rêve - Café & Tea" class="brand-logo-img">
+                <img src="/assets/Reve_logo.png" alt="Logo Rêve - Café & Tea" class="brand-logo-img">
                 <div class="brand-title-group">
                     <span class="brand-title">Rêve</span>
                     <span class="brand-slogan">CAFÉ & TEA</span>
                 </div>
             </a>
 
-            <!-- Search Bar -->
+            <!-- Thanh tìm kiếm -->
             <div class="header-search-wrap">
                 <div class="search-input-group">
                     <input type="text" id="headerSearchInput" class="search-input" autocomplete="off" aria-label="Tìm kiếm sản phẩm">
@@ -77,9 +77,9 @@
                 </div>
             </div>
 
-            <!-- Header Actions -->
+            <!-- Các nút chức năng trên header -->
             <div class="header-actions">
-                <!-- User Account -->
+                <!-- Nút tài khoản -->
                 <a href="/dang-nhap/" class="account-action active-page" id="headerUserAccount" title="Tài khoản khách hàng">
                     <div class="action-icon-circle" style="background-color: var(--color-primary-light);">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--color-primary);"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -90,7 +90,7 @@
                     </div>
                 </a>
 
-                <!-- Shopping Cart -->
+                <!-- Nút giỏ hàng -->
                 <a href="/gio-hang/" class="cart-action-btn" title="Xem giỏ hàng">
                     <div class="cart-icon-wrap">
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
@@ -105,7 +105,7 @@
 
         </div>
 
-        <!-- Mobile Search Row -->
+        <!-- Thanh tìm kiếm trên mobile -->
         <div class="container mobile-search-bar" style="display: none;">
             <div class="search-input-group">
                 <input type="text" class="search-input" placeholder="Tìm cà phê, trà, bánh ngọt, matcha..." onkeypress="if(event.key==='Enter'){ window.location.href='/thuc-don/?q='+encodeURIComponent(this.value); }">
@@ -116,7 +116,7 @@
         </div>
     </header>
 
-    <!-- Highlands Style Wine Red Navigation Bar -->
+    <!-- Thanh menu điều hướng chính -->
     <nav class="main-nav-bar" aria-label="Điều hướng chính">
         <div class="container nav-container">
             <ul class="nav-list" id="mainNavList">
@@ -160,10 +160,10 @@
         </div>
     </nav>
 
-    <!-- Mobile Menu Backdrop Overlay -->
+    <!-- Lớp nền mờ menu mobile -->
     <div id="mobileMenuOverlay" class="cart-drawer-overlay"></div>
 
-    <!-- Page Header Bar / Breadcrumb -->
+    <!-- Đường dẫn điều hướng (Breadcrumb) -->
     <section class="page-header-bar">
         <div class="container">
             <nav class="breadcrumb-nav">
@@ -175,7 +175,7 @@
         </div>
     </section>
 
-    <!-- Main Auth Content -->
+    <!-- Khung biểu mẫu xác thực -->
     <main class="auth-page-wrap">
         <div class="auth-card">
             <div class="auth-header-box">
@@ -183,7 +183,7 @@
                 <p class="auth-subtitle">Trọn vị trà, ngọt từng khoảnh khắc</p>
             </div>
 
-            <!-- Global Alert Container -->
+            <!-- Khung hiển thị thông báo -->
             <div id="loginAlert" class="auth-alert-box" role="alert"></div>
 
             <form id="reveLoginForm" class="auth-form" novalidate>
@@ -225,14 +225,14 @@
         </div>
     </main>
 
-    <!-- FOOTER -->
+    <!-- Chân trang (Footer) -->
     <footer id="contact" class="main-footer" style="margin-top: 60px;">
         <div class="container footer-grid">
 
-            <!-- Col 1: Brand Info -->
+            <!-- Cột 1: Thông tin thương hiệu -->
             <div class="footer-brand-col">
                 <a href="/" class="brand-logo-wrap footer-brand-logo-wrap" title="Trang chủ Rêve">
-                    <img src="assets/images/Reve_logo.png" alt="Logo Rêve - Café & Tea" class="brand-logo-img">
+                    <img src="/assets/Reve_logo.png" alt="Logo Rêve - Café & Tea" class="brand-logo-img">
                     <div class="brand-title-group">
                         <span class="brand-title footer-brand-title">Rêve</span>
                         <span class="brand-slogan">CAFÉ & TEA</span>
@@ -240,7 +240,7 @@
                 </a>
             </div>
 
-            <!-- Col 2: Quick Links -->
+            <!-- Cột 2: Liên kết nhanh -->
             <div>
                 <h3 class="footer-col-title">Khám Phá</h3>
                 <ul class="footer-links-list">
@@ -252,7 +252,7 @@
                 </ul>
             </div>
 
-            <!-- Col 3: Customer Policies -->
+            <!-- Cột 3: Chính sách khách hàng -->
             <div>
                 <h3 class="footer-col-title">Chính Sách</h3>
                 <ul class="footer-links-list">
@@ -264,7 +264,7 @@
                 </ul>
             </div>
 
-            <!-- Col 4: Contact & Newsletter -->
+            <!-- Cột 4: Liên hệ và nhận tin -->
             <div>
                 <h3 class="footer-col-title">Thông Tin Liên Hệ</h3>
                 <ul class="footer-contact-info">
@@ -291,7 +291,7 @@
 
         </div>
 
-        <!-- Footer Copyright Bar -->
+        <!-- Dòng bản quyền cuối trang -->
         <div class="footer-bottom-bar">
             <div class="container footer-bottom-content">
                 <p>© 2026 Rêve Café & Tea.</p>
@@ -299,7 +299,7 @@
         </div>
     </footer>
 
-    <!-- Auth Script -->
+    <!-- Script xử lý tài khoản -->
     <script src="/js/utils/formatters.js"></script>
     <script src="/js/utils/toast.js"></script>
     <script src="/js/data/products.js"></script>

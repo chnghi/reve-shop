@@ -1,10 +1,10 @@
 /**
- * Rêve Café & Tea - Cart Page Controller (cart.js)
- * Manages full shopping cart page: table rendering, quantity controls, voucher application.
+ * Trang giỏ hàng đầy đủ (/gio-hang/)
+ * Render bảng sản phẩm, điều chỉnh số lượng và áp dụng voucher
  */
 
 document.addEventListener('DOMContentLoaded', () => {
-    // Only run if we are on the cart page (cartPageContent element exists)
+    // Chỉ chạy nếu đang ở trang giỏ hàng
     if (document.getElementById('cartPageContent')) {
         renderCartPage();
         updateCartBadge();
@@ -14,9 +14,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-/**
- * Render bảng giỏ hàng đầy đủ tại trang /gio-hang/
- */
+// Render bảng giỏ hàng đầy đủ
 function renderCartPage() {
     const container = document.getElementById('cartPageContent');
     if (!container) return;
@@ -264,7 +262,7 @@ function escapeHtml(str) {
     });
 }
 
-// Global Window Exports
+// Xuất hàm ra global window
 if (typeof window !== 'undefined') {
     window.renderCartPage = renderCartPage;
     window.applyCartVoucher = applyCartVoucher;

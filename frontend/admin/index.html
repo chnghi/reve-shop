@@ -6,26 +6,26 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <base href="/">
     <title>Rêve Café & Tea - Quản Trị Hệ Thống</title>
-    <link rel="icon" type="image/png" href="Reve_logo.png">
+    <link rel="icon" type="image/png" href="/assets/Reve_logo.png">
 
-    <!-- Google Fonts -->
+    <!-- Font chữ Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 
-    <!-- Font Awesome Icons -->
+    <!-- Bộ icon Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
-    <!-- Stylesheets -->
+    <!-- CSS giao diện -->
     <link rel="stylesheet" href="/admin/admin.css">
 
-    <!-- Chart.js CDN -->
+    <!-- Thư viện biểu đồ Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 
 <body>
 
-    <!-- Toast Notification Container -->
+    <!-- Khung thông báo toast -->
     <div id="adminToastContainer" class="admin-toast-container"></div>
 
     <div class="admin-layout">
@@ -107,7 +107,7 @@
              MAIN AREA
              ==================================================== -->
         <main class="admin-main">
-            <!-- Top Sticky Header -->
+            <!-- Header thanh công cụ cố định trên cùng -->
             <header class="admin-header">
                 <div class="header-left">
                     <button type="button" class="btn-mobile-sidebar-toggle" id="btnToggleMobileSidebar" aria-label="Mở menu">
@@ -132,7 +132,7 @@
                 </div>
             </header>
 
-            <!-- Admin Views Body -->
+            <!-- Khu vực hiển thị các view chức năng -->
             <div class="admin-content-area">
 
                 <!-- ================================================
@@ -159,7 +159,7 @@
                         </div>
                     </div>
 
-                    <!-- Primary KPIs (4 Cards) -->
+                    <!-- 4 thẻ chỉ số KPI chính -->
                     <div class="stats-grid-primary">
                         <div class="stat-card">
                             <div class="stat-card-header">
@@ -208,7 +208,7 @@
                         </div>
                     </div>
 
-                    <!-- Secondary KPIs (4 Cards) -->
+                    <!-- 4 thẻ chỉ số KPI phụ -->
                     <div class="stats-grid-secondary">
                         <div class="stat-card" style="padding: 14px 18px;">
                             <div class="stat-label" style="font-size: 12px;">Doanh thu hôm nay</div>
@@ -228,7 +228,7 @@
                         </div>
                     </div>
 
-                    <!-- Charts Grid 1 -->
+                    <!-- Lưới biểu đồ hàng 1 -->
                     <div class="charts-grid-two-col">
                         <div class="dashboard-card">
                             <div class="dashboard-card-header">
@@ -255,7 +255,7 @@
                         </div>
                     </div>
 
-                    <!-- Charts Grid 2 -->
+                    <!-- Lưới biểu đồ hàng 2 -->
                     <div class="charts-grid-equal-col">
                         <div class="dashboard-card">
                             <div class="dashboard-card-header">
@@ -282,7 +282,7 @@
                         </div>
                     </div>
 
-                    <!-- Recent Orders Card -->
+                    <!-- Thẻ danh sách đơn hàng gần đây -->
                     <div class="dashboard-card">
                         <div class="dashboard-card-header">
                             <div>
@@ -308,7 +308,7 @@
                                     </tr>
                                 </thead>
                                 <tbody id="dashboardRecentOrdersTbody">
-                                    <!-- Rendered dynamically -->
+                                    <!-- Render tự động bằng JavaScript -->
                                 </tbody>
                             </table>
                         </div>
@@ -376,7 +376,7 @@
                                     </tr>
                                 </thead>
                                 <tbody id="ordersTableBody">
-                                    <!-- Rendered dynamically -->
+                                    <!-- Render tự động bằng JavaScript -->
                                 </tbody>
                             </table>
                         </div>
@@ -456,7 +456,7 @@
                                     </tr>
                                 </thead>
                                 <tbody id="productsTableBody">
-                                    <!-- Rendered dynamically -->
+                                    <!-- Render tự động bằng JavaScript -->
                                 </tbody>
                             </table>
                         </div>
@@ -508,7 +508,7 @@
                                     </tr>
                                 </thead>
                                 <tbody id="customersTableBody">
-                                    <!-- Rendered dynamically -->
+                                    <!-- Render tự động bằng JavaScript -->
                                 </tbody>
                             </table>
                         </div>
@@ -568,7 +568,7 @@
                                     </tr>
                                 </thead>
                                 <tbody id="promotionsTableBody">
-                                    <!-- Rendered dynamically -->
+                                    <!-- Render tự động bằng JavaScript -->
                                 </tbody>
                             </table>
                         </div>
@@ -596,7 +596,7 @@
                         </div>
                     </div>
 
-                    <!-- Low Stock Alert Banner -->
+                    <!-- Banner cảnh báo nguyên liệu sắp hết -->
                     <div id="lowStockAlertBanner" style="display: none; background-color: #FFF3E0; border: 1px solid #FFE0B2; border-left: 4px solid #F57C00; border-radius: var(--radius-sm); padding: 12px 18px; margin-bottom: 18px; font-size: 13px; color: #E65100; align-items: center; justify-content: space-between;">
                         <div style="display: flex; align-items: center; gap: 10px;">
                             <i class="fa-solid fa-triangle-exclamation" style="font-size: 16px;"></i>
@@ -652,13 +652,13 @@
                                     </tr>
                                 </thead>
                                 <tbody id="inventoryTableBody">
-                                    <!-- Rendered dynamically -->
+                                    <!-- Render tự động bằng JavaScript -->
                                 </tbody>
                             </table>
                         </div>
                     </div>
 
-                    <!-- Recent Stock Movements Log Card -->
+                    <!-- Thẻ nhật ký biến động kho -->
                     <div class="dashboard-card">
                         <div class="dashboard-card-header">
                             <div>
@@ -681,7 +681,7 @@
                                     </tr>
                                 </thead>
                                 <tbody id="movementsTableBody">
-                                    <!-- Rendered dynamically -->
+                                    <!-- Render tự động bằng JavaScript -->
                                 </tbody>
                             </table>
                         </div>
@@ -717,7 +717,7 @@
                         </div>
                     </div>
 
-                    <!-- Financial Statement Summary Grid -->
+                    <!-- Bảng tổng hợp báo cáo tài chính -->
                     <div class="stats-grid-primary">
                         <div class="stat-card">
                             <div class="stat-label">Doanh thu gộp (Tiền hàng)</div>
@@ -759,7 +759,7 @@
                                         </tr>
                                     </thead>
                                     <tbody id="reportsCategoryTbody">
-                                        <!-- Rendered dynamically -->
+                                        <!-- Render tự động bằng JavaScript -->
                                     </tbody>
                                 </table>
                             </div>
@@ -803,7 +803,7 @@
                     </div>
 
                     <div class="charts-grid-two-col">
-                        <!-- Store Info Settings -->
+                        <!-- Cài đặt thông tin cửa hàng -->
                         <div class="dashboard-card">
                             <div class="dashboard-card-header">
                                 <h3 class="card-title">Thông Tin Cửa Hàng & Vận Hành</h3>
@@ -848,7 +848,7 @@
                             </form>
                         </div>
 
-                        <!-- Admin Users & Roles -->
+                        <!-- Quản lý tài khoản nhân viên & phân quyền -->
                         <div class="dashboard-card">
                             <div class="dashboard-card-header">
                                 <h3 class="card-title">Tài Khoản Phân Quyền Quản Trị</h3>
@@ -868,7 +868,7 @@
                                         </tr>
                                     </thead>
                                     <tbody id="adminUsersTbody">
-                                        <!-- Rendered dynamically -->
+                                        <!-- Render tự động bằng JavaScript -->
                                     </tbody>
                                 </table>
                             </div>
@@ -884,7 +884,7 @@
          ALL ADMIN MODALS
          ==================================================== -->
 
-    <!-- 1. ORDER DETAIL MODAL -->
+    <!-- 1. Modal chi tiết đơn hàng -->
     <div class="modal-backdrop" id="modalOrderDetail">
         <div class="admin-modal modal-lg" role="dialog" aria-modal="true">
             <div class="modal-header">
@@ -895,7 +895,7 @@
                 <button type="button" class="btn-modal-close" onclick="ReveAdminApp.closeModal('modalOrderDetail')">&times;</button>
             </div>
             <div class="modal-body" id="orderModalBody">
-                <!-- Rendered dynamically in admin.js -->
+                <!-- Render tự động trong admin.js -->
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn-secondary" id="btnOrderPrintInvoice">
@@ -914,7 +914,7 @@
         </div>
     </div>
 
-    <!-- 2. PRODUCT ADD/EDIT MODAL -->
+    <!-- 2. Modal thêm / sửa sản phẩm -->
     <div class="modal-backdrop" id="modalProductForm">
         <div class="admin-modal modal-lg" role="dialog" aria-modal="true">
             <div class="modal-header">
@@ -976,7 +976,7 @@
                         </div>
                         <div class="form-group">
                             <label class="form-label">Đường dẫn hình ảnh (URL):</label>
-                            <input type="text" class="form-input" id="prodFormImage" placeholder="assets/images/product_milk_tea.jpg">
+                            <input type="text" class="form-input" id="prodFormImage" placeholder="/assets/Reve_logo.png">
                         </div>
                     </div>
 
@@ -985,7 +985,7 @@
                         <textarea class="form-textarea" id="prodFormDesc" rows="3" placeholder="Nhập mô tả chi tiết hương vị, thành phần..."></textarea>
                     </div>
 
-                    <!-- Size Pricing Matrix (For Drinks) -->
+                    <!-- Bảng thiết lập giá theo size đồ uống -->
                     <div id="prodDrinkOptionsContainer" style="margin-top: 14px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 14px;">
                         <h4 style="font-size: 13px; font-weight: 700; margin-bottom: 8px;">Định Giá Biến Thể Size (Đồ Uống)</h4>
                         <table class="matrix-table">
@@ -1037,7 +1037,7 @@
         </div>
     </div>
 
-    <!-- 3. CUSTOMER DETAIL MODAL -->
+    <!-- 3. Modal chi tiết khách hàng -->
     <div class="modal-backdrop" id="modalCustomerDetail">
         <div class="admin-modal modal-lg" role="dialog" aria-modal="true">
             <div class="modal-header">
@@ -1048,7 +1048,7 @@
                 <button type="button" class="btn-modal-close" onclick="ReveAdminApp.closeModal('modalCustomerDetail')">&times;</button>
             </div>
             <div class="modal-body" id="custModalBody">
-                <!-- Rendered dynamically -->
+                <!-- Render tự động bằng JavaScript -->
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn-outline-danger" id="btnToggleCustLock">
@@ -1060,7 +1060,7 @@
         </div>
     </div>
 
-    <!-- 4. PROMOTION ADD/EDIT MODAL -->
+    <!-- 4. Modal thêm / sửa mã giảm giá -->
     <div class="modal-backdrop" id="modalPromoForm">
         <div class="admin-modal" role="dialog" aria-modal="true">
             <div class="modal-header">
@@ -1142,7 +1142,7 @@
         </div>
     </div>
 
-    <!-- 5. INVENTORY STOCK ADJUST MODAL -->
+    <!-- 5. Modal điều chỉnh tồn kho nguyên liệu -->
     <div class="modal-backdrop" id="modalStockAdjust">
         <div class="admin-modal modal-sm" role="dialog" aria-modal="true">
             <div class="modal-header">
@@ -1154,7 +1154,7 @@
                     <div class="form-group">
                         <label class="form-label">Chọn nguyên vật liệu / sản phẩm (*):</label>
                         <select class="form-select" id="stockAdjustSku" required>
-                            <!-- Populated dynamically -->
+                            <!-- Render tự động bằng JavaScript -->
                         </select>
                     </div>
 
@@ -1188,7 +1188,7 @@
         </div>
     </div>
 
-    <!-- 6. RECIPE / FORMULATION VIEWER MODAL -->
+    <!-- 6. Modal công thức pha chế -->
     <div class="modal-backdrop" id="modalRecipeViewer">
         <div class="admin-modal" role="dialog" aria-modal="true">
             <div class="modal-header">
@@ -1236,7 +1236,7 @@
         </div>
     </div>
 
-    <!-- 7. ADD ADMIN USER MODAL -->
+    <!-- 7. Modal thêm nhân viên quản trị -->
     <div class="modal-backdrop" id="modalAdminUserForm">
         <div class="admin-modal modal-sm" role="dialog" aria-modal="true">
             <div class="modal-header">
@@ -1281,7 +1281,7 @@
         </div>
     </div>
 
-    <!-- 8. UNIVERSAL DELETE CONFIRM MODAL -->
+    <!-- 8. Modal xác nhận xóa chung -->
     <div class="modal-backdrop" id="modalConfirmDelete">
         <div class="admin-modal modal-sm" role="dialog" aria-modal="true">
             <div class="modal-header">
@@ -1308,10 +1308,10 @@
          PRINT INVOICE TEMPLATE (Hidden from normal screen)
          ==================================================== -->
     <div id="invoicePrintSection" style="display: none;">
-        <!-- Populated on print action -->
+        <!-- Dữ liệu in hóa đơn -->
     </div>
 
-    <!-- Scripts: Products Seed -> Admin API -> Admin Controller App -->
+    <!-- Các script quản trị: Dữ liệu -> API -> Controller -->
     <script src="/js/utils/formatters.js"></script>
     <script src="/js/data/products.js"></script>
     <script src="/admin/admin-api.js"></script>

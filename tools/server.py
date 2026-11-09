@@ -1,18 +1,5 @@
 """
-RÊVE FRENCH CAFÉ & TEA - STANDARDIZED DEV SERVER
-Phục vụ ứng dụng frontend theo cấu trúc module mới với SPA Routing Fallback:
-  / -> frontend/pages/index.html
-  /thuc-don/ -> frontend/pages/index.html (SPA)
-  /gio-hang/ -> frontend/pages/cart.html
-  /thanh-toan/ -> frontend/pages/checkout.html
-  /tai-khoan/ -> frontend/pages/account.html
-  /dang-nhap/ -> frontend/pages/login.html
-  /dang-ky/ -> frontend/pages/register.html
-  /admin/ -> frontend/admin/index.html
-  /admin/login/ -> frontend/admin/login.html
-  /assets/* -> frontend/assets/*
-  /css/* -> frontend/css/*
-  /js/* -> frontend/js/*
+Dev server phục vụ frontend và rewrite URL thân thiện (SPA fallback)
 """
 
 import http.server
@@ -22,7 +9,7 @@ import sys
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 3000
 
-# Resolve paths
+# Thư mục gốc dự án
 TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
 BASE_DIR = os.path.abspath(os.path.join(TOOLS_DIR, '..'))
 FRONTEND_DIR = os.path.join(BASE_DIR, 'frontend')
@@ -51,12 +38,13 @@ class ReveFrontendHandler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         req_path = self.path.split('?')[0]
 
-        # 1. Check exact route mappings (Pages & Admin)
+        # Map favicon / logo
         clean_path = req_path.rstrip('/')
-        if req_path == '/Reve_logo.png' or clean_path == '/Reve_logo.png':
+        if req_path in ('/Reve_logo.png', '/assets/images/Reve_logo.png') or clean_path in ('/Reve_logo.png', '/assets/images/Reve_logo.png'):
             self.path = '/assets/Reve_logo.png'
             return super().do_GET()
 
+        # Map URL thân thiện vào file HTML tương ứng
         if clean_path in ROUTES_MAP:
             target = os.path.join(FRONTEND_DIR, ROUTES_MAP[clean_path])
             if os.path.isfile(target):
@@ -68,24 +56,24 @@ class ReveFrontendHandler(http.server.SimpleHTTPRequestHandler):
                 self.path = '/' + ROUTES_MAP[req_path]
                 return super().do_GET()
 
-        # 2. Admin subroutes fallback
+        # Route con trong trang admin
         if req_path.startswith('/admin') and not os.path.isfile(self.translate_path(self.path)):
             self.path = '/admin/index.html'
             return super().do_GET()
 
-        # 3. Direct file checks inside frontend directory
+        # Trả về trực tiếp nếu file tĩnh tồn tại
         translated = self.translate_path(self.path)
         if os.path.isfile(translated):
             return super().do_GET()
 
-        # 4. Check if translated path is inside frontend/assets/
+        # Xử lý đường dẫn assets
         if req_path.startswith('/assets/'):
             asset_target = os.path.join(FRONTEND_DIR, req_path.lstrip('/'))
             if os.path.isfile(asset_target):
                 self.path = req_path
                 return super().do_GET()
 
-        # 5. Check if requested under subpath like /thuc-don/assets/... or /gio-hang/assets/...
+        # Request assets từ route con (như /thuc-don/assets/...)
         if '/assets/' in req_path:
             clean_asset = req_path[req_path.find('/assets/'):]
             asset_target = os.path.join(FRONTEND_DIR, clean_asset.lstrip('/'))
@@ -93,7 +81,7 @@ class ReveFrontendHandler(http.server.SimpleHTTPRequestHandler):
                 self.path = clean_asset
                 return super().do_GET()
 
-        # 6. SPA Fallback for Storefront routes
+        # SPA fallback cho trang chủ và danh mục
         if (req_path == '/' or 
             req_path.startswith('/thuc-don') or 
             req_path.startswith('/san-pham') or
@@ -101,12 +89,12 @@ class ReveFrontendHandler(http.server.SimpleHTTPRequestHandler):
             self.path = '/pages/index.html'
             return super().do_GET()
 
-        # 7. Default fallback to pages/index.html
+        # Mặc định trả về index.html
         self.path = '/pages/index.html'
         return super().do_GET()
 
     def end_headers(self):
-        # Disable caching in dev server
+        # Tắt cache trình duyệt khi dev
         self.send_header('Cache-Control', 'no-cache, no-store, must-revalidate')
         self.send_header('Pragma', 'no-cache')
         self.send_header('Expires', '0')
