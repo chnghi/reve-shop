@@ -123,7 +123,7 @@ const COMMON_TOPPINGS = [
 const SWEETNESS_LEVELS = ["100%", "70%", "50%", "30%", "0%"];
 const ICE_LEVELS = ["100%", "70%", "50%", "30%", "Không đá"];
 
-const PROMO_VOUCHERS = [
+var PROMO_VOUCHERS = [
     {
         code: "REVE30",
         name: "Giảm 30% cho đơn hàng đầu tiên",
@@ -1141,7 +1141,7 @@ const PRODUCTS = [
         "category": "phu-kien-reve",
         "categoryName": "Phụ kiện Rêve",
         "subCategory": "binh-giu-nhiet",
-        "price": 249000,
+        "price": 189000,
         "description": "Phiên bản thuộc bộ sưu tập Winter 2026 với sắc kem ngà nhẹ nhàng, gợi cảm giác ấm áp của mùa đông.\nKiểu dáng thanh lịch mang dấu ấn Rêve, phù hợp sử dụng hằng ngày hoặc làm quà tặng.",
         "image": "assets/images/products/phu-kien-reve/binh-reve-winter-2026-kem-nga.png",
         "isDrink": false,
@@ -1153,7 +1153,7 @@ const PRODUCTS = [
                 "id": "500ml",
                 "name": "500ml",
                 "capacity": "500ml",
-                "price": 249000,
+                "price": 189000,
                 "sku": "REV-ACC-36-1",
                 "stock": 40
             }
@@ -1167,7 +1167,7 @@ const PRODUCTS = [
         "category": "phu-kien-reve",
         "categoryName": "Phụ kiện Rêve",
         "subCategory": "binh-giu-nhiet",
-        "price": 259000,
+        "price": 189000,
         "description": "Sắc đỏ đô đặc trưng kết hợp thiết kế tinh tế tạo nên điểm nhấn nổi bật cho bộ sưu tập Winter 2026. \nMột phụ kiện mang hơi thở mùa đông, vừa tiện dụng vừa thể hiện phong cách riêng.",
         "image": "assets/images/products/phu-kien-reve/binh-reve-winter-2026-do-do.png",
         "isDrink": false,
@@ -1179,7 +1179,7 @@ const PRODUCTS = [
                 "id": "500ml",
                 "name": "500ml",
                 "capacity": "500ml",
-                "price": 259000,
+                "price": 189000,
                 "sku": "REV-ACC-37-1",
                 "stock": 35
             },
@@ -1235,7 +1235,7 @@ const PRODUCTS = [
         "category": "phu-kien-reve",
         "categoryName": "Phụ kiện Rêve",
         "subCategory": "ly-giu-nhiet",
-        "price": 239000,
+        "price": 169000,
         "description": "Ly giữ nhiệt phiên bản đặc biệt thuộc bộ sưu tập Winter 2026, nổi bật với họa tiết mùa đông tinh tế và gam màu đặc trưng của Rêve. \nThiết kế hiện đại, tiện dụng, mang đến cảm giác ấm áp và thanh lịch trong từng khoảnh khắc thưởng thức đồ uống.",
         "image": "assets/images/products/phu-kien-reve/ly-reve-winter-2026.png",
         "isDrink": false,
@@ -1247,7 +1247,7 @@ const PRODUCTS = [
                 "id": "500ml",
                 "name": "500ml",
                 "capacity": "500ml",
-                "price": 239000,
+                "price": 169000,
                 "sku": "REV-ACC-39-1",
                 "stock": 40
             }
@@ -1261,7 +1261,7 @@ const PRODUCTS = [
         "category": "phu-kien-reve",
         "categoryName": "Phụ kiện Rêve",
         "subCategory": "tui-tote",
-        "price": 139000,
+        "price": 149000,
         "description": "Túi tote vải canvas thuộc bộ sưu tập Winter 2026, nổi bật với họa tiết mùa đông tinh tế và sắc màu đặc trưng của Rêve. \nThiết kế rộng rãi, quai đeo tiện lợi, phù hợp sử dụng hằng ngày hoặc làm quà tặng mùa lễ hội.",
         "image": "assets/images/products/phu-kien-reve/tui-tote-reve-winter-2026.png",
         "isDrink": false,
@@ -1273,7 +1273,7 @@ const PRODUCTS = [
                 "id": "freesize",
                 "name": "Freesize",
                 "capacity": "Freesize",
-                "price": 139000,
+                "price": 149000,
                 "sku": "REV-ACC-40-1",
                 "stock": 40
             }
@@ -1524,6 +1524,11 @@ function getNewArrivals() {
     return PRODUCTS.filter(p => [7, 20, 31, 41].includes(p.id));
 }
 
+function getWinterCollectionProducts() {
+    // 4 sản phẩm chính thức thuộc Bộ Sưu Tập Mùa Đông 2026
+    return PRODUCTS.filter(p => [36, 37, 39, 40].includes(p.id));
+}
+
 function searchProducts(keyword) {
     if (!keyword) return PRODUCTS;
     const cleanKey = keyword.trim().toLowerCase();
@@ -1652,6 +1657,7 @@ if (typeof module !== 'undefined' && module.exports) {
         getProductsByCategory,
         getBestsellers,
         getNewArrivals,
+        getWinterCollectionProducts,
         searchProducts,
         filterAndSortProducts,
         buildSpringBootQueryParams,

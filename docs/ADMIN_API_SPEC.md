@@ -458,3 +458,71 @@ public class AdminOrderController {
 
 ---
 *Tài liệu đã được xác nhận phù hợp 100% với cấu trúc giao diện và dịch vụ JavaScript phía frontend Rêve.*
+
+
+---
+
+### 3.10. Quản Lý Combo Rêve (Admin Combos Management)
+
+#### `GET /api/v1/admin/combos`
+- **Quyền**: `ROLE_SUPER_ADMIN`
+- **Mô tả**: Lấy danh sách toàn bộ combo (bao gồm cả combo đang hoạt động và đã tạm dừng).
+- **Query params**: `search`, `group`, `status` (`ALL`, `ACTIVE`, `INACTIVE`), `page`, `limit`.
+
+#### `POST /api/v1/admin/combos`
+- **Quyền**: `ROLE_SUPER_ADMIN`
+- **Mô tả**: Tạo combo mới từ các sản phẩm chính thức trong catalog.
+- **Request Body**:
+```json
+{
+  "code": "combo-nguyen-vi",
+  "nameVi": "Cà Phê Nguyên Vị",
+  "nameEn": "Pure Origin Coffee Combo",
+  "descVi": "Sự kết hợp đậm đà giữa Phin Đen Đá và Americano Đá thanh mát.",
+  "descEn": "A bold combination of Vietnamese Phin Black and crisp Iced Americano.",
+  "comboPrice": 59000,
+  "imageUrl": "/assets/images/products/ca-phe/phin-den-da.png",
+  "subImageUrl": "/assets/images/products/ca-phe/americano.png",
+  "groupIds": ["khong-them-duong", "tiet-kiem", "bua-sang"],
+  "isActive": true,
+  "isFeatured": true,
+  "items": [
+    {
+      "productId": 2,
+      "size": "M",
+      "quantity": 1,
+      "defaultSugar": "0%",
+      "defaultIce": "100%",
+      "allowedSugar": true,
+      "allowedIce": true,
+      "allowedToppings": true
+    },
+    {
+      "productId": 4,
+      "size": "S",
+      "quantity": 1,
+      "defaultSugar": "0%",
+      "defaultIce": "100%",
+      "allowedSugar": true,
+      "allowedIce": true,
+      "allowedToppings": true
+    }
+  ]
+}
+```
+- **Validation Rules**:
+  - `comboPrice` phải nhỏ hơn tổng giá bán lẻ tham chiếu (`reference_retail_price`).
+  - `items` phải chứa ít nhất 2 sản phẩm và tất cả `productId` phải tồn tại trong bảng `products`.
+  - Nếu combo thuộc nhóm `khong-them-duong`, các món đồ uống tùy chỉnh phải mặc định `defaultSugar = "0%"`.
+
+#### `PUT /api/v1/admin/combos/{id}`
+- **Quyền**: `ROLE_SUPER_ADMIN`
+- **Mô tả**: Cập nhật thông tin combo, nhóm nhu cầu, sản phẩm thành phần hoặc giá bán.
+
+#### `PATCH /api/v1/admin/combos/{id}/toggle-status`
+- **Quyền**: `ROLE_SUPER_ADMIN`
+- **Mô tả**: Bật/tắt trạng thái hiển thị của combo nhanh trên giao diện quản trị.
+
+#### `DELETE /api/v1/admin/combos/{id}`
+- **Quyền**: `ROLE_SUPER_ADMIN`
+- **Mô tả**: Xóa mềm hoặc xóa hẳn combo khỏi hệ thống.

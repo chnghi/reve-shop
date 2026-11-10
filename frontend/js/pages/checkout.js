@@ -84,6 +84,9 @@ function renderCheckoutItemsPreview() {
     const cart = getCart();
     listEl.innerHTML = cart.map(item => {
         const options = [];
+        if (item.isCombo) {
+            options.push(item.comboDesc || 'Combo 2 món tiết kiệm');
+        }
         if (item.temp) options.push(item.temp);
         if (item.capacity) {
             const isPkg = item.isPackaged || item.category === 'ca-phe-dong-goi' || item.category === 'bot-matcha';
@@ -98,7 +101,10 @@ function renderCheckoutItemsPreview() {
         }
         if (item.color) options.push(`Màu: ${item.color}`);
         if (item.sizeName) options.push(item.sizeName);
-        if (item.sugar) options.push(`Đường: ${item.sugar}`);
+        if (item.sugar) {
+            const sugarText = typeof formatSugar === 'function' ? formatSugar(item.sugar) : (item.sugar === '0%' ? 'Không đường' : item.sugar);
+            options.push(`Đường: ${sugarText}`);
+        }
         if (item.ice && item.temp !== 'Nóng') options.push(`Đá: ${item.ice}`);
         const optStr = options.join(' • ');
 
@@ -170,6 +176,8 @@ function applyVoucherCode(codeParam = null, showToastMsg = true) {
         if (voucher.maxDiscount && discount > voucher.maxDiscount) {
             discount = voucher.maxDiscount;
         }
+    } else if (voucher.type === 'shipping') {
+        discount = Math.min(checkoutState.shippingFee || 15000, voucher.discountAmount || 15000);
     } else if (voucher.type === 'fixed') {
         discount = voucher.discountAmount || voucher.value || 0;
     }
@@ -331,6 +339,7 @@ function handlePlaceOrder(e) {
         totalPayment: finalTotal,
         status: 'Đang xử lý',
         statusClass: 'status-processing',
+        pointsAwarded: false,
         createdAt: new Date().toISOString()
     };
 

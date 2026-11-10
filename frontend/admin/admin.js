@@ -127,8 +127,10 @@
             'dashboard': 'Tổng quan',
             'orders': 'Quản lý đơn hàng',
             'products': 'Quản lý sản phẩm',
+            'combos': 'Quản lý Combo Rêve',
             'customers': 'Quản lý khách hàng',
             'promotions': 'Quản lý khuyến mãi',
+            'loyalty': 'Điểm & Đổi quà',
             'inventory': 'Quản lý kho hàng',
             'reports': 'Báo cáo & Thống kê',
             'settings': 'Cài đặt hệ thống'
@@ -146,11 +148,17 @@
             case 'products':
                 loadProducts();
                 break;
+            case 'combos':
+                loadCombosView();
+                break;
             case 'customers':
                 loadCustomers();
                 break;
             case 'promotions':
                 loadPromotions();
+                break;
+            case 'loyalty':
+                loadLoyaltyView();
                 break;
             case 'inventory':
                 loadInventory();
@@ -762,6 +770,19 @@
         try {
             await ReveAdminAPI.updateOrderStatus(orderCode, newStatus, `Chuyển sang ${newStatus}`);
             showToast(`Đã cập nhật trạng thái đơn ${orderCode} thành "${newStatus}".`, 'success');
+
+            // Tự động tích lũy điểm thưởng thành viên khi đơn đạt trạng thái "Hoàn tất"
+            if (newStatus === 'Hoàn tất' && typeof awardPointsForOrder === 'function') {
+                const orders = typeof ReveAdminAPI !== 'undefined' ? await ReveAdminAPI.getOrders() : [];
+                const ord = orders.find(o => o.orderCode === orderCode || o.id === orderCode);
+                if (ord) {
+                    const res = awardPointsForOrder(ord);
+                    if (res && res.success && res.pointsAwarded > 0) {
+                        showToast(`Đã tích lũy +${res.pointsAwarded} điểm thành viên cho đơn ${orderCode}!`, 'info');
+                    }
+                }
+            }
+
             closeModal('modalOrderDetail');
             loadOrders();
             loadDashboard();
@@ -1683,7 +1704,426 @@
     }
 
     // Xuất ReveAdminApp ra global window
+
+    /* ==========================================================================
+       MODULE: QUẢN LÝ COMBO RÊVE (COMBOS MANAGEMENT)
+       Phân loại theo nhu cầu (Không thêm đường, Năng động, Eat Clean...)
+       ========================================================================== */
+
+    let currentComboItems = [];
+
+    function loadCombosView() {
+        const searchInput = document.getElementById('comboSearchInput');
+        const groupFilter = document.getElementById('comboGroupFilter');
+        const statusFilter = document.getElementById('comboStatusFilter');
+
+        const search = searchInput ? searchInput.value.trim().toLowerCase() : '';
+        const group = groupFilter ? groupFilter.value : 'all';
+        const status = statusFilter ? statusFilter.value : 'all';
+
+        const allCombos = typeof getStoredCombos === 'function' ? getStoredCombos() : (window.DEFAULT_COMBOS || []);
+
+        const filtered = allCombos.filter(combo => {
+            if (search) {
+                const matchName = combo.name.toLowerCase().includes(search) || (combo.nameEn && combo.nameEn.toLowerCase().includes(search));
+                const matchCode = combo.code.toLowerCase().includes(search) || combo.id.toLowerCase().includes(search);
+                if (!matchName && !matchCode) return false;
+            }
+            if (group !== 'all') {
+                if (!Array.isArray(combo.groups) || !combo.groups.includes(group)) return false;
+            }
+            if (status === 'active' && combo.isActive === false) return false;
+            if (status === 'inactive' && combo.isActive !== false) return false;
+            return true;
+        });
+
+        renderCombosTable(filtered);
+
+        const summaryEl = document.getElementById('combosCountSummary');
+        if (summaryEl) summaryEl.textContent = filtered.length;
+    }
+
+    function renderCombosTable(combos) {
+        const tbody = document.getElementById('combosTableBody');
+        if (!tbody) return;
+
+        if (!combos || combos.length === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="9" class="text-center" style="padding: 32px; color: var(--color-text-muted);">
+                        <i class="fa-solid fa-layer-group" style="font-size: 32px; margin-bottom: 12px; display: block; opacity: 0.4;"></i>
+                        Chưa có gói Combo nào phù hợp với bộ lọc hiện tại.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        const groupNames = {
+            'khong-them-duong': 'Không thêm đường',
+            'nang-dong': 'Năng động',
+            'eat-clean': 'Eat Clean',
+            'tiet-kiem': 'Tiết kiệm',
+            'bua-sang': 'Bữa sáng',
+            'tra-chieu': 'Trà chiều',
+            'matcha-lovers': 'Matcha Lovers',
+            'doi-ban': 'Đôi bạn',
+            'gia-dinh': 'Gia đình'
+        };
+
+        tbody.innerHTML = combos.map(combo => {
+            const groupsHtml = (combo.groups || []).map(g => {
+                const name = groupNames[g] || g;
+                return `<span class="badge" style="background: #FAF0E6; color: #73171D; font-size: 11px; margin: 2px; padding: 2px 6px; border-radius: 4px;">${name}</span>`;
+            }).join(' ');
+
+            const itemsHtml = (combo.items || []).map(item => {
+                const sizeStr = item.size && item.size !== 'standard' ? `(${item.size})` : '';
+                return `<div style="font-size: 12px; margin-bottom: 2px;">• <strong>${item.name}</strong> ${sizeStr} - ${formatCurrency(item.regularPrice)}</div>`;
+            }).join('');
+
+            const statusChecked = combo.isActive !== false ? 'checked' : '';
+            const featuredHtml = combo.isFeatured ? `<span style="color: #E65100; font-weight: 700;"><i class="fa-solid fa-star"></i> Nổi bật</span>` : '<span style="color: #999;">--</span>';
+
+            return `
+                <tr>
+                    <td style="width: 56px;">
+                        <img src="${combo.image}" alt="${combo.name}" style="width: 44px; height: 44px; object-fit: cover; border-radius: 6px; border: 1px solid var(--color-border);">
+                    </td>
+                    <td><code>${combo.code || combo.id}</code></td>
+                    <td>
+                        <strong style="color: var(--color-text);">${combo.name}</strong>
+                        ${combo.badge ? `<span style="display: inline-block; font-size: 11px; background: #EEE; padding: 1px 6px; border-radius: 3px; margin-left: 6px;">${combo.badge}</span>` : ''}
+                        <div style="font-size: 11px; color: var(--color-text-muted); max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${combo.desc || ''}</div>
+                    </td>
+                    <td style="max-width: 180px;">${groupsHtml || '--'}</td>
+                    <td>${itemsHtml}</td>
+                    <td>
+                        <div style="font-weight: 700; color: #8C292E;">${formatCurrency(combo.comboPrice)}</div>
+                        <div style="font-size: 12px; color: #888; text-decoration: line-through;">${formatCurrency(combo.regularTotal)}</div>
+                        <div style="font-size: 11px; color: #2E7D32; font-weight: 600;">Tiết kiệm ${formatCurrency(combo.savedAmount)}</div>
+                    </td>
+                    <td>${featuredHtml}</td>
+                    <td>
+                        <label class="switch-toggle" style="position: relative; display: inline-block; width: 36px; height: 20px;">
+                            <input type="checkbox" ${statusChecked} onchange="ReveAdminApp.toggleComboStatus('${combo.id}')" style="opacity: 0; width: 0; height: 0;">
+                            <span class="slider round" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: ${combo.isActive !== false ? '#2E7D32' : '#ccc'}; border-radius: 20px; transition: .3s;"></span>
+                        </label>
+                    </td>
+                    <td class="text-right">
+                        <button type="button" class="btn-icon" title="Chỉnh sửa combo" onclick="ReveAdminApp.openEditComboModal('${combo.id}')" style="margin-right: 6px;">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                        </button>
+                        <button type="button" class="btn-icon text-danger" title="Xóa combo" onclick="ReveAdminApp.deleteCombo('${combo.id}')">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    function openAddComboModal() {
+        document.getElementById('comboModalFormTitle').textContent = 'Tạo Combo Rêve Mới';
+        document.getElementById('comboFormId').value = '';
+        document.getElementById('comboFormCode').value = 'combo-' + Date.now();
+        document.getElementById('comboFormNameVi').value = '';
+        document.getElementById('comboFormNameEn').value = '';
+        document.getElementById('comboFormBadge').value = '';
+        document.getElementById('comboFormDescVi').value = '';
+        document.getElementById('comboFormImage').value = '/assets/images/products/ca-phe/caphe-reve.png';
+        document.getElementById('comboFormSubImage').value = '';
+        document.getElementById('comboFormSalePrice').value = '';
+        document.getElementById('comboFormIsFeatured').checked = false;
+        document.getElementById('comboFormIsActive').checked = true;
+
+        // Uncheck all groups
+        document.querySelectorAll('input[name="comboGroupCheck"]').forEach(cb => cb.checked = false);
+
+        // Reset items builder: start with 2 default rows
+        currentComboItems = [
+            { productId: 3, size: 'M', quantity: 1 },
+            { productId: 7, size: 'S', quantity: 1 }
+        ];
+        renderComboItemsBuilder();
+        calcComboSavings();
+
+        openModal('modalComboForm');
+    }
+
+    function openEditComboModal(comboId) {
+        const all = typeof getStoredCombos === 'function' ? getStoredCombos() : [];
+        const combo = all.find(c => c.id === comboId);
+        if (!combo) return;
+
+        document.getElementById('comboModalFormTitle').textContent = 'Chỉnh Sửa Combo: ' + combo.name;
+        document.getElementById('comboFormId').value = combo.id;
+        document.getElementById('comboFormCode').value = combo.code || combo.id;
+        document.getElementById('comboFormNameVi').value = combo.name;
+        document.getElementById('comboFormNameEn').value = combo.nameEn || '';
+        document.getElementById('comboFormBadge').value = combo.badge || '';
+        document.getElementById('comboFormDescVi').value = combo.desc || '';
+        document.getElementById('comboFormImage').value = combo.image || '';
+        document.getElementById('comboFormSubImage').value = combo.subImage || '';
+        document.getElementById('comboFormSalePrice').value = combo.comboPrice;
+        document.getElementById('comboFormIsFeatured').checked = Boolean(combo.isFeatured);
+        document.getElementById('comboFormIsActive').checked = combo.isActive !== false;
+
+        // Check group checkboxes
+        const groups = combo.groups || [];
+        document.querySelectorAll('input[name="comboGroupCheck"]').forEach(cb => {
+            cb.checked = groups.includes(cb.value);
+        });
+
+        // Populate items builder
+        currentComboItems = (combo.items || []).map(i => ({
+            productId: i.productId,
+            size: i.size || 'M',
+            quantity: i.quantity || 1
+        }));
+        renderComboItemsBuilder();
+        calcComboSavings();
+
+        openModal('modalComboForm');
+    }
+
+    function renderComboItemsBuilder() {
+        const container = document.getElementById('comboItemsBuilderContainer');
+        if (!container) return;
+
+        const prods = (typeof PRODUCTS !== 'undefined' && Array.isArray(PRODUCTS)) ? PRODUCTS : [];
+
+        container.innerHTML = currentComboItems.map((item, idx) => {
+            const productOptions = prods.map(p => {
+                const selected = p.id === item.productId ? 'selected' : '';
+                return `<option value="${p.id}" ${selected}>${p.name} (Gốc: ${formatCurrency(p.price)})</option>`;
+            }).join('');
+
+            return `
+                <div class="combo-builder-row" style="display: flex; gap: 8px; align-items: center; background: #fff; padding: 8px; border: 1px solid #E0D2C2; border-radius: 6px;">
+                    <span style="font-weight: 700; width: 24px; color: #8C292E;">#${idx + 1}</span>
+                    <select class="form-control" style="flex: 2;" onchange="ReveAdminApp.updateComboItemProduct(${idx}, this.value)">
+                        ${productOptions}
+                    </select>
+                    <select class="form-control" style="width: 100px;" onchange="ReveAdminApp.updateComboItemSize(${idx}, this.value)">
+                        <option value="standard" ${item.size === 'standard' ? 'selected' : ''}>Standard</option>
+                        <option value="S" ${item.size === 'S' ? 'selected' : ''}>Size S</option>
+                        <option value="M" ${item.size === 'M' || !item.size ? 'selected' : ''}>Size M</option>
+                        <option value="L" ${item.size === 'L' ? 'selected' : ''}>Size L</option>
+                    </select>
+                    <input type="number" class="form-control" style="width: 70px;" min="1" max="10" value="${item.quantity || 1}" onchange="ReveAdminApp.updateComboItemQty(${idx}, this.value)">
+                    <button type="button" class="btn-icon text-danger" onclick="ReveAdminApp.removeComboItemBuilderRow(${idx})" title="Xóa món này" ${currentComboItems.length <= 2 ? 'disabled style="opacity: 0.4;"' : ''}>
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function addComboItemBuilderRow() {
+        currentComboItems.push({ productId: 26, size: 'standard', quantity: 1 });
+        renderComboItemsBuilder();
+        calcComboSavings();
+    }
+
+    function removeComboItemBuilderRow(idx) {
+        if (currentComboItems.length <= 2) {
+            showToast('Một combo phải có ít nhất 2 món thành phần.', 'error');
+            return;
+        }
+        currentComboItems.splice(idx, 1);
+        renderComboItemsBuilder();
+        calcComboSavings();
+    }
+
+    function updateComboItemProduct(idx, prodId) {
+        currentComboItems[idx].productId = parseInt(prodId);
+        calcComboSavings();
+    }
+
+    function updateComboItemSize(idx, size) {
+        currentComboItems[idx].size = size;
+        calcComboSavings();
+    }
+
+    function updateComboItemQty(idx, qty) {
+        currentComboItems[idx].quantity = Math.max(1, parseInt(qty) || 1);
+        calcComboSavings();
+    }
+
+    function calcComboSavings() {
+        const prods = (typeof PRODUCTS !== 'undefined' && Array.isArray(PRODUCTS)) ? PRODUCTS : [];
+        let retailTotal = 0;
+
+        currentComboItems.forEach(item => {
+            const p = prods.find(x => x.id === item.productId);
+            if (p) {
+                let price = p.price;
+                if (p.sizes && Array.isArray(p.sizes) && item.size) {
+                    const sObj = p.sizes.find(s => s.id === item.size || s.name === item.size);
+                    if (sObj) price = sObj.price;
+                }
+                retailTotal += price * (item.quantity || 1);
+            }
+        });
+
+        const retailEl = document.getElementById('comboAutoRetailTotal');
+        if (retailEl) retailEl.textContent = formatCurrency(retailTotal);
+
+        const saleInput = document.getElementById('comboFormSalePrice');
+        const salePrice = parseInt(saleInput?.value) || 0;
+        const saved = Math.max(0, retailTotal - salePrice);
+
+        const savedEl = document.getElementById('comboAutoSavedAmount');
+        if (savedEl) savedEl.textContent = formatCurrency(saved);
+
+        return { retailTotal, salePrice, saved };
+    }
+
+    function saveComboForm(e) {
+        e.preventDefault();
+
+        const id = document.getElementById('comboFormId').value.trim() || ('combo-' + Date.now());
+        const code = document.getElementById('comboFormCode').value.trim();
+        const nameVi = document.getElementById('comboFormNameVi').value.trim();
+        const nameEn = document.getElementById('comboFormNameEn').value.trim();
+        const badge = document.getElementById('comboFormBadge').value.trim();
+        const descVi = document.getElementById('comboFormDescVi').value.trim();
+        const image = document.getElementById('comboFormImage').value.trim();
+        const subImage = document.getElementById('comboFormSubImage').value.trim();
+        const salePrice = parseInt(document.getElementById('comboFormSalePrice').value) || 0;
+        const isFeatured = document.getElementById('comboFormIsFeatured').checked;
+        const isActive = document.getElementById('comboFormIsActive').checked;
+
+        const selectedGroups = Array.from(document.querySelectorAll('input[name="comboGroupCheck"]:checked')).map(cb => cb.value);
+        if (selectedGroups.length === 0) {
+            showToast('Vui lòng chọn ít nhất 1 nhóm nhu cầu cho combo.', 'error');
+            return;
+        }
+
+        if (currentComboItems.length < 2) {
+            showToast('Combo phải có tối thiểu 2 món thành phần.', 'error');
+            return;
+        }
+
+        const prods = (typeof PRODUCTS !== 'undefined' && Array.isArray(PRODUCTS)) ? PRODUCTS : [];
+        let retailTotal = 0;
+        const resolvedItems = [];
+
+        for (const item of currentComboItems) {
+            const p = prods.find(x => x.id === item.productId);
+            if (!p) {
+                showToast(`Sản phẩm ID ${item.productId} không tồn tại.`, 'error');
+                return;
+            }
+            let itemPrice = p.price;
+            if (p.sizes && Array.isArray(p.sizes) && item.size) {
+                const sObj = p.sizes.find(s => s.id === item.size || s.name === item.size);
+                if (sObj) itemPrice = sObj.price;
+            }
+            retailTotal += itemPrice * (item.quantity || 1);
+
+            resolvedItems.push({
+                productId: p.id,
+                name: p.name,
+                nameEn: p.slug,
+                size: item.size || 'M',
+                quantity: item.quantity || 1,
+                regularPrice: itemPrice,
+                defaultSugar: selectedGroups.includes('khong-them-duong') ? '0%' : '100%',
+                defaultIce: '100%',
+                image: p.image
+            });
+        }
+
+        if (salePrice <= 0) {
+            showToast('Giá bán combo phải lớn hơn 0.', 'error');
+            return;
+        }
+
+        if (salePrice >= retailTotal) {
+            showToast(`Giá bán combo (${formatCurrency(salePrice)}) phải nhỏ hơn tổng giá bán lẻ (${formatCurrency(retailTotal)}) để có mức tiết kiệm hợp lệ.`, 'error');
+            return;
+        }
+
+        const all = typeof getStoredCombos === 'function' ? getStoredCombos() : [];
+        const existingIdx = all.findIndex(c => c.id === id || c.code === code);
+
+        const newCombo = {
+            id: id,
+            code: code,
+            name: nameVi,
+            nameEn: nameEn || nameVi,
+            badge: badge || (selectedGroups.includes('khong-them-duong') ? 'Không thêm đường' : 'Combo Rêve'),
+            desc: descVi,
+            image: image,
+            subImage: subImage || (resolvedItems[1]?.image || ''),
+            groups: selectedGroups,
+            isFeatured: isFeatured,
+            isActive: isActive,
+            items: resolvedItems,
+            regularTotal: retailTotal,
+            comboPrice: salePrice,
+            savedAmount: retailTotal - salePrice
+        };
+
+        if (existingIdx > -1) {
+            all[existingIdx] = newCombo;
+            showToast(`Đã cập nhật combo "${nameVi}" thành công!`, 'success');
+        } else {
+            all.unshift(newCombo);
+            showToast(`Đã tạo combo mới "${nameVi}" thành công!`, 'success');
+        }
+
+        if (typeof saveStoredCombos === 'function') {
+            saveStoredCombos(all);
+        }
+
+        closeModal('modalComboForm');
+        loadCombosView();
+    }
+
+    function toggleComboStatus(comboId) {
+        const all = typeof getStoredCombos === 'function' ? getStoredCombos() : [];
+        const combo = all.find(c => c.id === comboId);
+        if (!combo) return;
+
+        combo.isActive = combo.isActive === false ? true : false;
+        if (typeof saveStoredCombos === 'function') {
+            saveStoredCombos(all);
+        }
+        showToast(`Đã ${combo.isActive ? 'kích hoạt' : 'tạm ẩn'} combo "${combo.name}".`, 'info');
+        loadCombosView();
+    }
+
+    function deleteCombo(comboId) {
+        const all = typeof getStoredCombos === 'function' ? getStoredCombos() : [];
+        const combo = all.find(c => c.id === comboId);
+        if (!combo) return;
+
+        if (confirm(`Bạn có chắc chắn muốn xóa combo "${combo.name}" khỏi hệ thống?`)) {
+            const filtered = all.filter(c => c.id !== comboId);
+            if (typeof saveStoredCombos === 'function') {
+                saveStoredCombos(filtered);
+            }
+            showToast(`Đã xóa combo "${combo.name}".`, 'success');
+            loadCombosView();
+        }
+    }
+
     window.ReveAdminApp = {
+        loadCombosView,
+        openAddComboModal,
+        openEditComboModal,
+        addComboItemBuilderRow,
+        removeComboItemBuilderRow,
+        updateComboItemProduct,
+        updateComboItemSize,
+        updateComboItemQty,
+        calcComboSavings,
+        saveComboForm,
+        toggleComboStatus,
+        deleteCombo,
         switchTab,
         viewOrderDetail,
         printOrderDirect,
@@ -1700,3 +2140,136 @@
     };
 
 })();
+
+
+    /* ==========================================================================
+       VIEW: QUẢN LÝ ĐIỂM THƯỞNG & ĐỔI QUÀ (LOYALTY & REWARDS)
+       ========================================================================== */
+    function loadLoyaltyView() {
+        if (typeof getLoyaltyConfig !== 'function') return;
+
+        // 1. Cấu hình
+        const cfg = getLoyaltyConfig();
+        const vndInput = document.getElementById('cfgVndPerPoint');
+        const enableChk = document.getElementById('cfgLoyaltyEnabled');
+        if (vndInput) vndInput.value = cfg.vndPerPoint || 10000;
+        if (enableChk) enableChk.checked = Boolean(cfg.enabled);
+
+        // 2. Danh mục quà
+        renderAdminGifts();
+
+        // 3. Khách hàng
+        renderAdminLoyaltyUsers();
+
+        // 4. Lịch sử đổi quà
+        renderAdminRedemptions();
+    }
+
+    function renderAdminGifts() {
+        const tbody = document.getElementById('adminGiftsTableBody');
+        if (!tbody || typeof getRedeemGifts !== 'function') return;
+
+        const gifts = getRedeemGifts();
+        tbody.innerHTML = gifts.map(g => {
+            return `
+                <tr>
+                    <td><img src="${g.image}" alt="${g.name}" style="width:40px; height:40px; object-fit:cover; border-radius:6px;" onerror="this.src='/assets/Reve_logo.png'"></td>
+                    <td><strong>${g.name}</strong><br><small style="color:#666;">${g.desc || ''}</small></td>
+                    <td><code>${g.id}</code></td>
+                    <td>${formatCurrency(g.originalPrice || 0)}</td>
+                    <td><strong style="color:var(--color-primary); font-size:14px;">${g.pointsRequired} điểm</strong></td>
+                    <td><span class="badge ${g.available ? 'badge-completed' : 'badge-danger'}">${g.available ? 'Đang mở đổi' : 'Hết hàng'}</span></td>
+                    <td style="text-align: right;">
+                        <button type="button" class="btn-action" onclick="handleEditGiftPoints('${g.id}', ${g.pointsRequired})" title="Sửa điểm đổi quà" style="padding:4px 8px; font-size:12px;">
+                            <i class="fa-solid fa-pen-to-square"></i> Sửa Điểm
+                        </button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    function renderAdminLoyaltyUsers() {
+        const tbody = document.getElementById('adminLoyaltyUsersTableBody');
+        if (!tbody || typeof getAllLoyaltyUsersData !== 'function') return;
+
+        const allUsers = getAllLoyaltyUsersData();
+        const keys = Object.keys(allUsers);
+
+        if (keys.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding: 20px; color:#888;">Chưa có dữ liệu điểm của khách hàng. Khách hàng hoàn tất đơn sẽ được hiển thị tại đây.</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = keys.map(k => {
+            const u = allUsers[k];
+            const history = u.history || [];
+            const lastTx = history[0];
+            const lastTxStr = lastTx ? (lastTx.description + ' (' + new Date(lastTx.createdAt).toLocaleDateString('vi-VN') + ')') : '--';
+
+            return `
+                <tr>
+                    <td><strong>${k}</strong></td>
+                    <td><strong style="color:#2E7D32; font-size:14px;">${u.currentPoints || 0} điểm</strong></td>
+                    <td>${u.lifetimePoints || 0} điểm</td>
+                    <td>${history.length} lượt</td>
+                    <td style="font-size:12px; color:#555;">${lastTxStr}</td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    function renderAdminRedemptions() {
+        const tbody = document.getElementById('adminRedemptionsTableBody');
+        if (!tbody || typeof getAllRedemptions !== 'function') return;
+
+        const redemptions = getAllRedemptions();
+        if (redemptions.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding: 20px; color:#888;">Chưa có giao dịch đổi quà nào.</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = redemptions.map(r => {
+            const timeStr = r.redeemedAt ? new Date(r.redeemedAt).toLocaleString('vi-VN') : '--';
+            return `
+                <tr>
+                    <td><code>${r.redemptionCode}</code></td>
+                    <td><strong>${r.userKey}</strong></td>
+                    <td>${r.giftName}</td>
+                    <td><strong style="color:#C62828;">-${r.pointsUsed} điểm</strong></td>
+                    <td>${timeStr}</td>
+                    <td><span class="badge badge-completed">${r.status || 'Sẵn sàng nhận'}</span></td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    window.saveAdminLoyaltyConfig = function() {
+        const vnd = parseInt(document.getElementById('cfgVndPerPoint')?.value || 10000);
+        const enabled = Boolean(document.getElementById('cfgLoyaltyEnabled')?.checked);
+
+        if (typeof saveLoyaltyConfig === 'function') {
+            saveLoyaltyConfig({ vndPerPoint: vnd, enabled: enabled });
+            showToast('Đã lưu cấu hình tích điểm thành công!', 'success');
+        }
+    };
+
+    window.handleEditGiftPoints = function(giftId, currentPoints) {
+        const input = prompt(`Nhập số điểm mới cần để đổi quà "${giftId}":`, currentPoints);
+        if (input === null) return;
+        const newPoints = parseInt(input);
+        if (isNaN(newPoints) || newPoints < 1) {
+            alert('Số điểm phải là số nguyên dương lớn hơn 0.');
+            return;
+        }
+
+        if (typeof updateGiftSetting === 'function') {
+            const res = updateGiftSetting(giftId, { pointsRequired: newPoints });
+            if (res.success) {
+                showToast(`Đã cập nhật điểm đổi của "${giftId}" thành ${newPoints} điểm.`, 'success');
+                renderAdminGifts();
+            } else {
+                showToast(res.reason || 'Lỗi cập nhật', 'error');
+            }
+        }
+    };

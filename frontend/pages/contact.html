@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="/">
+    <title>Rêve Café & Tea</title>
+    <link rel="icon" type="image/png" href="/assets/Reve_logo.png">
+    <link rel="apple-touch-icon" href="/assets/Reve_logo.png">
+    <meta name="description" content="Liên hệ với Rêve Café & Tea. Địa chỉ cửa hàng tại Quận 1, hotline đặt hàng nhanh, giờ mở cửa và form gửi phản hồi đóng góp ý kiến.">
+
+    <!-- Font chữ Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&display=swap" rel="stylesheet">
+
+    <!-- CSS giao diện -->
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/responsive.css">
+</head>
+
+<body>
+
+    <!-- Khung thông báo toast -->
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+    <!-- Thanh thông báo đầu trang -->
+    <aside class="top-bar">
+        <div class="container top-bar-content">
+            <div class="top-bar-left">
+                <span class="top-bar-badge">Hỗ Trợ Khách Hàng</span>
+                <span>Chúng mình luôn lắng nghe ý kiến đóng góp từ bạn!</span>
+            </div>
+            <div class="top-bar-right">
+                <span class="top-bar-link">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    08:00 - 22:30 hàng ngày
+                </span>
+                <a href="/lien-he/" class="top-bar-link">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                    Hotline: 19001755
+                </a>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Header chính -->
+    <header class="main-header">
+        <div class="container header-inner">
+
+            <!-- Nút mở menu trên mobile -->
+            <button type="button" id="mobileMenuToggle" class="mobile-menu-btn" aria-label="Mở menu">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" x2="21" y1="6" y2="6"/><line x1="3" x2="21" y1="12" y2="12"/><line x1="3" x2="21" y1="18" y2="18"/></svg>
+            </button>
+
+            <!-- Logo thương hiệu -->
+            <a href="/" class="brand-logo-wrap" title="Trang chủ Rêve">
+                <img src="/assets/Reve_logo.png" alt="Logo Rêve - Café & Tea" class="brand-logo-img">
+                <div class="brand-title-group">
+                    <span class="brand-title">Rêve</span>
+                    <span class="brand-slogan">CAFÉ & TEA</span>
+                </div>
+            </a>
+
+            <!-- Thanh tìm kiếm -->
+            <div class="header-search-wrap">
+                <div class="search-input-group">
+                    <input type="text" id="headerSearchInput" class="search-input" autocomplete="off" aria-label="Tìm kiếm sản phẩm">
+                    <div class="search-animated-placeholder" aria-hidden="true">
+                        <span class="placeholder-text-item">Xin chào, hôm nay bạn muốn uống gì?</span>
+                    </div>
+                    <button type="button" id="headerSearchBtn" class="search-btn" aria-label="Tìm kiếm">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Các nút chức năng trên header -->
+                        <div class="header-actions">
+                <!-- Biểu tượng cờ Việt Nam chuẩn quốc gia -->
+                <div class="header-flag-vn" title="Việt Nam" aria-label="Việt Nam">
+                    <span class="flag-vn-wrap">
+                        <svg class="flag-vn-svg" viewBox="0 0 30 20" width="30" height="20" xmlns="http://www.w3.org/2000/svg">
+                            <rect width="30" height="20" fill="#DA251D"/>
+                            <polygon points="15,4 16.347,8.146 20.706,8.146 17.180,10.708 18.527,14.854 15,12.292 11.473,14.854 12.820,10.708 9.294,8.146 13.653,8.146" fill="#FFFF00"/>
+                        </svg>
+                    </span>
+                </div>
+
+                <!-- Hotline giao tận nơi -->
+                <a href="tel:19001755" class="header-hotline-action" title="Hotline giao tận nơi">
+                    <div class="action-icon-circle">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                    </div>
+                    <div class="account-text-wrap">
+                        <span class="account-label" data-i18n="header_delivery">Giao tận nơi</span>
+                        <span class="account-val">19001755</span>
+                    </div>
+                </a>
+
+                <!-- Nút tài khoản -->
+                <a href="/dang-nhap/" class="account-action" id="headerUserAccount" title="Tài khoản khách hàng">
+                    <div class="action-icon-circle">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    </div>
+                    <div class="account-text-wrap">
+                        <span class="account-label">Tài khoản</span>
+                        <span class="account-val">Đăng nhập</span>
+                    </div>
+                </a>
+
+                <!-- Nút giỏ hàng (khung viền bo tròn, badge nhạt như ảnh mẫu) -->
+                <button type="button" class="cart-action-btn btn-open-cart" title="Xem giỏ hàng">
+                    <div class="cart-icon-wrap">
+                    <svg class="cart-svg-icon" width="22" height="20" viewBox="0 0 24 22" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M5.5 5.2H22.2L19.8 14H7.2L5.5 5.2Z" fill="#F5A623"/>
+                        <line x1="9.8" y1="7" x2="9.8" y2="12.2" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"/>
+                        <line x1="13.7" y1="7" x2="13.7" y2="12.2" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"/>
+                        <line x1="17.6" y1="7" x2="17.6" y2="12.2" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"/>
+                        <path d="M1.5 2H4.2L6.8 14H20" stroke="#3D4A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <circle cx="8.2" cy="18.5" r="2" fill="#3D4A52"/>
+                        <circle cx="18.5" cy="18.5" r="2" fill="#3D4A52"/>
+                    </svg>
+                </div>
+                    <span class="cart-btn-label">Giỏ hàng</span>
+                    <span class="cart-count-badge" id="headerCartCount">0</span>
+                    <span class="header-cart-subtotal" id="headerCartSubtotal" style="display: none;">0 đ</span>
+                </button>
+            </div>
+
+        </div>
+
+        <!-- Thanh tìm kiếm trên mobile -->
+        <div class="container mobile-search-bar" style="display: none;">
+            <div class="search-input-group">
+                <input type="text" class="search-input" autocomplete="off" aria-label="Tìm kiếm sản phẩm" onkeypress="if(event.key==='Enter'){ document.getElementById('headerSearchInput').value=this.value; document.getElementById('headerSearchBtn').click(); }">
+                <div class="search-animated-placeholder" aria-hidden="true">
+                    <span class="placeholder-text-item">Xin chào, hôm nay bạn muốn uống gì?</span>
+                </div>
+                <button type="button" class="search-btn" aria-label="Tìm kiếm">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Thanh menu điều hướng chính -->
+    <nav class="main-nav-bar" aria-label="Điều hướng chính">
+        <div class="container nav-container">
+            <ul class="nav-list" id="mainNavList">
+                <li>
+                    <a href="/" class="nav-link">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-home nav-item-icon"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+                        <span>Trang chủ</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/thuc-don/" class="nav-link">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-coffee nav-item-icon"><path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/></svg>
+                        <span>Thực đơn</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/gioi-thieu/" class="nav-link">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-book-open nav-item-icon"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>
+                        <span>Giới thiệu</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/lien-he/" class="nav-link active">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-phone nav-item-icon"><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/></svg>
+                        <span>Liên hệ</span>
+                    </a>
+                </li>
+            </ul>
+
+            <div class="nav-right-notice">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="16" height="16" x="4" y="4" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                <span>Giao nhanh 30 phút • Giữ lạnh trọn vị</span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Lớp nền mờ menu mobile -->
+    <div id="mobileMenuOverlay" class="cart-drawer-overlay"></div>
+
+    <main class="contact-page-main">
+        <!-- 3 Khối thông tin liên hệ chính thức -->
+        <section class="contact-info-cards-section">
+            <div class="container">
+                <div class="contact-cards-grid">
+                    <!-- Thẻ 1: Hotline -->
+                    <div class="contact-card">
+                        <div class="contact-card-icon">
+                            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                        </div>
+                        <h3 class="contact-card-title">Hotline Đặt Món & Hỗ Trợ</h3>
+                        <p class="contact-card-text">
+                            <strong>19001755</strong> (Cước gọi 1.000đ/phút)<br>
+                            <span>(028) 3822 6868 (Đường dây nóng cửa hàng)</span>
+                        </p>
+                        <span class="contact-card-hint">Hỗ trợ 08:00 - 22:30 hàng ngày</span>
+                    </div>
+
+                    <!-- Thẻ 2: Email -->
+                    <div class="contact-card">
+                        <div class="contact-card-icon">
+                            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                        </div>
+                        <h3 class="contact-card-title">Hòm Thư Điện Tử</h3>
+                        <p class="contact-card-text">
+                            <strong>contact@reve.vn</strong> (Liên hệ chung)<br>
+                            <span>support@reve.vn (Chăm sóc khách hàng)</span>
+                        </p>
+                        <span class="contact-card-hint">Phản hồi thư trong vòng 24 giờ</span>
+                    </div>
+
+                    <!-- Thẻ 3: Giờ mở cửa -->
+                    <div class="contact-card">
+                        <div class="contact-card-icon">
+                            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                        </div>
+                        <h3 class="contact-card-title">Thời Gian Phục Vụ</h3>
+                        <p class="contact-card-text">
+                            <strong>Thứ Hai - Chủ Nhật:</strong> 08:00 - 22:30<br>
+                            <span>Mở cửa cả ngày Lễ & Tết nguyên đán</span>
+                        </p>
+                        <span class="contact-card-hint">Giao hàng tận nơi qua website 30 phút</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Khối Form gửi liên hệ -->
+        <section class="contact-form-section">
+            <div class="container">
+                <div class="contact-form-wrap contact-form-centered">
+                    <span class="section-subhead">Gửi Tin Nhắn</span>
+                    <h2 class="contact-form-heading">Để Lại Lời Nhắn Cho Rêve</h2>
+                    <p class="contact-form-desc">
+                        Dù là góp ý về hương vị món, phản ánh chất lượng phục vụ hay tìm hiểu cơ hội hợp tác, chúng mình đều rất trân trọng và phản hồi sớm nhất!
+                    </p>
+
+                    <form id="contactUsForm" class="contact-form-body" onsubmit="handleContactSubmit(event)">
+                        <div class="form-row-two">
+                            <div class="form-group">
+                                <label for="contactFullName" class="form-label">Họ và tên <span class="required">*</span></label>
+                                <input type="text" id="contactFullName" class="form-control" placeholder="Ví dụ: Nguyễn Văn An" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="contactPhone" class="form-label">Số điện thoại <span class="required">*</span></label>
+                                <input type="tel" id="contactPhone" class="form-control" placeholder="Ví dụ: 0912 345 678" required>
+                            </div>
+                        </div>
+
+                        <div class="form-row-two">
+                            <div class="form-group">
+                                <label for="contactEmail" class="form-label">Địa chỉ email <span class="required">*</span></label>
+                                <input type="email" id="contactEmail" class="form-control" placeholder="Ví dụ: an.nguyen@email.com" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="contactTopic" class="form-label">Chủ đề liên hệ</label>
+                                <select id="contactTopic" class="form-control">
+                                    <option value="feedback">Góp ý chất lượng đồ uống & phục vụ</option>
+                                    <option value="catering">Đặt hàng số lượng lớn / Tiệc sự kiện</option>
+                                    <option value="partnership">Hợp tác kinh doanh & Cung ứng</option>
+                                    <option value="recruitment">Tuyển dụng Barista / Phục vụ</option>
+                                    <option value="other">Ý kiến khác</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="contactMessage" class="form-label">Nội dung tin nhắn <span class="required">*</span></label>
+                            <textarea id="contactMessage" class="form-control" rows="5" placeholder="Bạn muốn chia sẻ điều gì với Rêve..." required></textarea>
+                        </div>
+
+                        <button type="submit" class="btn-submit-contact">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                            <span>Gửi Tin Nhắn Đi</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Chân trang (Footer) -->
+    <footer class="main-footer">
+        <div class="container footer-grid">
+            <div class="footer-brand-col">
+                <a href="/" class="brand-logo-wrap footer-brand-logo-wrap" title="Trang chủ Rêve">
+                    <img src="/assets/Reve_logo.png" alt="Logo Rêve - Café & Tea" class="brand-logo-img">
+                    <div class="brand-title-group">
+                        <span class="brand-title footer-brand-title">Rêve</span>
+                        <span class="brand-slogan">CAFÉ & TEA</span>
+                    </div>
+                </a>
+            </div>
+
+            <div>
+                <h3 class="footer-col-title">Khám Phá</h3>
+                <ul class="footer-links-list">
+                    <li><a href="/">Trang chủ</a></li>
+                    <li><a href="/thuc-don/">Thực đơn đồ uống</a></li>
+                    <li><a href="/gioi-thieu/">Về thương hiệu Rêve</a></li>
+                    <li><a href="/lien-he/">Thông tin liên hệ</a></li>
+                </ul>
+            </div>
+
+            <div>
+                <h3 class="footer-col-title">Chính Sách</h3>
+                <ul class="footer-links-list">
+                    <li><a href="javascript:void(0);">Chính sách vận chuyển</a></li>
+                    <li><a href="javascript:void(0);">Chính sách đổi trả & hoàn tiền</a></li>
+                    <li><a href="javascript:void(0);">Bảo vệ thông tin người dùng</a></li>
+                    <li><a href="javascript:void(0);">Điều khoản sử dụng dịch vụ</a></li>
+                </ul>
+            </div>
+
+            <div>
+                <h3 class="footer-col-title">Thông Tin Liên Hệ</h3>
+                <ul class="footer-contact-info">
+                    <li>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                        <span>Hotline: 19001755 (08:00 - 22:30 hàng ngày)</span>
+                    </li>
+                    <li>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                        <span><a href="/lien-he/">Hỗ trợ khách hàng & Hợp tác</a></span>
+                    </li>
+                    <li>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                        <span>contact@reve.vn</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="footer-bottom-bar">
+            <div class="container footer-bottom-content">
+                <p>© 2026 Rêve Café & Tea.</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Modal xem nhanh và tùy chọn món (Quick View) -->
+    <div id="quickViewOverlay" class="modal-overlay"></div>
+    <div id="quickViewModal" class="custom-modal" role="dialog" aria-modal="true" aria-labelledby="modalProductName">
+        <button type="button" id="closeQuickViewBtn" class="modal-close-btn" aria-label="Đóng cửa sổ">✕</button>
+
+        <div class="modal-grid">
+            <div class="modal-product-preview">
+                <div class="modal-preview-header">
+                    <div class="modal-img-wrap">
+                        <img id="modalProductImg" src="/assets/Reve_logo.png" alt="Sản phẩm Rêve">
+                    </div>
+                    <div class="modal-product-preview-info">
+                        <h3 id="modalProductName" class="modal-product-title">Tên sản phẩm</h3>
+                        <div id="modalProductMetaBadge" class="modal-product-meta-badge" style="display: none;"></div>
+                    </div>
+                </div>
+
+                <div class="modal-preview-desc-section" id="modalSectionDescription">
+                    <h4 class="preview-desc-title">MÔ TẢ SẢN PHẨM</h4>
+                    <div id="modalProductFullDesc" class="modal-full-description"></div>
+                </div>
+            </div>
+
+            <div class="modal-options-wrap">
+                <div class="modal-scroll-body">
+                    <div class="modal-option-section" id="modalSectionCapacity" style="display: none;">
+                        <h4 class="option-group-title"><span id="modalCapacityTitle">QUY CÁCH</span></h4>
+                        <div class="modal-spec-pill-group" id="modalCapacityOptions"></div>
+                    </div>
+
+                    <div class="modal-option-section" id="modalSectionColor" style="display: none;">
+                        <h4 class="option-group-title"><span>MÀU SẮC</span></h4>
+                        <div class="modal-spec-pill-group" id="modalColorOptions"></div>
+                    </div>
+
+                    <div class="modal-option-section" id="modalSectionSize">
+                        <h4 class="option-group-title"><span>KÍCH CỠ</span></h4>
+                        <div class="modal-options-grid modal-size-grid" id="modalSizeOptions"></div>
+                    </div>
+
+                    <div class="modal-option-section" id="modalSectionSugar">
+                        <h4 class="option-group-title"><span>LƯỢNG ĐƯỜNG</span></h4>
+                        <div class="pill-options-row" id="modalSugarOptions"></div>
+                    </div>
+
+                    <div class="modal-option-section" id="modalSectionTemp" style="display: none;">
+                        <h4 class="option-group-title"><span>NHIỆT ĐỘ</span></h4>
+                        <div class="pill-options-row" id="modalTempOptions"></div>
+                    </div>
+
+                    <div class="modal-option-section" id="modalSectionIce">
+                        <h4 class="option-group-title"><span>LƯỢNG ĐÁ</span></h4>
+                        <div class="pill-options-row" id="modalIceOptions"></div>
+                    </div>
+
+                    <div class="modal-option-section" id="modalSectionTopping">
+                        <h4 class="option-group-title"><span>TOPPING</span></h4>
+                        <div class="modal-toppings-portion-list" id="modalToppingOptions"></div>
+                    </div>
+
+                    <div class="modal-option-section" id="modalSectionNote">
+                        <h4 class="option-group-title"><span id="modalNoteTitle">GHI CHÚ CHO QUÁN</span></h4>
+                        <textarea id="modalNote" class="modal-note-input" rows="2" placeholder="Ví dụ: Ít đường, ít đá, đóng gói mang đi..."></textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal-footer-actions">
+            <div class="modal-qty-control qty-stepper-compact">
+                <button type="button" id="modalQtyDecrease" class="modal-qty-btn btn-step" onclick="changeModalProductQty(-1)" aria-label="Giảm số lượng">−</button>
+                <input type="text" id="modalQtyInput" class="modal-qty-input qty-input" value="1" inputmode="numeric" aria-label="Số lượng sản phẩm" onfocus="this.select()" oninput="handleModalQtyInput(this)" onblur="handleModalQtyBlur(this)" onkeydown="if(event.key==='Enter')this.blur()">
+                <button type="button" id="modalQtyIncrease" class="modal-qty-btn btn-step" onclick="changeModalProductQty(1)" aria-label="Tăng số lượng">+</button>
+            </div>
+
+            <button type="button" id="modalAddToCartBtn" class="modal-add-cart-btn">
+                <span id="modalAddBtnText">Thêm vào giỏ hàng</span>
+                <span id="modalTotalPrice">0 đ</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Drawer giỏ hàng trượt từ bên phải -->
+    <div id="cartOverlay" class="cart-drawer-overlay"></div>
+    <aside id="miniCartDrawer" class="mini-cart-drawer" aria-label="Giỏ hàng mini">
+        <div class="mini-cart-header">
+            <h3 class="mini-cart-header-title">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+                <span>Giỏ Hàng <strong id="miniCartItemsCount">(0)</strong></span>
+            </h3>
+            <button type="button" id="closeCartBtn" class="close-cart-btn" aria-label="Đóng giỏ hàng">✕</button>
+        </div>
+
+        <div class="mini-cart-body" id="miniCartList"></div>
+
+        <div class="mini-cart-footer">
+            <div class="mini-cart-subtotal-row">
+                <span class="subtotal-label">Tổng thanh toán:</span>
+                <span class="subtotal-value" id="miniCartTotal">0 đ</span>
+            </div>
+            <div class="mini-cart-actions">
+                <a href="/thanh-toan/" class="btn-drawer-checkout" id="miniCartCheckoutBtn">Tiến hành thanh toán</a>
+                <a href="/gio-hang/" class="btn-drawer-cart">Xem giỏ hàng đầy đủ</a>
+            </div>
+        </div>
+    </aside>
+
+    <!-- JavaScript -->
+    <script src="/js/vendor/lucide.min.js"></script>
+    <script src="/js/utils/formatters.js"></script>
+    <script src="/js/utils/toast.js"></script>
+    <script src="/js/utils/i18n.js"></script>
+    <script src="/js/data/products.js"></script>
+    <script src="/js/services/storage.js"></script>
+    <script src="/js/components/quickview.js"></script>
+    <script src="/js/components/cart-drawer.js"></script>
+    <script src="/js/pages/auth.js"></script>
+    <script src="/js/main.js"></script>
+
+    <script>
+        function handleContactSubmit(event) {
+            event.preventDefault();
+            const name = document.getElementById("contactFullName").value.trim();
+            const phone = document.getElementById("contactPhone").value.trim();
+            const email = document.getElementById("contactEmail").value.trim();
+            const topic = document.getElementById("contactTopic").value;
+            const message = document.getElementById("contactMessage").value.trim();
+
+            const submission = {
+                id: 'SUB-' + Date.now(),
+                name,
+                phone,
+                email,
+                topic,
+                message,
+                createdAt: new Date().toISOString()
+            };
+
+            try {
+                const existing = JSON.parse(localStorage.getItem('reve_contact_submissions') || '[]');
+                existing.push(submission);
+                localStorage.setItem('reve_contact_submissions', JSON.stringify(existing));
+            } catch (err) {
+                console.warn('Không thể lưu thông tin vào localStorage:', err);
+            }
+
+            const feedbackMsg = `Cảm ơn bạn ${name}! Thông tin đã được ghi nhận trên hệ thống thử nghiệm Rêve Café & Tea. Chúng mình sẽ liên hệ lại sớm nhất qua email hoặc số điện thoại của bạn.`;
+            if (typeof showToast === 'function') {
+                showToast(feedbackMsg, 'success');
+            } else {
+                alert(feedbackMsg);
+            }
+            document.getElementById("contactUsForm").reset();
+        }
+    </script>
+
+</body>
+
+</html>

@@ -20,7 +20,7 @@ function getCart() {
         let items = JSON.parse(stored);
         if (!Array.isArray(items)) return [];
         if (typeof PRODUCTS !== 'undefined' && Array.isArray(PRODUCTS) && PRODUCTS.length > 0) {
-            items = items.filter(item => PRODUCTS.some(p => p.id === item.productId || String(p.id) === String(item.productId)));
+            items = items.filter(item => item.isCombo || PRODUCTS.some(p => p.id === item.productId || String(p.id) === String(item.productId)));
         }
         return items;
     } catch (e) {
@@ -65,7 +65,8 @@ function updateCartBadge() {
     const badges = document.querySelectorAll(".cart-count-badge, .cart-badge, #headerCartCount");
     badges.forEach(badge => {
         if (badge) {
-            badge.textContent = count;
+            badge.textContent = count !== undefined ? count : 0;
+            badge.style.display = "inline-flex";
             if (count > 0) {
                 badge.classList.add("has-items");
             } else {
@@ -84,6 +85,9 @@ function updateCartBadge() {
 
 // Số lượng mua tối đa dựa theo tồn kho (mặc định 20)
 function getItemMaxQuantity(productId, variantId = null) {
+    if (typeof productId === 'string' && (productId.startsWith('combo-') || productId.includes('combo'))) {
+        return 10;
+    }
     if (typeof PRODUCTS !== 'undefined' && Array.isArray(PRODUCTS)) {
         const prod = PRODUCTS.find(p => p.id === productId || String(p.id) === String(productId));
         if (prod) {
@@ -136,12 +140,47 @@ function addToCart(newItem) {
     const maxQty = getItemMaxQuantity(newItem.productId, newItem.variantId);
 
     if (existingIndex > -1) {
-        // Đã có món giống hệt trong giỏ -> tăng số lượng
-        const targetQty = Math.min(maxQty, cart[existingIndex].quantity + (newItem.quantity || 1));
+        // Đã có món giống hệt trong giỏ -> kiểm tra giới hạn số lượng
+        const currentQty = cart[existingIndex].quantity || 1;
+        const addQty = newItem.quantity || 1;
+
+        if (currentQty >= maxQty) {
+            // Đã đạt giới hạn tối đa: từ chối tăng và thông báo cảnh báo, KHÔNG báo thành công
+            if (typeof showToast === 'function') {
+                showToast(`Mỗi sản phẩm được chọn tối đa ${maxQty} phần.`, "info");
+            }
+            if (typeof openMiniCart === 'function') {
+                openMiniCart();
+            }
+            return;
+        }
+
+        const targetQty = Math.min(maxQty, currentQty + addQty);
         cart[existingIndex].quantity = targetQty;
         cart[existingIndex].totalPrice = cart[existingIndex].unitPrice * targetQty;
+        saveCart(cart);
+
+        const isEn = typeof getLanguage === 'function' && getLanguage() === 'en';
+        const displayName = (typeof tProductName === 'function' && newItem.slug)
+            ? tProductName(newItem.slug, newItem.name)
+            : newItem.name;
+
+        if (currentQty + addQty > maxQty) {
+            if (typeof showToast === 'function') {
+                showToast(isEn ? `Max limit of ${maxQty} reached. Quantity set to max.` : `Mỗi sản phẩm được chọn tối đa ${maxQty} phần. Đã cập nhật số lượng tối đa.`, "info");
+            }
+        } else {
+            if (typeof showToast === 'function') {
+                showToast(isEn ? `Added ${displayName} to cart.` : `Đã thêm ${displayName} vào giỏ hàng.`, "success");
+            }
+        }
+        if (typeof openMiniCart === 'function') {
+            openMiniCart();
+        }
+        return;
     } else {
         // Chưa có -> tạo dòng sản phẩm mới
+        const addQty = Math.min(maxQty, newItem.quantity || 1);
         const cartItem = {
             id: "cart_" + Date.now() + "_" + Math.random().toString(36).substr(2, 5),
             productId: newItem.productId,
@@ -162,18 +201,21 @@ function addToCart(newItem) {
             toppings: isSpecialItem ? [] : (newItem.toppings || []),
             note: (newItem.note || "").trim(),
             unitPrice: newItem.unitPrice,
-            quantity: Math.min(maxQty, newItem.quantity || 1),
-            totalPrice: newItem.unitPrice * Math.min(maxQty, newItem.quantity || 1)
+            quantity: addQty,
+            totalPrice: newItem.unitPrice * addQty
         };
         cart.push(cartItem);
-    }
-
-    saveCart(cart);
-    if (typeof showToast === 'function') {
-        showToast(`Đã thêm "${newItem.name}" vào giỏ hàng!`, "success");
-    }
-    if (typeof openMiniCart === 'function') {
-        openMiniCart();
+        saveCart(cart);
+        const isEn = typeof getLanguage === 'function' && getLanguage() === 'en';
+        const displayName = (typeof tProductName === 'function' && newItem.slug)
+            ? tProductName(newItem.slug, newItem.name)
+            : newItem.name;
+        if (typeof showToast === 'function') {
+            showToast(isEn ? `Added ${displayName} to cart.` : `Đã thêm ${displayName} vào giỏ hàng.`, "success");
+        }
+        if (typeof openMiniCart === 'function') {
+            openMiniCart();
+        }
     }
 }
 
@@ -188,10 +230,10 @@ function setItemQuantity(itemId, newQty) {
 
     if (isNaN(qty) || qty < 1) {
         qty = 1;
-        if (typeof showToast === 'function') showToast("Số lượng sản phẩm tối thiểu là 1", "info");
+        if (typeof showToast === 'function') showToast("Số lượng sản phẩm tối thiểu là 1.", "info");
     } else if (qty > maxQty) {
         qty = maxQty;
-        if (typeof showToast === 'function') showToast(`Số lượng sản phẩm tối đa là ${maxQty}`, "info");
+        if (typeof showToast === 'function') showToast(`Mỗi sản phẩm được chọn tối đa ${maxQty} phần.`, "info");
     }
 
     item.quantity = qty;
@@ -206,14 +248,28 @@ function handleCartItemQtyChange(itemId, delta) {
     if (!item) return;
 
     const maxQty = getItemMaxQuantity(item.productId, item.variantId);
-    const nextQty = (item.quantity || 1) + delta;
+    const currentQty = item.quantity || 1;
 
+    if (delta > 0 && currentQty >= maxQty) {
+        if (typeof showToast === 'function') {
+            showToast(`Mỗi sản phẩm được chọn tối đa ${maxQty} phần.`, "info");
+        }
+        return;
+    }
+    if (delta < 0 && currentQty <= 1) {
+        if (typeof showToast === 'function') {
+            showToast("Số lượng sản phẩm tối thiểu là 1.", "info");
+        }
+        return;
+    }
+
+    const nextQty = currentQty + delta;
     if (nextQty < 1) {
-        if (typeof showToast === 'function') showToast("Số lượng sản phẩm tối thiểu là 1", "info");
+        if (typeof showToast === 'function') showToast("Số lượng sản phẩm tối thiểu là 1.", "info");
         return;
     }
     if (nextQty > maxQty) {
-        if (typeof showToast === 'function') showToast(`Số lượng sản phẩm tối đa là ${maxQty}`, "info");
+        if (typeof showToast === 'function') showToast(`Mỗi sản phẩm được chọn tối đa ${maxQty} phần.`, "info");
         return;
     }
 
@@ -259,11 +315,11 @@ function handleCartQtyBlur(input, itemId) {
     let val = parseInt(input.value);
     if (isNaN(val) || val < 1) {
         if (input.value !== "" && val < 1) {
-            if (typeof showToast === 'function') showToast("Số lượng sản phẩm tối thiểu là 1", "info");
+            if (typeof showToast === 'function') showToast("Số lượng sản phẩm tối thiểu là 1.", "info");
         }
         val = 1;
     } else if (val > maxQty) {
-        if (typeof showToast === 'function') showToast(`Số lượng sản phẩm tối đa là ${maxQty}`, "info");
+        if (typeof showToast === 'function') showToast(`Mỗi sản phẩm được chọn tối đa ${maxQty} phần.`, "info");
         val = maxQty;
     }
 
@@ -278,7 +334,7 @@ function removeItemFromCart(itemId) {
     cart = cart.filter(i => i.id !== itemId);
     saveCart(cart);
     if (item && typeof showToast === 'function') {
-        showToast(`Đã bỏ "${item.name}" ra khỏi giỏ hàng.`, "info");
+        showToast(`Đã bỏ ${item.name} ra khỏi giỏ hàng.`, "info");
     }
 }
 

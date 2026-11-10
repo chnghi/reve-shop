@@ -206,3 +206,93 @@ CREATE TABLE `inventory_logs` (
     PRIMARY KEY (`id`),
     CONSTRAINT `fk_log_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ============================================================================
+-- 12. BẢNG NHÓM COMBO (COMBO_GROUPS)
+-- Phân loại combo theo nhu cầu và đối tượng khách hàng (Không thêm đường, Năng động, Eat Clean...)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS `combo_groups` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT,
+    `code` VARCHAR(50) NOT NULL UNIQUE COMMENT 'Mã nhóm: khong-them-duong, nang-dong, eat-clean, tiet-kiem...',
+    `name_vi` VARCHAR(100) NOT NULL COMMENT 'Tên nhóm tiếng Việt',
+    `name_en` VARCHAR(100) DEFAULT NULL COMMENT 'Tên nhóm tiếng Anh',
+    `description` VARCHAR(255) DEFAULT NULL COMMENT 'Mô tả ngắn nhóm combo',
+    `display_order` INT NOT NULL DEFAULT 0 COMMENT 'Thứ tự hiển thị',
+    `is_active` BOOLEAN NOT NULL DEFAULT TRUE COMMENT 'Trạng thái hoạt động',
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    INDEX `idx_combo_groups_code` (`code`),
+    INDEX `idx_combo_groups_active` (`is_active`, `display_order`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Nhóm đối tượng / nhu cầu của Combo';
+
+-- ============================================================================
+-- 13. BẢNG COMBO CHÍNH (COMBOS)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS `combos` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT,
+    `code` VARCHAR(50) NOT NULL UNIQUE COMMENT 'Mã combo: combo-nguyen-vi, combo-nang-dong...',
+    `name_vi` VARCHAR(150) NOT NULL COMMENT 'Tên combo tiếng Việt',
+    `name_en` VARCHAR(150) DEFAULT NULL COMMENT 'Tên combo tiếng Anh',
+    `desc_vi` TEXT DEFAULT NULL COMMENT 'Mô tả combo tiếng Việt',
+    `desc_en` TEXT DEFAULT NULL COMMENT 'Mô tả combo tiếng Anh',
+    `combo_price` DECIMAL(12, 2) NOT NULL COMMENT 'Giá bán combo ưu đãi',
+    `reference_retail_price` DECIMAL(12, 2) NOT NULL COMMENT 'Tổng giá bán lẻ tham chiếu từ các sản phẩm thành phần',
+    `image_url` VARCHAR(255) NOT NULL COMMENT 'Ảnh đại diện combo',
+    `sub_image_url` VARCHAR(255) DEFAULT NULL COMMENT 'Ảnh món thứ hai (nếu có)',
+    `display_order` INT NOT NULL DEFAULT 0 COMMENT 'Thứ tự hiển thị',
+    `is_active` BOOLEAN NOT NULL DEFAULT TRUE COMMENT 'Kích hoạt / Ẩn combo',
+    `is_featured` BOOLEAN NOT NULL DEFAULT FALSE COMMENT 'Đánh dấu combo nổi bật',
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    INDEX `idx_combos_code` (`code`),
+    INDEX `idx_combos_active` (`is_active`, `display_order`),
+    INDEX `idx_combos_featured` (`is_featured`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Danh mục các gói Combo Rêve';
+
+-- ============================================================================
+-- 14. BẢNG LIÊN KẾT NHÓM COMBO (COMBO_GROUP_MAPPING) - Quan hệ N-N
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS `combo_group_mapping` (
+    `combo_id` BIGINT NOT NULL,
+    `group_id` BIGINT NOT NULL,
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`combo_id`, `group_id`),
+    CONSTRAINT `fk_cgm_combo` FOREIGN KEY (`combo_id`) REFERENCES `combos` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_cgm_group` FOREIGN KEY (`group_id`) REFERENCES `combo_groups` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Quan hệ Nhiều - Nhiều giữa Combo và Nhóm nhu cầu';
+
+-- ============================================================================
+-- 15. BẢNG SẢN PHẨM THÀNH PHẦN COMBO (COMBO_ITEMS)
+-- Trỏ trực tiếp tới product_id để tránh trùng lặp dữ liệu sản phẩm
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS `combo_items` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT,
+    `combo_id` BIGINT NOT NULL,
+    `product_id` BIGINT NOT NULL COMMENT 'FK tới bảng products',
+    `default_size` VARCHAR(10) NOT NULL DEFAULT 'M' COMMENT 'Size mặc định: S, M, L hoặc standard',
+    `quantity` INT NOT NULL DEFAULT 1 COMMENT 'Số lượng sản phẩm trong combo',
+    `default_sugar` VARCHAR(20) DEFAULT '100%' COMMENT 'Mức đường mặc định (0%, 30%, 50%, 70%, 100%)',
+    `default_ice` VARCHAR(20) DEFAULT '100%' COMMENT 'Mức đá mặc định (0%, 50%, 100%)',
+    `allowed_sugar` BOOLEAN NOT NULL DEFAULT TRUE COMMENT 'Cho phép khách tùy chỉnh đường',
+    `allowed_ice` BOOLEAN NOT NULL DEFAULT TRUE COMMENT 'Cho phép khách tùy chỉnh đá',
+    `allowed_toppings` BOOLEAN NOT NULL DEFAULT TRUE COMMENT 'Cho phép khách thêm topping',
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    CONSTRAINT `fk_ci_combo` FOREIGN KEY (`combo_id`) REFERENCES `combos` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_ci_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Sản phẩm thành phần trong từng Combo';
+
+-- Seed data: 9 Nhóm combo theo nhu cầu và đối tượng khách hàng
+INSERT INTO `combo_groups` (`code`, `name_vi`, `name_en`, `description`, `display_order`, `is_active`) VALUES
+('khong-them-duong', 'Không thêm đường', 'No Added Sugar', 'Combo đồ uống không thêm đường hoặc tùy chỉnh 0% đường, phù hợp lối sống lành mạnh', 1, 1),
+('nang-dong', 'Năng động / Tập luyện', 'Active & Workout', 'Combo tiếp thêm năng lượng tự nhiên cho ngày bận rộn và vận động thể chất', 2, 1),
+('eat-clean', 'Eat Clean', 'Eat Clean', 'Gợi ý kết hợp thanh nhẹ, tinh gọn vị giác cho lối sống cân bằng', 3, 1),
+('tiet-kiem', 'Tiết kiệm', 'Best Value', 'Ưu đãi tiết kiệm hấp dẫn nhất khi gọi thức uống kèm bánh ngọt', 4, 1),
+('bua-sang', 'Bữa sáng', 'Breakfast Deals', 'Khởi đầu ngày mới tỉnh táo với cà phê đậm đà và bánh nướng thơm lừng', 5, 1),
+('tra-chieu', 'Trà chiều', 'Afternoon Tea', 'Thư thái cùng tách trà ủ lạnh dịu mát và bánh ngọt chuẩn vị Pháp', 6, 1),
+('matcha-lovers', 'Matcha Lovers', 'Matcha Lovers', 'Bộ đôi dành riêng cho tín đồ Matcha Uji Nhật Bản nguyên bản', 7, 1),
+('doi-ban', 'Đôi bạn', 'Duo Combos', 'Khẩu phần lý tưởng dành cho 2 người cùng sẻ chia hương vị', 8, 1),
+('gia-dinh', 'Gia đình / Nhóm bạn', 'Family & Friends', 'Gói thức uống và bánh phong phú cho nhóm bạn từ 3-4 người', 9, 1);

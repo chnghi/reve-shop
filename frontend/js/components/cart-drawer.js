@@ -35,6 +35,9 @@ function renderMiniCart() {
     listEl.innerHTML = cart.map(item => {
         const maxQty = typeof getItemMaxQuantity === 'function' ? getItemMaxQuantity(item.productId, item.variantId) : 20;
         const optionParts = [];
+        if (item.isCombo) {
+            optionParts.push(item.comboDesc || 'Combo 2 món tiết kiệm');
+        }
         if (item.temp) optionParts.push(item.temp);
         if (item.capacity) {
             const isPkg = item.isPackaged || item.category === 'ca-phe-dong-goi' || item.category === 'bot-matcha';
@@ -49,7 +52,10 @@ function renderMiniCart() {
         }
         if (item.color) optionParts.push(`Màu: ${item.color}`);
         if (item.sizeName) optionParts.push(item.sizeName);
-        if (item.sugar) optionParts.push(`Đường: ${item.sugar}`);
+        if (item.sugar) {
+            const sugarText = typeof formatSugar === 'function' ? formatSugar(item.sugar) : (item.sugar === '0%' ? 'Không đường' : item.sugar);
+            optionParts.push(`Đường: ${sugarText}`);
+        }
         if (item.ice && item.temp !== 'Nóng') optionParts.push(`Đá: ${item.ice}`);
         const optionsHTML = optionParts.length > 0
             ? `<p class="mini-cart-options">${optionParts.join(" • ")}</p>`
@@ -73,16 +79,16 @@ function renderMiniCart() {
                     ${optionsHTML}
                     ${toppingsHTML}
                     ${noteHTML}
-                    <button type="button" class="mini-cart-edit-btn" onclick="openEditCartItem('${item.id}')" style="background:none; border:none; padding:0; color:var(--color-primary); font-size:12px; font-weight:700; cursor:pointer; margin:4px 0 6px 0; display:inline-flex; align-items:center; gap:4px;" title="Chỉnh sửa món này" aria-label="Chỉnh sửa">
+                    ${!item.isCombo ? `<button type="button" class="mini-cart-edit-btn" onclick="openEditCartItem('${item.id}')" style="background:none; border:none; padding:0; color:var(--color-primary); font-size:12px; font-weight:700; cursor:pointer; margin:4px 0 6px 0; display:inline-flex; align-items:center; gap:4px;" title="Chỉnh sửa món này" aria-label="Chỉnh sửa">
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                         <span>Chỉnh sửa</span>
-                    </button>
+                    </button>` : ''}
                     <div class="mini-cart-price-qty">
                         <span class="mini-cart-price">${typeof formatCurrency === 'function' ? formatCurrency(item.totalPrice) : item.totalPrice + ' đ'}</span>
                         <div class="qty-control qty-stepper-compact">
-                            <button type="button" class="btn-step btn-decrease" onclick="handleCartItemQtyChange('${item.id}', -1)" ${item.quantity <= 1 ? 'disabled' : ''} aria-label="Giảm số lượng">−</button>
+                            <button type="button" class="btn-step btn-decrease ${item.quantity <= 1 ? 'disabled' : ''}" onclick="handleCartItemQtyChange('${item.id}', -1)" aria-label="Giảm số lượng">−</button>
                             <input type="text" inputmode="numeric" class="qty-input mini-cart-qty-input" value="${item.quantity}" data-item-id="${item.id}" onfocus="this.select()" oninput="handleCartQtyInput(this, '${item.id}')" onblur="handleCartQtyBlur(this, '${item.id}')" onkeydown="if(event.key==='Enter')this.blur()" aria-label="Số lượng sản phẩm">
-                            <button type="button" class="btn-step btn-increase" onclick="handleCartItemQtyChange('${item.id}', 1)" ${item.quantity >= maxQty ? 'disabled' : ''} aria-label="Tăng số lượng">+</button>
+                            <button type="button" class="btn-step btn-increase ${item.quantity >= maxQty ? 'disabled' : ''}" onclick="handleCartItemQtyChange('${item.id}', 1)" aria-label="Tăng số lượng">+</button>
                         </div>
                     </div>
                 </div>

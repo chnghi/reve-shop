@@ -6,6 +6,16 @@ function formatCurrency(amount) {
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(Number(amount));
 }
 
+// Định dạng mức đường hiển thị ("0%" -> "Không đường")
+function formatSugar(sugar) {
+    if (!sugar) return '';
+    const clean = String(sugar).trim();
+    if (clean === '0%' || clean === '0' || clean.toLowerCase() === 'không đường') {
+        return 'Không đường';
+    }
+    return clean;
+}
+
 // Tránh lỗi XSS khi chèn text vào HTML
 function escapeHTML(str) {
     if (!str) return '';
@@ -29,10 +39,11 @@ function debounce(func, wait) {
 // Export dùng cho trình duyệt và Node.js
 if (typeof window !== 'undefined') {
     window.formatCurrency = formatCurrency;
+    window.formatSugar = formatSugar;
     window.escapeHTML = escapeHTML;
     window.debounce = debounce;
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { formatCurrency, escapeHTML, debounce };
+    module.exports = { formatCurrency, formatSugar, escapeHTML, debounce };
 }
