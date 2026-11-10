@@ -56,6 +56,37 @@
         gap: 18px;
     }
 
+    /* Poster thương hiệu trên màn hình tablet */
+    .brand-poster-item {
+        min-height: 460px;
+        padding: 44px 0;
+    }
+
+    .poster-inner {
+        gap: 36px;
+    }
+
+    .poster-title {
+        font-size: 30px;
+    }
+
+    .poster-desc {
+        font-size: 15px;
+        margin-bottom: 22px;
+    }
+
+    .poster-product-img {
+        max-height: 360px;
+    }
+
+    .poster-img-pastry,
+    .poster-img-winter {
+        max-height: 330px;
+        width: auto;
+        max-width: 100%;
+        object-fit: contain;
+    }
+
     .hero-slider {
         height: 350px;
     }
@@ -148,6 +179,9 @@
     .modal-scroll-body {
         padding: 20px 22px 14px 22px;
     }
+    .modal-add-cart-btn {
+        width: 330px;
+    }
 }
 
 /* Tablet đứng (<= 768px) */
@@ -207,8 +241,14 @@
         font-size: 13.5px;
     }
 
+    .header-hotline-action,
     .account-action {
         display: none;
+    }
+
+    .lang-current-flag-wrap {
+        width: 32px;
+        height: 21px;
     }
 
     .cart-action-btn {
@@ -356,6 +396,86 @@
         display: block !important;
         width: 100% !important;
         min-width: 0 !important;
+    }
+
+    /* Poster thương hiệu trên thiết bị di động (1 cột liền mạch, ảnh lớn không bị cắt) */
+    .brand-posters-showcase {
+        width: 100%;
+        margin: 0;
+    }
+
+    .brand-poster-item {
+        min-height: auto;
+        padding: 44px 0 48px;
+    }
+
+    .poster-container {
+        padding: 0 20px;
+    }
+
+    .poster-inner,
+    .poster-layout-reversed {
+        display: flex !important;
+        flex-direction: column-reverse !important;
+        align-items: center !important;
+        text-align: center !important;
+        gap: 24px !important;
+    }
+
+    .poster-content {
+        align-items: center !important;
+        text-align: center !important;
+        max-width: 100% !important;
+    }
+
+    .poster-tag {
+        font-size: 11.5px;
+        padding: 5px 14px;
+        margin-bottom: 12px;
+    }
+
+    .poster-title {
+        font-size: 26px !important;
+        margin-bottom: 12px !important;
+        line-height: 1.28 !important;
+    }
+
+    .poster-desc {
+        font-size: 14px !important;
+        line-height: 1.6 !important;
+        margin-bottom: 22px !important;
+        max-width: 100% !important;
+    }
+
+    .poster-actions {
+        justify-content: center !important;
+        width: 100%;
+    }
+
+    .btn-poster-cta {
+        padding: 12px 26px !important;
+        font-size: 14px !important;
+        width: auto;
+        justify-content: center;
+    }
+
+    .poster-media {
+        width: 100% !important;
+        max-width: 360px !important;
+        margin: 0 auto !important;
+    }
+
+    .poster-product-img {
+        max-height: 240px !important;
+        width: auto !important;
+    }
+
+    .poster-img-pastry,
+    .poster-img-winter {
+        max-height: 220px !important;
+        width: auto !important;
+        max-width: 100% !important;
+        object-fit: contain !important;
     }
 
     /* Banner trên màn hình nhỏ */
@@ -744,6 +864,9 @@
         flex-shrink: 0;
         z-index: 10;
         box-shadow: 0 -4px 12px rgba(50, 35, 31, 0.08);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
     }
 
     .modal-qty-btn {
@@ -757,8 +880,34 @@
     }
 
     .modal-add-cart-btn {
+        flex: 1 1 auto;
+        width: auto;
+        max-width: none;
+        min-width: 0;
         padding: 10px 14px;
         font-size: 13px;
+        gap: 8px;
+    }
+
+    /* Toast trên màn hình mobile: cố định phía trên */
+    .toast-container {
+        top: 16px;
+        left: 50%;
+        right: auto;
+        bottom: auto;
+        transform: translateX(-50%);
+        width: calc(100% - 32px);
+        max-width: 380px;
+        align-items: center;
+    }
+
+    .toast-item,
+    .custom-toast {
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        padding: 11px 15px;
+        font-size: 13.5px;
     }
 
     .footer-grid {
@@ -785,6 +934,27 @@
 
     .brand-title {
         font-size: 17px;
+    }
+
+    .brand-poster-item {
+        padding: 36px 0 40px;
+    }
+
+    .poster-title {
+        font-size: 22px !important;
+    }
+
+    .poster-desc {
+        font-size: 13.5px !important;
+    }
+
+    .poster-product-img {
+        max-height: 200px !important;
+    }
+
+    .poster-img-pastry,
+    .poster-img-winter {
+        max-height: 180px !important;
     }
 
     .hero-slider {
@@ -1039,4 +1209,300 @@
     }
 }
 
+/* ==========================================================================
+   Responsive cho Trang Thực đơn, Giới thiệu & Liên hệ
+   ========================================================================== */
+@media screen and (max-width: 991px) {
+    .commitments-grid,
+    .about-gallery-grid,
+    .contact-cards-grid {
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 18px !important;
+    }
 
+    .about-story-grid {
+        grid-template-columns: 1fr !important;
+        gap: 32px !important;
+    }
+
+    .contact-grid-two-col {
+        grid-template-columns: 1fr !important;
+        gap: 32px !important;
+    }
+
+    .cta-banner-card {
+        flex-direction: column !important;
+        text-align: center !important;
+        padding: 32px 24px !important;
+    }
+
+    .cta-sub {
+        margin: 0 auto !important;
+    }
+}
+
+@media screen and (max-width: 640px) {
+    .commitments-grid,
+    .about-gallery-grid,
+    .contact-cards-grid {
+        grid-template-columns: 1fr !important;
+        gap: 14px !important;
+    }
+
+    .form-row-two {
+        grid-template-columns: 1fr !important;
+        gap: 14px !important;
+    }
+
+    .contact-form-wrap {
+        padding: 24px 18px !important;
+    }
+
+    .page-banner-header {
+        padding: 24px 0 28px !important;
+    }
+
+    .page-banner-title {
+        font-size: 24px !important;
+    }
+
+    .about-cta-inner {
+        padding: 32px 20px !important;
+    }
+
+    .cta-title {
+        font-size: 22px !important;
+    }
+
+    .btn-outline-slide {
+        display: none !important;
+    }
+}
+
+
+
+
+/* Responsive for Promotions, Combos, and Loyalty */
+@media (max-width: 1024px) {
+    .promo-cards-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .combos-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .loyalty-gifts-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 768px) {
+    .promo-flash-teaser {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 18px 20px;
+    }
+    .promo-flash-teaser .btn-teaser-cta {
+        width: 100%;
+        justify-content: center;
+    }
+    .promo-cards-grid {
+        grid-template-columns: 1fr;
+    }
+    .combos-grid {
+        grid-template-columns: 1fr;
+    }
+    .loyalty-gifts-grid {
+        grid-template-columns: 1fr;
+    }
+    .redemptions-grid {
+        grid-template-columns: 1fr;
+    }
+    .flash-sale-header-wrap {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
+
+/* ==========================================================================
+   Winter Showcase Responsive
+   ========================================================================== */
+@media screen and (max-width: 1024px) {
+    .winter-showcase-wrapper {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+
+    .winter-showcase-intro {
+        padding: 24px 22px;
+    }
+
+    .winter-intro-title br {
+        display: none;
+    }
+
+    .winter-intro-desc {
+        max-width: 600px;
+        margin-bottom: 16px;
+    }
+
+    .winter-showcase-gallery {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 14px;
+    }
+}
+
+@media screen and (max-width: 768px) {
+    .winter-showcase-wrapper {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .winter-showcase-intro {
+        padding: 20px 18px;
+        border-radius: 16px;
+    }
+
+    .winter-intro-title {
+        font-size: 20px;
+        margin-bottom: 8px;
+    }
+
+    .winter-intro-desc {
+        font-size: 12.5px;
+        margin-bottom: 14px;
+        line-height: 1.55;
+    }
+
+    .btn-winter-cta {
+        padding: 8px 16px;
+        font-size: 12px;
+    }
+
+    .winter-showcase-gallery {
+        display: flex;
+        flex-direction: row;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        gap: 12px;
+        padding-bottom: 8px;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+    }
+
+    .winter-showcase-gallery::-webkit-scrollbar {
+        display: none;
+    }
+
+    .winter-visual-card {
+        flex: 0 0 160px;
+        scroll-snap-align: start;
+        border-radius: 14px;
+    }
+
+    .winter-card-info {
+        padding: 10px 8px 12px;
+    }
+
+    .winter-card-title {
+        font-size: 12px;
+        min-height: 32px;
+    }
+
+    .winter-card-price {
+        font-size: 12px;
+    }
+}
+
+/* ==========================================================================
+   Poster Winter 2026 (Homepage Banner) Responsive
+   ========================================================================== */
+@media screen and (max-width: 1024px) {
+    .poster-winter {
+        min-height: 460px;
+        background-position: left center;
+        padding: 30px 0;
+    }
+
+    .poster-winter-grid {
+        grid-template-columns: 1.1fr 1fr;
+        gap: 20px;
+    }
+
+    .poster-title-winter {
+        font-size: 30px;
+        margin-bottom: 12px;
+    }
+
+    .poster-desc-winter {
+        font-size: 14.5px;
+        margin-bottom: 22px;
+    }
+
+    .btn-poster-winter-cta {
+        padding: 11px 24px;
+        font-size: 14px;
+    }
+}
+
+@media screen and (max-width: 768px) {
+    .poster-winter {
+        background-image: none !important;
+        background-color: #E7ECF0;
+        padding: 0 0 36px 0;
+        min-height: auto;
+        display: block;
+    }
+
+    .poster-winter-mobile-banner {
+        display: block;
+        width: 100%;
+        background-color: #2F3943;
+        overflow: hidden;
+        line-height: 0;
+    }
+
+    .poster-winter-banner-img {
+        display: block;
+        width: 100%;
+        height: auto;
+        object-fit: cover;
+    }
+
+    .poster-winter-container {
+        padding: 24px 20px 0;
+    }
+
+    .poster-winter-grid {
+        display: block;
+    }
+
+    .poster-winter-left-space {
+        display: none;
+    }
+
+    .poster-content-winter {
+        max-width: 100%;
+        padding: 0;
+        align-items: flex-start;
+    }
+
+    .poster-title-winter {
+        font-size: 24px;
+        color: #1A222B;
+        margin-bottom: 10px;
+    }
+
+    .poster-desc-winter {
+        font-size: 14px;
+        color: #333D47;
+        margin-bottom: 20px;
+        line-height: 1.6;
+    }
+
+    .btn-poster-winter-cta {
+        width: 100%;
+        justify-content: center;
+        padding: 12px 20px;
+        font-size: 14px;
+    }
+}

@@ -25,6 +25,14 @@ ROUTES_MAP = {
     '/dang-ky/': 'pages/register.html',
     '/tai-khoan': 'pages/account.html',
     '/tai-khoan/': 'pages/account.html',
+    '/thuc-don': 'pages/menu.html',
+    '/thuc-don/': 'pages/menu.html',
+    '/phu-kien-reve': 'pages/menu.html',
+    '/phu-kien-reve/': 'pages/menu.html',
+    '/gioi-thieu': 'pages/about.html',
+    '/gioi-thieu/': 'pages/about.html',
+    '/lien-he': 'pages/contact.html',
+    '/lien-he/': 'pages/contact.html',
     '/admin': 'admin/index.html',
     '/admin/': 'admin/index.html',
     '/admin/login': 'admin/login.html',
@@ -81,11 +89,25 @@ class ReveFrontendHandler(http.server.SimpleHTTPRequestHandler):
                 self.path = clean_asset
                 return super().do_GET()
 
-        # SPA fallback cho trang chủ và danh mục
-        if (req_path == '/' or 
-            req_path.startswith('/thuc-don') or 
+        # Điều hướng danh mục thực đơn và chi tiết sản phẩm
+        if (req_path.startswith('/thuc-don') or
             req_path.startswith('/san-pham') or
             req_path.startswith('/phu-kien-reve')):
+            self.path = '/pages/menu.html'
+            return super().do_GET()
+
+        # Điều hướng Giới thiệu
+        if req_path.startswith('/gioi-thieu'):
+            self.path = '/pages/about.html'
+            return super().do_GET()
+
+        # Điều hướng Liên hệ
+        if req_path.startswith('/lien-he'):
+            self.path = '/pages/contact.html'
+            return super().do_GET()
+
+        # Trang chủ
+        if req_path == '/' or req_path == '':
             self.path = '/pages/index.html'
             return super().do_GET()
 

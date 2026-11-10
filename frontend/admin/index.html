@@ -55,6 +55,10 @@
                     <span class="nav-badge" id="badgePendingOrders">0</span>
                 </button>
 
+                <button type="button" class="nav-item" data-view="combos" id="navCombos">
+                    <i class="fa-solid fa-layer-group"></i>
+                    <span>Quản Lý Combo</span>
+                </button>
                 <button type="button" class="nav-item" data-view="products" id="navProducts">
                     <i class="fa-solid fa-mug-hot"></i>
                     <span>Sản phẩm</span>
@@ -466,7 +470,89 @@
                     </div>
                 </section>
 
+
                 <!-- ================================================
+                     VIEW: COMBOS (QUẢN LÝ COMBO RÊVE)
+                     ================================================ -->
+                <section class="admin-view" id="view-combos">
+                    <div class="page-title-row">
+                        <div>
+                            <h1 class="page-title">Quản Lý Combo Rêve</h1>
+                            <p class="page-subtitle">Phân loại combo theo nhu cầu khách hàng (Không thêm đường, Năng động, Eat Clean, Tiết kiệm...) và quản lý giá ưu đãi</p>
+                        </div>
+                        <div class="page-actions-group">
+                            <button type="button" class="btn-primary" id="btnOpenAddComboModal" onclick="ReveAdminApp.openAddComboModal()">
+                                <i class="fa-solid fa-plus"></i>
+                                <span>Tạo Combo Mới</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Thanh tìm kiếm và bộ lọc nhóm combo -->
+                    <div class="admin-card filter-card">
+                        <div class="filter-inputs-grid">
+                            <div class="form-group">
+                                <label for="comboSearchInput">Tìm kiếm combo</label>
+                                <div class="input-with-icon">
+                                    <i class="fa-solid fa-magnifying-glass"></i>
+                                    <input type="text" id="comboSearchInput" class="form-control" placeholder="Tìm theo tên hoặc mã combo...">
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="comboGroupFilter">Nhóm nhu cầu khách hàng</label>
+                                <select id="comboGroupFilter" class="form-control">
+                                    <option value="all">Tất cả nhóm</option>
+                                    <option value="khong-them-duong">Không thêm đường</option>
+                                    <option value="nang-dong">Năng động / Tập luyện</option>
+                                    <option value="eat-clean">Eat Clean</option>
+                                    <option value="tiet-kiem">Tiết kiệm</option>
+                                    <option value="bua-sang">Bữa sáng</option>
+                                    <option value="tra-chieu">Trà chiều</option>
+                                    <option value="matcha-lovers">Matcha Lovers</option>
+                                    <option value="doi-ban">Đôi bạn</option>
+                                    <option value="gia-dinh">Gia đình / Nhóm</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="comboStatusFilter">Trạng thái hiển thị</label>
+                                <select id="comboStatusFilter" class="form-control">
+                                    <option value="all">Tất cả trạng thái</option>
+                                    <option value="active">Đang kích hoạt</option>
+                                    <option value="inactive">Đã tạm ẩn</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Bảng danh sách combo -->
+                    <div class="admin-card table-card">
+                        <div class="table-header-row">
+                            <span class="table-title">Danh Sách Combo Hiện Tại (<strong id="combosCountSummary">0</strong>)</span>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="admin-table" id="combosTable">
+                                <thead>
+                                    <tr>
+                                        <th>Ảnh</th>
+                                        <th>Mã Combo</th>
+                                        <th>Tên Combo</th>
+                                        <th>Nhóm Nhu Cầu</th>
+                                        <th>Món Thành Phần</th>
+                                        <th>Giá Bán / Giá Lẻ / Tiết Kiệm</th>
+                                        <th>Nổi Bật</th>
+                                        <th>Trạng Thái</th>
+                                        <th class="text-right">Thao Tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="combosTableBody">
+                                    <!-- Render động từ JavaScript -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+<!-- ================================================
                      4. VIEW: CUSTOMERS (QUẢN LÝ KHÁCH HÀNG)
                      ================================================ -->
                 <section class="admin-view" id="view-customers">
@@ -568,6 +654,123 @@
                                     </tr>
                                 </thead>
                                 <tbody id="promotionsTableBody">
+                                    <!-- Render tự động bằng JavaScript -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ================================================
+                     5.2. VIEW: LOYALTY & REWARDS (ĐIỂM & ĐỔI QUÀ THÀNH VIÊN)
+                     ================================================ -->
+                <section class="admin-view" id="view-loyalty">
+                    <div class="page-title-row">
+                        <div>
+                            <h1 class="page-title">Quản Lý Điểm Thưởng &amp; Đổi Quà Rêve Club</h1>
+                            <p class="page-subtitle">Cấu hình tỷ lệ tích điểm, quản lý danh mục quà tặng và theo dõi lịch sử tích / đổi điểm khách hàng</p>
+                        </div>
+                    </div>
+
+                    <!-- Hàng 1: Cấu hình quy tắc tích điểm -->
+                    <div class="loyalty-admin-grid" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; margin-bottom: 24px;">
+                        <div class="table-card" style="padding: 20px;">
+                            <h3 style="font-size: 16px; font-weight: 700; margin-bottom: 12px; color: var(--color-primary);"><i class="fa-solid fa-gear"></i> Cấu Hình Tích Điểm</h3>
+                            <form id="formLoyaltyConfig" onsubmit="event.preventDefault(); saveAdminLoyaltyConfig();">
+                                <div class="form-group" style="margin-bottom: 14px;">
+                                    <label class="form-label" style="font-weight: 600; font-size: 13px; display:block; margin-bottom: 6px;">Tỷ lệ quy đổi (VNĐ giá trị đơn hàng / 1 điểm):</label>
+                                    <input type="number" class="search-input" id="cfgVndPerPoint" min="1000" step="1000" style="width: 100%; border: 1px solid #ddd; padding: 8px 12px; border-radius: 6px;" value="10000" required>
+                                    <small style="color: #666; font-size: 11.5px; display:block; margin-top: 4px;">* Tính trên giá trị hàng sau giảm giá, trừ phí ship, làm tròn xuống.</small>
+                                </div>
+                                <div class="form-group" style="margin-bottom: 16px;">
+                                    <label style="display: flex; align-items: center; gap: 8px; font-size: 13.5px; cursor: pointer;">
+                                        <input type="checkbox" id="cfgLoyaltyEnabled" checked>
+                                        <span>Kích hoạt hệ thống tích điểm Rêve Club</span>
+                                    </label>
+                                </div>
+                                <button type="submit" class="btn-primary" style="padding: 8px 18px; font-size: 13px;">
+                                    <i class="fa-solid fa-floppy-disk"></i> Lưu Cấu Hình
+                                </button>
+                            </form>
+                        </div>
+
+                        <div class="table-card" style="padding: 20px;">
+                            <h3 style="font-size: 16px; font-weight: 700; margin-bottom: 12px; color: #1565C0;"><i class="fa-solid fa-circle-info"></i> Nguyên Tắc Vận Hành Demo</h3>
+                            <ul style="font-size: 13px; line-height: 1.6; color: #444; padding-left: 18px; margin: 0;">
+                                <li>Điểm chỉ cộng tự động khi đơn hàng được Admin cập nhật sang trạng thái <strong>"Hoàn tất"</strong>.</li>
+                                <li>Mỗi đơn hàng có cờ chống tích điểm trùng (<code>pointsAwarded</code>).</li>
+                                <li>Mỗi giao dịch đổi quà tạo mã nhận quà <code>REV-REDEEM-YYYYMMDD-XXXX</code>.</li>
+                                <li>Số dư không được phép âm; kiểm tra tồn kho &amp; điểm khả dụng trước khi trừ.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Hàng 2: Danh mục quà đổi điểm -->
+                    <div class="table-card" style="margin-bottom: 24px;">
+                        <div style="padding: 16px 20px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center;">
+                            <h3 style="font-size: 15px; font-weight: 700; margin: 0;"><i class="fa-solid fa-gift"></i> Danh Mục Quà Tặng Đổi Điểm (Sản Phẩm Chính Thức)</h3>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="admin-table">
+                                <thead>
+                                    <tr>
+                                        <th>Ảnh</th>
+                                        <th>Tên Quà Tặng</th>
+                                        <th>Mã / Danh mục</th>
+                                        <th>Giá Gốc</th>
+                                        <th>Điểm Cần Đổi</th>
+                                        <th>Trạng Thái</th>
+                                        <th style="text-align: right;">Thao Tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adminGiftsTableBody">
+                                    <!-- Render tự động bằng JavaScript -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Hàng 3: Khách hàng và điểm số -->
+                    <div class="table-card" style="margin-bottom: 24px;">
+                        <div style="padding: 16px 20px; border-bottom: 1px solid #eee;">
+                            <h3 style="font-size: 15px; font-weight: 700; margin: 0;"><i class="fa-solid fa-users"></i> Số Dư &amp; Lịch Sử Điểm Của Khách Hàng</h3>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="admin-table">
+                                <thead>
+                                    <tr>
+                                        <th>Tài khoản / SĐT</th>
+                                        <th>Điểm Hiện Có</th>
+                                        <th>Tổng Điểm Trọn Đời</th>
+                                        <th>Lượt Tích / Đổi</th>
+                                        <th>Giao Dịch Gần Nhất</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adminLoyaltyUsersTableBody">
+                                    <!-- Render tự động bằng JavaScript -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Hàng 4: Toàn bộ lịch sử đổi quà -->
+                    <div class="table-card">
+                        <div style="padding: 16px 20px; border-bottom: 1px solid #eee;">
+                            <h3 style="font-size: 15px; font-weight: 700; margin: 0;"><i class="fa-solid fa-clock-rotate-left"></i> Toàn Bộ Lịch Sử Đổi Quà</h3>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="admin-table">
+                                <thead>
+                                    <tr>
+                                        <th>Mã Giao Dịch</th>
+                                        <th>Khách Hàng</th>
+                                        <th>Quà Đã Đổi</th>
+                                        <th>Điểm Đã Trừ</th>
+                                        <th>Thời Gian</th>
+                                        <th>Trạng Thái</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adminRedemptionsTableBody">
                                     <!-- Render tự động bằng JavaScript -->
                                 </tbody>
                             </table>
@@ -1061,7 +1264,126 @@
     </div>
 
     <!-- 4. Modal thêm / sửa mã giảm giá -->
-    <div class="modal-backdrop" id="modalPromoForm">
+
+    <!-- Modal Thêm / Chỉnh Sửa Combo Rêve -->
+    <div class="modal-backdrop" id="modalComboForm">
+        <div class="admin-modal modal-lg" role="dialog" aria-modal="true">
+            <div class="modal-header">
+                <h3 class="modal-title" id="comboModalFormTitle">Tạo Combo Rêve Mới</h3>
+                <button type="button" class="btn-modal-close" onclick="ReveAdminApp.closeModal('modalComboForm')">&times;</button>
+            </div>
+            <form id="comboAdminForm" onsubmit="ReveAdminApp.saveComboForm(event)">
+                <input type="hidden" id="comboFormId" value="">
+                <div class="modal-body" style="max-height: 70vh; overflow-y: auto; padding: 20px;">
+                    <div class="form-grid-2">
+                        <div class="form-group">
+                            <label for="comboFormCode">Mã Combo <span class="required">*</span></label>
+                            <input type="text" id="comboFormCode" class="form-control" placeholder="VD: combo-nguyen-vi" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="comboFormNameVi">Tên Combo (Tiếng Việt) <span class="required">*</span></label>
+                            <input type="text" id="comboFormNameVi" class="form-control" placeholder="VD: Cà Phê Nguyên Vị" required>
+                        </div>
+                    </div>
+
+                    <div class="form-grid-2">
+                        <div class="form-group">
+                            <label for="comboFormNameEn">Tên Combo (Tiếng Anh)</label>
+                            <input type="text" id="comboFormNameEn" class="form-control" placeholder="VD: Pure Origin Coffee Combo">
+                        </div>
+                        <div class="form-group">
+                            <label for="comboFormBadge">Nhãn Nhỏ (Badge)</label>
+                            <input type="text" id="comboFormBadge" class="form-control" placeholder="VD: Không thêm đường, Năng động, Bữa Sáng...">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="comboFormDescVi">Mô Tả Combo <span class="required">*</span></label>
+                        <textarea id="comboFormDescVi" class="form-control" rows="2" placeholder="Mô tả sự kết hợp món ăn và thức uống..." required></textarea>
+                    </div>
+
+                    <div class="form-grid-2">
+                        <div class="form-group">
+                            <label for="comboFormImage">Ảnh Đại Diện (URL) <span class="required">*</span></label>
+                            <input type="text" id="comboFormImage" class="form-control" placeholder="/assets/images/products/..." required>
+                        </div>
+                        <div class="form-group">
+                            <label for="comboFormSubImage">Ảnh Món Thứ 2 (URL)</label>
+                            <input type="text" id="comboFormSubImage" class="form-control" placeholder="/assets/images/products/...">
+                        </div>
+                    </div>
+
+                    <!-- Nhóm Nhu Cầu (Multi-select) -->
+                    <div class="form-group">
+                        <label><strong>Phân Loại Nhóm Nhu Cầu</strong> (Chọn 1 hoặc nhiều nhóm)</label>
+                        <div class="combo-groups-check-grid" id="comboFormGroupsGrid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; background: #FAF7F2; padding: 12px; border-radius: 8px; border: 1px solid #EFE4DC;">
+                            <label><input type="checkbox" name="comboGroupCheck" value="khong-them-duong"> Không thêm đường</label>
+                            <label><input type="checkbox" name="comboGroupCheck" value="nang-dong"> Năng động / Tập luyện</label>
+                            <label><input type="checkbox" name="comboGroupCheck" value="eat-clean"> Eat Clean</label>
+                            <label><input type="checkbox" name="comboGroupCheck" value="tiet-kiem"> Tiết kiệm</label>
+                            <label><input type="checkbox" name="comboGroupCheck" value="bua-sang"> Bữa sáng</label>
+                            <label><input type="checkbox" name="comboGroupCheck" value="tra-chieu"> Trà chiều</label>
+                            <label><input type="checkbox" name="comboGroupCheck" value="matcha-lovers"> Matcha Lovers</label>
+                            <label><input type="checkbox" name="comboGroupCheck" value="doi-ban"> Đôi bạn</label>
+                            <label><input type="checkbox" name="comboGroupCheck" value="gia-dinh"> Gia đình / Nhóm</label>
+                        </div>
+                    </div>
+
+                    <!-- Món Thành Phần (Từ 47 sản phẩm chính thức) -->
+                    <div class="form-group">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                            <label><strong>Món Thành Phần</strong> (Chọn từ danh mục 47 món chính thức)</label>
+                            <button type="button" class="btn-sm btn-secondary" onclick="ReveAdminApp.addComboItemBuilderRow()">
+                                <i class="fa-solid fa-plus"></i> Thêm Món
+                            </button>
+                        </div>
+                        <div id="comboItemsBuilderContainer" style="display: flex; flex-direction: column; gap: 8px;">
+                            <!-- Dynamic rows -->
+                        </div>
+                    </div>
+
+                    <!-- Tính Giá và Tiết Kiệm Tự Động -->
+                    <div style="background: #FFFDF9; border: 1.5px solid #E4D5C5; border-radius: 8px; padding: 14px; margin-top: 14px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                            <span>Tổng giá bán lẻ tham chiếu:</span>
+                            <strong id="comboAutoRetailTotal" style="text-decoration: line-through; color: #777; font-size: 15px;">0 đ</strong>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                            <label for="comboFormSalePrice"><strong>Giá Bán Combo:</strong> <span class="required">*</span></label>
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <input type="number" id="comboFormSalePrice" class="form-control" style="width: 160px; font-weight: 700; color: #8C292E; font-size: 16px;" min="1000" step="1000" oninput="ReveAdminApp.calcComboSavings()" required>
+                                <span>VNĐ</span>
+                            </div>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1px dashed #DDD;">
+                            <span>Khách hàng tiết kiệm:</span>
+                            <strong id="comboAutoSavedAmount" style="color: #2E7D32; font-size: 16px;">0 đ</strong>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; gap: 24px; margin-top: 14px;">
+                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                            <input type="checkbox" id="comboFormIsFeatured">
+                            <span>Combo Nổi Bật (Ưu tiên hiển thị)</span>
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                            <input type="checkbox" id="comboFormIsActive" checked>
+                            <span>Kích hoạt (Hiển thị cho khách đặt)</span>
+                        </label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-secondary" onclick="ReveAdminApp.closeModal('modalComboForm')">Hủy Bỏ</button>
+                    <button type="submit" class="btn-primary">
+                        <i class="fa-solid fa-floppy-disk"></i>
+                        <span>Lưu Combo</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+<div class="modal-backdrop" id="modalPromoForm">
         <div class="admin-modal" role="dialog" aria-modal="true">
             <div class="modal-header">
                 <h3 class="modal-title" id="promoModalTitle">Tạo Mã Khuyến Mãi Mới</h3>
@@ -1314,6 +1636,8 @@
     <!-- Các script quản trị: Dữ liệu -> API -> Controller -->
     <script src="/js/utils/formatters.js"></script>
     <script src="/js/data/products.js"></script>
+    <script src="/js/services/promotions.js"></script>
+    <script src="/js/services/loyalty.js"></script>
     <script src="/admin/admin-api.js"></script>
     <script src="/admin/admin.js"></script>
 </body>

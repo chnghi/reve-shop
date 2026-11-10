@@ -36,7 +36,7 @@ document.addEventListener('DOMContentLoaded', () => {
  */
 function getLoggedInUser() {
     try {
-        const raw = sessionStorage.getItem(AUTH_STORAGE_KEY);
+        const raw = sessionStorage.getItem(AUTH_STORAGE_KEY) || localStorage.getItem(AUTH_STORAGE_KEY);
         return raw ? JSON.parse(raw) : null;
     } catch (e) {
         console.error('Lỗi đọc session user:', e);
@@ -57,18 +57,25 @@ function updateGlobalAuthUI() {
             // Đã đăng nhập: bấm vào mở trang tài khoản
             accountWrap.href = '/tai-khoan/';
             accountWrap.onclick = null;
-            accountWrap.title = `Tài khoản: ${user.name}`;
+            accountWrap.title = `Tài khoản: ${user.name} - Bấm để quản lý hoặc đăng xuất`;
             accountWrap.innerHTML = `
                 <div class="action-icon-circle" style="background-color: var(--color-primary-light);">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--color-primary);"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                 </div>
                 <div class="account-text-wrap">
-                    <span class="account-label">Xin chào,</span>
+                    <span class="account-label" data-i18n="header_account">Tài khoản</span>
                     <span class="account-val" style="color: var(--color-primary); font-weight: 700; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                        ${escapeHtml(user.name.split(' ').slice(-1)[0])}
+                        Đăng xuất
                     </span>
                 </div>
             `;
+            // Bấm vào đăng xuất hoặc mở modal / trang tài khoản
+            accountWrap.onclick = (e) => {
+                if (confirm(`Bạn đang đăng nhập là ${user.name}. Bạn có muốn đăng xuất không?`)) {
+                    e.preventDefault();
+                    logoutUser();
+                }
+            };
         } else {
             // Chưa đăng nhập: bấm vào chuyển sang trang đăng nhập
             accountWrap.href = '/dang-nhap/';
@@ -79,8 +86,8 @@ function updateGlobalAuthUI() {
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                 </div>
                 <div class="account-text-wrap">
-                    <span class="account-label">Xin chào,</span>
-                    <span class="account-val">Đăng nhập</span>
+                    <span class="account-label" data-i18n="header_account">Tài khoản</span>
+                    <span class="account-val" data-i18n="header_login">Đăng nhập</span>
                 </div>
             `;
         }

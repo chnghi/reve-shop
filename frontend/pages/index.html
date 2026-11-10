@@ -5,18 +5,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <base href="/">
-    <title>Rêve</title>
+    <title>Rêve Café & Tea</title>
     <link rel="icon" type="image/png" href="/assets/Reve_logo.png">
     <link rel="apple-touch-icon" href="/assets/Reve_logo.png">
-    <meta name="description" content="Thương hiệu trà sữa Rêve mang phong cách French Café thanh lịch. Khám phá trà tươi ủ lạnh, trân châu thủ công và đồ uống thượng hạng giao nhanh 30 phút.">
+    <meta name="description" content="Thương hiệu Rêve Café & Tea mang phong cách French Café thanh lịch. Khám phá cà phê rang xay nguyên bản Cầu Đất, trà tươi ủ lạnh, matcha Nhật Bản và bánh nướng tươi ngon.">
 
     <!-- Font chữ Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&display=swap" rel="stylesheet">
-
-    <!-- Bộ icon Font Awesome -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
     <!-- CSS giao diện -->
     <link rel="stylesheet" href="/css/style.css">
@@ -40,7 +37,7 @@
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                     08:00 - 22:30 hàng ngày
                 </span>
-                <a href="#contact" class="top-bar-link">
+                <a href="/lien-he/" class="top-bar-link">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
                     Liên hệ
                 </a>
@@ -80,28 +77,55 @@
             </div>
 
             <!-- Các nút chức năng trên header -->
-            <div class="header-actions">
+                        <div class="header-actions">
+                <!-- Biểu tượng cờ Việt Nam chuẩn quốc gia -->
+                <div class="header-flag-vn" title="Việt Nam" aria-label="Việt Nam">
+                    <span class="flag-vn-wrap">
+                        <svg class="flag-vn-svg" viewBox="0 0 30 20" width="30" height="20" xmlns="http://www.w3.org/2000/svg">
+                            <rect width="30" height="20" fill="#DA251D"/>
+                            <polygon points="15,4 16.347,8.146 20.706,8.146 17.180,10.708 18.527,14.854 15,12.292 11.473,14.854 12.820,10.708 9.294,8.146 13.653,8.146" fill="#FFFF00"/>
+                        </svg>
+                    </span>
+                </div>
+
+                <!-- Hotline giao tận nơi -->
+                <a href="tel:19001755" class="header-hotline-action" title="Hotline giao tận nơi">
+                    <div class="action-icon-circle">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                    </div>
+                    <div class="account-text-wrap">
+                        <span class="account-label" data-i18n="header_delivery">Giao tận nơi</span>
+                        <span class="account-val">19001755</span>
+                    </div>
+                </a>
+
                 <!-- Nút tài khoản -->
                 <a href="/dang-nhap/" class="account-action" id="headerUserAccount" title="Tài khoản khách hàng">
                     <div class="action-icon-circle">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                     </div>
                     <div class="account-text-wrap">
-                        <span class="account-label">Xin chào,</span>
+                        <span class="account-label">Tài khoản</span>
                         <span class="account-val">Đăng nhập</span>
                     </div>
                 </a>
 
-                <!-- Nút giỏ hàng -->
+                <!-- Nút giỏ hàng (khung viền bo tròn, badge nhạt như ảnh mẫu) -->
                 <button type="button" class="cart-action-btn btn-open-cart" title="Xem giỏ hàng">
                     <div class="cart-icon-wrap">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-                        <span class="cart-count-badge" id="headerCartCount">0</span>
-                    </div>
-                    <div class="cart-btn-info">
-                        <span class="cart-btn-label">Giỏ hàng</span>
-                        <span class="header-cart-subtotal" id="headerCartSubtotal">0 đ</span>
-                    </div>
+                    <svg class="cart-svg-icon" width="22" height="20" viewBox="0 0 24 22" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M5.5 5.2H22.2L19.8 14H7.2L5.5 5.2Z" fill="#F5A623"/>
+                        <line x1="9.8" y1="7" x2="9.8" y2="12.2" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"/>
+                        <line x1="13.7" y1="7" x2="13.7" y2="12.2" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"/>
+                        <line x1="17.6" y1="7" x2="17.6" y2="12.2" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"/>
+                        <path d="M1.5 2H4.2L6.8 14H20" stroke="#3D4A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <circle cx="8.2" cy="18.5" r="2" fill="#3D4A52"/>
+                        <circle cx="18.5" cy="18.5" r="2" fill="#3D4A52"/>
+                    </svg>
+                </div>
+                    <span class="cart-btn-label">Giỏ hàng</span>
+                    <span class="cart-count-badge" id="headerCartCount">0</span>
+                    <span class="header-cart-subtotal" id="headerCartSubtotal" style="display: none;">0 đ</span>
                 </button>
             </div>
 
@@ -138,20 +162,13 @@
                     </a>
                 </li>
                 <li>
-                    <a href="#promotions" class="nav-link">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-badge-percent nav-item-icon"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path d="m15 9-6 6"/><path d="M9 9h.01"/><path d="M15 15h.01"/></svg>
-                        <span>Khuyến mãi</span>
-                        <span class="nav-link-badge">Hot</span>
-                    </a>
-                </li>
-                <li>
-                    <a href="#brandStory" class="nav-link">
+                    <a href="/gioi-thieu/" class="nav-link">
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-book-open nav-item-icon"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>
                         <span>Giới thiệu</span>
                     </a>
                 </li>
                 <li>
-                    <a href="#contact" class="nav-link">
+                    <a href="/lien-he/" class="nav-link">
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-phone nav-item-icon"><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/></svg>
                         <span>Liên hệ</span>
                     </a>
@@ -168,333 +185,127 @@
     <!-- Lớp nền mờ menu mobile -->
     <div id="mobileMenuOverlay" class="cart-drawer-overlay"></div>
 
-    <main>
-        <!-- Bố cục đặt hàng: Sidebar danh mục bên trái + Nội dung món bên phải -->
-        <section class="order-layout-section">
-            <div class="container order-layout-grid">
+    <main class="homepage-main">
 
-                <!-- Sidebar danh mục sản phẩm bên trái -->
-                <aside class="category-sidebar" aria-label="Danh mục sản phẩm">
-                    <div class="sidebar-header">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" x2="21" y1="6" y2="6"/><line x1="3" x2="21" y1="12" y2="12"/><line x1="3" x2="21" y1="18" y2="18"/></svg>
-                        <h2 class="sidebar-header-title">DANH MỤC</h2>
-                    </div>
+        <!-- ==========================================================================
+             BỘ SƯU TẬP POSTER QUẢNG BÁ SẢN PHẨM (4 HIGH-IMPACT BRAND POSTERS)
+             ========================================================================== -->
+        <section class="brand-posters-showcase" id="brandPostersShowcase" aria-label="Bộ sưu tập sản phẩm Rêve">
 
-                    <ul class="category-list" id="categoryList">
-                        <!-- Render tự động bằng JavaScript -->
-                    </ul>
-                </aside>
-
-                <!-- Khu vực nội dung chính bên phải: Banner và danh sách món -->
-                <div class="main-content-column">
-
-                    <!-- Slider banner nổi bật -->
-                    <div class="hero-slider-wrap">
-                        <div class="hero-slider" role="region" aria-label="Banner giới thiệu sản phẩm Rêve" tabindex="0">
-
-                            <!-- Slide 1: Cà phê Rêve -->
-                            <div class="hero-slide slide-1 active" role="group" aria-roledescription="slide" aria-label="Slide 1: Cà phê Rêve">
-                                <div class="slide-inner">
-                                    <div class="slide-content">
-                                        <span class="slide-tag">✨ Signature Rêve Series</span>
-                                        <h2 class="slide-title">
-                                            Cà phê Rêve – Hương vị quen, chút khác biệt
-                                        </h2>
-                                        <p class="slide-desc">
-                                            Cà phê phin đậm đà kết hợp cùng sữa tươi thanh béo và lớp kem muối mịn màng, tạo nên hương vị đặc trưng của Rêve.
-                                        </p>
-                                        <div class="slide-actions">
-                                            <a href="/san-pham/ca-phe-reve/" class="btn-primary-slide" onclick="if(typeof openQuickView==='function'){if(event){event.preventDefault();event.stopPropagation();}openQuickView(11);}">
-                                                <span>Khám phá ngay</span>
-                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-                                            </a>
-                                        </div>
-                                    </div>
-                                    <div class="slide-media">
-                                        <img src="/assets/images/products/ca-phe/caphe-reve.png" alt="Cà phê Rêve" class="slide-product-img" loading="eager">
-                                    </div>
-                                </div>
+            <!-- POSTER 1: CÀ PHÊ RÊVE (Nền đỏ đô, Chữ trái - Ảnh phải) -->
+            <article class="brand-poster-item poster-coffee" id="posterCoffee">
+                <div class="container poster-container">
+                    <div class="poster-inner poster-layout-normal">
+                        <div class="poster-content">
+                            <h2 class="poster-title" data-i18n="poster_coffee_title">CÀ PHÊ RÊVE</h2>
+                            <p class="poster-desc" data-i18n="poster_coffee_desc">
+                                Chắt lọc từ những hạt cà phê Cầu Đất rang mộc thượng hạng, hòa quyện cùng lớp kem béo ngậy độc quyền cho hương vị đậm đà, khó quên.
+                            </p>
+                            <div class="poster-actions">
+                                <a href="/thuc-don/ca-phe/" class="btn-poster-cta btn-poster-gold">
+                                    <span data-i18n="poster_coffee_cta">Khám phá cà phê</span>
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                                </a>
                             </div>
-
-                            <!-- Slide 2: Matcha Dâu -->
-                            <div class="hero-slide slide-2" role="group" aria-roledescription="slide" aria-label="Slide 2: Matcha Dâu">
-                                <div class="slide-inner">
-                                    <div class="slide-content">
-                                        <span class="slide-tag">🍓 BST Trà & Matcha</span>
-                                        <h2 class="slide-title">
-                                            Matcha Dâu – Dịu vị trà, tươi vị dâu
-                                        </h2>
-                                        <p class="slide-desc">
-                                            Matcha thanh nhẹ kết hợp cùng sữa tươi và dâu tây chua ngọt, tạo nên sự hòa quyện giữa vị trà xanh và trái cây tươi mát.
-                                        </p>
-                                        <div class="slide-actions">
-                                            <a href="/san-pham/matcha-dau/" class="btn-primary-slide" onclick="if(typeof openQuickView==='function'){if(event){event.preventDefault();event.stopPropagation();}openQuickView(20);}">
-                                                <span>Thử ngay</span>
-                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-                                            </a>
-                                        </div>
-                                    </div>
-                                    <div class="slide-media">
-                                        <img src="/assets/images/products/tra/matcha-dau.png" alt="Matcha Dâu" class="slide-product-img" loading="lazy">
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Slide 3: Uji Matcha Latte -->
-                            <div class="hero-slide slide-3" role="group" aria-roledescription="slide" aria-label="Slide 3: Uji Matcha Latte">
-                                <div class="slide-inner">
-                                    <div class="slide-content">
-                                        <span class="slide-tag">🍵 Tinh Hoa Matcha Uji</span>
-                                        <h2 class="slide-title">
-                                            Uji Matcha Latte – Đậm vị matcha Nhật Bản
-                                        </h2>
-                                        <p class="slide-desc">
-                                            Matcha Uji Nhật Bản hòa quyện cùng sữa tươi, nổi bật với hương trà thanh tao, vị umami nhẹ và kết cấu mềm mượt.
-                                        </p>
-                                        <div class="slide-actions">
-                                            <a href="/san-pham/uji-matcha-latte/" class="btn-primary-slide" onclick="if(typeof openQuickView==='function'){if(event){event.preventDefault();event.stopPropagation();}openQuickView(24);}">
-                                                <span>Xem sản phẩm</span>
-                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-                                            </a>
-                                        </div>
-                                    </div>
-                                    <div class="slide-media">
-                                        <img src="/assets/images/products/tra/uji-matcha-latte.png" alt="Uji Matcha Latte" class="slide-product-img" loading="lazy">
-                                    </div>
-                                </div>
-                            </div>
-
                         </div>
-
-                        <!-- Nút chuyển slide trước / sau -->
-                        <button type="button" class="slider-arrow slider-btn-prev" aria-label="Chuyển sang slide trước">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m15 18-6-6 6-6"/></svg>
-                        </button>
-                        <button type="button" class="slider-arrow slider-btn-next" aria-label="Chuyển sang slide tiếp theo">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg>
-                        </button>
-
-                        <!-- Chấm tròn chuyển slide -->
-                        <div class="slider-dots" role="tablist" aria-label="Bộ chọn slide banner">
-                            <button type="button" class="slider-dot active" role="tab" aria-selected="true" aria-label="Chuyển đến slide 1"></button>
-                            <button type="button" class="slider-dot" role="tab" aria-selected="false" aria-label="Chuyển đến slide 2"></button>
-                            <button type="button" class="slider-dot" role="tab" aria-selected="false" aria-label="Chuyển đến slide 3"></button>
+                        <div class="poster-media">
+                            <img src="/assets/images/banners/banner-caphe-reve.png" alt="Cà phê Rêve" class="poster-product-img" loading="eager">
                         </div>
                     </div>
-
-                    <!-- Danh sách voucher khuyến mãi -->
-                    <div id="promotions" class="promo-vouchers-row">
-                        <!-- Voucher REVE30 -->
-                        <div class="voucher-ticket">
-                            <div class="ticket-left">
-                                <span class="ticket-code">REVE30</span>
-                                <span class="ticket-desc">Giảm 30% cho<br>đơn hàng đầu tiên</span>
-                            </div>
-                            <div class="ticket-divider" aria-hidden="true"></div>
-                            <div class="ticket-right">
-                                <button type="button" class="coupon-code-btn" data-code="REVE30" aria-label="Lưu mã REVE30">Lưu mã</button>
-                            </div>
-                        </div>
-
-                        <!-- Voucher FREESHIP -->
-                        <div class="voucher-ticket">
-                            <div class="ticket-left">
-                                <span class="ticket-code">FREESHIP</span>
-                                <span class="ticket-desc">Miễn phí giao hàng</span>
-                            </div>
-                            <div class="ticket-divider" aria-hidden="true"></div>
-                            <div class="ticket-right">
-                                <button type="button" class="coupon-code-btn" data-code="FREESHIP" aria-label="Lưu mã FREESHIP">Lưu mã</button>
-                            </div>
-                        </div>
-
-                        <!-- Voucher REVE50K -->
-                        <div class="voucher-ticket">
-                            <div class="ticket-left">
-                                <span class="ticket-code">REVE50K</span>
-                                <span class="ticket-desc">Giảm 50.000đ cho<br>đơn từ 150.000đ</span>
-                            </div>
-                            <div class="ticket-divider" aria-hidden="true"></div>
-                            <div class="ticket-right">
-                                <button type="button" class="coupon-code-btn" data-code="REVE50K" aria-label="Lưu mã REVE50K">Lưu mã</button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Khu vực món bán chạy nhất ("Được Yêu Thích Tại Rêve") -->
-                    <section id="bestsellers" class="section-block">
-                        <div class="section-header-wrap">
-                            <div class="section-title-group">
-                                <span class="section-subhead">Gợi Ý Hôm Nay</span>
-                                <h2 class="section-heading">Được Yêu Thích Tại Rêve</h2>
-                            </div>
-                            <a href="#mainMenuSection" class="section-view-all">
-                                <span>Xem toàn bộ</span>
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-                            </a>
-                        </div>
-
-                        <div class="product-grid" id="bestsellerGrid">
-                            <!-- Render tự động bằng JavaScript -->
-                        </div>
-                    </section>
-
-                    <!-- Khu vực món mới ("Hương Vị Mới") -->
-                    <section id="newArrivals" class="section-block">
-                        <div class="section-header-wrap">
-                            <div class="section-title-group">
-                                <span class="section-subhead">Mới Ra Mắt</span>
-                                <h2 class="section-heading">Hương Vị Mới</h2>
-                            </div>
-                            <a href="#mainMenuSection" class="section-view-all">
-                                <span>Khám phá thêm</span>
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-                            </a>
-                        </div>
-
-                        <div class="product-grid" id="newArrivalsGrid">
-                            <!-- Render tự động bằng JavaScript -->
-                        </div>
-                    </section>
-
-                    <!-- Khu vực thực đơn chính (lọc theo danh mục, giá, từ khóa, sắp xếp) -->
-                    <section id="mainMenuSection" class="section-block">
-                        <div class="section-header-wrap">
-                            <div class="section-title-group">
-                                <span class="section-subhead" id="mainSectionSubhead">Thực Đơn Đầy Đủ</span>
-                                <h2 class="section-heading" id="mainSectionTitle">
-                                    Thực Đơn Đồ Uống Rêve
-                                    <span class="catalog-product-count" id="productCountBadge">(34 sản phẩm)</span>
-                                </h2>
-                            </div>
-                        </div>
-
-                        <!-- Bộ lọc và sắp xếp sản phẩm -->
-                        <div class="catalog-filter-bar" id="catalogFilterBar">
-                            <div class="catalog-filter-row">
-                                <!-- Dropdown sắp xếp -->
-                                <div class="catalog-filter-item catalog-filter-sort">
-                                    <label for="catalogSortSelect" class="filter-label">
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 16 4 4 4-4"></path><path d="M7 20V4"></path><path d="m21 8-4-4-4 4"></path><path d="M17 4v16"></path></svg>
-                                        <span>Sắp xếp:</span>
-                                    </label>
-                                    <div class="filter-select-wrap">
-                                        <select id="catalogSortSelect" class="filter-select" aria-label="Sắp xếp sản phẩm">
-                                            <option value="default">Mặc định</option>
-                                            <option value="name-asc">Tên A → Z</option>
-                                            <option value="name-desc">Tên Z → A</option>
-                                            <option value="price-asc">Giá tăng dần</option>
-                                            <option value="price-desc">Giá giảm dần</option>
-                                            <option value="newest">Hàng mới nhất</option>
-                                        </select>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="product-grid" id="mainProductGrid">
-                            <!-- Render tự động bằng JavaScript -->
-                        </div>
-                    </section>
-
                 </div>
-            </div>
+            </article>
+
+            <!-- POSTER 2: TRÀ & MATCHA (Nền xanh sage, Ảnh trái - Chữ phải) -->
+            <article class="brand-poster-item poster-tea" id="posterTea">
+                <div class="container poster-container">
+                    <div class="poster-inner poster-layout-reversed">
+                        <div class="poster-media">
+                            <img src="/assets/images/banners/banner-matcha-dau.png" alt="Matcha Dâu Rêve" class="poster-product-img" loading="lazy">
+                        </div>
+                        <div class="poster-content">
+                            <h2 class="poster-title" data-i18n="poster_tea_title">TRÀ & MATCHA</h2>
+                            <p class="poster-desc" data-i18n="poster_tea_desc">
+                                Búp trà cao nguyên ủ lạnh thanh tao hòa cùng bột Matcha Uji Nhật Bản nguyên chất, mang lại từng ngụm ngọt mát và thư thái trọn ngày dài.
+                            </p>
+                            <div class="poster-actions">
+                                <a href="/thuc-don/tra/" class="btn-poster-cta btn-poster-white">
+                                    <span data-i18n="poster_tea_cta">Khám phá trà</span>
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </article>
+
+            <!-- POSTER 3: BÁNH NGỌT RÊVE (Nền kem ngà, Chữ trái - Ảnh phải) -->
+            <article class="brand-poster-item poster-pastry" id="posterPastry">
+                <div class="container poster-container">
+                    <div class="poster-inner poster-layout-normal">
+                        <div class="poster-content poster-content-dark">
+                            <h2 class="poster-title poster-title-dark" data-i18n="poster_pastry_title">BÁNH NGỌT RÊVE</h2>
+                            <p class="poster-desc poster-desc-dark" data-i18n="poster_pastry_desc">
+                                Bánh sừng bò ngàn lớp thơm lừng bơ Pháp giòn rụm cùng các món bánh tươi mềm xốp, kết hợp hoàn hảo cùng tách cà phê thơm nồng.
+                            </p>
+                            <div class="poster-actions">
+                                <a href="/thuc-don/banh-ngot/" class="btn-poster-cta btn-poster-primary">
+                                    <span data-i18n="poster_pastry_cta">Xem bánh ngọt</span>
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                                </a>
+                            </div>
+                        </div>
+                        <div class="poster-media">
+                            <img src="/assets/images/banners/banner-pastries-duo.png" alt="Bánh ngọt Rêve" class="poster-product-img poster-img-pastry" loading="lazy">
+                        </div>
+                    </div>
+                </div>
+            </article>
+
+                        <!-- POSTER 4: WINTER 2026 (Banner hình nền chính thức Winter 2026) -->
+            <article class="brand-poster-item poster-winter" id="posterWinter">
+                <!-- Hiển thị trọn vẹn banner trên mobile khi màn hình hẹp -->
+                <div class="poster-winter-mobile-banner" aria-hidden="true">
+                    <img src="/assets/images/banners/winter-2026-banner.png" alt="Bộ sưu tập Winter 2026" class="poster-winter-banner-img" loading="lazy">
+                </div>
+                <div class="container poster-container poster-winter-container">
+                    <div class="poster-winter-grid">
+                        <!-- Khoảng trống bên trái dành cho 4 sản phẩm trong ảnh nền -->
+                        <div class="poster-winter-left-space" aria-hidden="true"></div>
+                        <!-- Khối nội dung HTML bên phải -->
+                        <div class="poster-content poster-content-winter">
+                            <h2 class="poster-title poster-title-winter" data-i18n="poster_winter_title">BỘ SƯU TẬP WINTER 2026</h2>
+                            <p class="poster-desc poster-desc-winter" data-i18n="poster_winter_desc">
+                                Bình giữ nhiệt, ly và túi tote mang sắc màu mùa đông của Rêve. Một chút ấm áp dành cho những ngày se lạnh.
+                            </p>
+                            <div class="poster-actions">
+                                <a href="/thuc-don/#winterCollectionSection" class="btn-poster-cta btn-poster-winter-cta">
+                                    <span data-i18n="poster_winter_cta">Khám phá bộ sưu tập</span>
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </article>
+
+            <!-- POSTER 5: DẤU ẤN RÊVE - KHÁM PHÁ HƯƠNG VỊ ĐẠI DIỆN (TRÀN NGANG 100%) -->
+            <article class="brand-poster-item poster-signature-fullwidth" id="posterSignature">
+                <a href="/thuc-don/" class="poster-fullwidth-link" aria-label="Khám phá hương vị đại diện của Rêve — Xem thực đơn 47 món" title="Khám phá hương vị đại diện của Rêve — Xem thực đơn">
+                    <img src="/assets/images/banners/reve-featured-banner.png"
+                         alt="Khám phá hương vị đại diện của Rêve — Tinh hoa cà phê, trà, matcha và bánh ngọt chuẩn vị"
+                         class="poster-fullwidth-img"
+                         loading="lazy">
+                </a>
+            </article>
+
         </section>
 
-        <!-- Câu chuyện thương hiệu Rêve -->
-        <section id="brandStory" class="brand-story-section">
-            <div class="container brand-story-grid">
-                <div class="story-image-wrap">
-                    <div class="story-showcase-grid">
-                        <div class="story-showcase-item">
-                            <img src="/assets/images/products/ca-phe/caphe-reve.png" alt="Cà phê Rêve" class="showcase-thumb" loading="lazy">
-                            <span class="showcase-name">Cà phê Rêve</span>
-                        </div>
-                        <div class="story-showcase-item">
-                            <img src="/assets/images/products/tra/trasua-reve.png" alt="Trà Sữa Rêve" class="showcase-thumb" loading="lazy">
-                            <span class="showcase-name">Trà Sữa Rêve</span>
-                        </div>
-                        <div class="story-showcase-item">
-                            <img src="/assets/images/products/tra/tra-sen-vang.png" alt="Trà Sen Vàng" class="showcase-thumb" loading="lazy">
-                            <span class="showcase-name">Trà Sen Vàng</span>
-                        </div>
-                        <div class="story-showcase-item">
-                            <img src="/assets/images/products/banh-ngot/reve-dau-kem-sua.png" alt="Rêve Dâu Kem Sữa" class="showcase-thumb" loading="lazy">
-                            <span class="showcase-name">Rêve Dâu Kem Sữa</span>
-                        </div>
-                    </div>
-                    <div class="story-badge-overlay">
-                        <div class="badge-text-title">Rêve Café & Tea</div>
-                        <div class="badge-text-sub">Bộ sưu tập sản phẩm đặc trưng</div>
-                    </div>
-                </div>
-
-                <div class="story-content">
-                    <span class="story-subhead">Câu Chuyện Thương Hiệu</span>
-                    <h2 class="story-heading">
-                        Rêve — Nơi Giấc Mơ Trà & Cà Phê
-                        <br>
-                        <span>Hòa Cùng Nét Thanh Lịch Pháp</span>
-                    </h2>
-                    <p class="story-desc">
-                        Trong tiếng Pháp, <strong>Rêve</strong> có nghĩa là "Giấc mơ". Khởi nguồn từ niềm đam mê mang tới những thức uống chất lượng, Rêve tạo nên không gian thư thái cùng trải nghiệm thưởng thức tinh tế, đậm đà trong từng ngụm trà và giọt cà phê.
-                    </p>
-                    <p class="story-desc">
-                        Từ hạt cà phê Robusta và Arabica rang mộc chuẩn gu, búp trà thơm tươi cao nguyên, sữa tươi thanh béo cho đến bánh ngọt mềm xốp, mỗi món tại Rêve đều được chuẩn bị chu đáo để mang lại sự hài lòng cho bạn mỗi ngày.
-                    </p>
-
-                    <!-- 4 đặc điểm danh mục sản phẩm chính thức -->
-                    <div class="story-features">
-                        <div class="feature-item">
-                            <div class="feature-icon-box">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/></svg>
-                            </div>
-                            <div>
-                                <h4>Cà Phê Rang Xay Nguyên Bản</h4>
-                                <p>Hạt cà phê chọn lọc cao nguyên, pha phin và pha máy đậm đà chuẩn vị.</p>
-                            </div>
-                        </div>
-
-                        <div class="feature-item">
-                            <div class="feature-icon-box">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
-                            </div>
-                            <div>
-                                <h4>Trà Tươi & Matcha Thượng Hạng</h4>
-                                <p>Lục trà lài, trà ô long cùng bột matcha Nhật Bản thơm dịu, thanh mát.</p>
-                            </div>
-                        </div>
-
-                        <div class="feature-item">
-                            <div class="feature-icon-box">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 13H3"/><path d="M16 17H3"/><path d="m7.2 7.9-3.388 2.5A2 2 0 0 0 3 12.01V20a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-8.654c0-2-2.44-6.026-6.44-8.026a1 1 0 0 0-1.082.057L10.4 5.6"/><circle cx="9" cy="7" r="2"/></svg>
-                            </div>
-                            <div>
-                                <h4>Bánh Ngọt & Topping Tươi</h4>
-                                <p>Bánh sừng bò, bánh dâu, tiramisu cùng 16 loại topping đa dạng, hấp dẫn.</p>
-                            </div>
-                        </div>
-
-                        <div class="feature-item">
-                            <div class="feature-icon-box">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-                            </div>
-                            <div>
-                                <h4>Phụ Kiện Rêve Thời Thượng</h4>
-                                <p>Ly, bình giữ nhiệt và túi tote thiết kế độc quyền, tiện dụng mỗi ngày.</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
     </main>
 
     <!-- Chân trang (Footer) -->
-    <footer id="contact" class="main-footer">
+    <footer class="main-footer">
         <div class="container footer-grid">
 
-            <!-- Cột 1: Thông tin thương hiệu -->
             <div class="footer-brand-col">
                 <a href="/" class="brand-logo-wrap footer-brand-logo-wrap" title="Trang chủ Rêve">
                     <img src="/assets/Reve_logo.png" alt="Logo Rêve - Café & Tea" class="brand-logo-img">
@@ -505,19 +316,16 @@
                 </a>
             </div>
 
-            <!-- Cột 2: Liên kết nhanh -->
             <div>
                 <h3 class="footer-col-title">Khám Phá</h3>
                 <ul class="footer-links-list">
                     <li><a href="/">Trang chủ</a></li>
                     <li><a href="/thuc-don/">Thực đơn đồ uống</a></li>
-                    <li><a href="/#bestsellers">Món bán chạy</a></li>
-                    <li><a href="/#promotions">Chương trình khuyến mãi</a></li>
-                    <li><a href="/#brandStory">Về thương hiệu Rêve</a></li>
+                    <li><a href="/gioi-thieu/">Về thương hiệu Rêve</a></li>
+                    <li><a href="/lien-he/">Thông tin liên hệ</a></li>
                 </ul>
             </div>
 
-            <!-- Cột 3: Chính sách khách hàng -->
             <div>
                 <h3 class="footer-col-title">Chính Sách</h3>
                 <ul class="footer-links-list">
@@ -525,38 +333,29 @@
                     <li><a href="javascript:void(0);">Chính sách đổi trả & hoàn tiền</a></li>
                     <li><a href="javascript:void(0);">Bảo vệ thông tin người dùng</a></li>
                     <li><a href="javascript:void(0);">Điều khoản sử dụng dịch vụ</a></li>
-                    <li><a href="javascript:void(0);">Quy trình xử lý khiếu nại</a></li>
                 </ul>
             </div>
 
-            <!-- Cột 4: Liên hệ và nhận tin -->
             <div>
                 <h3 class="footer-col-title">Thông Tin Liên Hệ</h3>
                 <ul class="footer-contact-info">
                     <li>
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-                        <span>123 Đại Lộ Giấc Mơ, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh</span>
+                        <span>Hotline: 19001755 (08:00 - 22:30 hàng ngày)</span>
                     </li>
                     <li>
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-                        <span><a href="/#contact">Hỗ trợ khách hàng & Hợp tác</a></span>
+                        <span><a href="/lien-he/">Hỗ trợ khách hàng & Hợp tác</a></span>
                     </li>
                     <li>
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
                         <span>contact@reve.vn</span>
                     </li>
                 </ul>
-
-                <p class="footer-newsletter-text">Đăng ký nhận tin tức & mã giảm giá mới:</p>
-                <form class="newsletter-form" onsubmit="event.preventDefault(); showToast('Cảm ơn bạn đã đăng ký nhận bản tin Rêve!', 'success'); this.reset();">
-                    <input type="email" class="newsletter-input" placeholder="Email của bạn..." required>
-                    <button type="submit" class="newsletter-btn">Gửi</button>
-                </form>
             </div>
 
         </div>
 
-        <!-- Dòng bản quyền cuối trang -->
         <div class="footer-bottom-bar">
             <div class="container footer-bottom-content">
                 <p>© 2026 Rêve Café & Tea.</p>
@@ -569,8 +368,7 @@
     <div id="quickViewModal" class="custom-modal" role="dialog" aria-modal="true" aria-labelledby="modalProductName">
         <button type="button" id="closeQuickViewBtn" class="modal-close-btn" aria-label="Đóng cửa sổ">✕</button>
 
-                <div class="modal-grid">
-            <!-- Cột trái: Ảnh món, tên món và toàn bộ mô tả sản phẩm -->
+        <div class="modal-grid">
             <div class="modal-product-preview">
                 <div class="modal-preview-header">
                     <div class="modal-img-wrap">
@@ -582,100 +380,57 @@
                     </div>
                 </div>
 
-                <!-- Khối MÔ TẢ SẢN PHẨM ở cột bên trái -->
                 <div class="modal-preview-desc-section" id="modalSectionDescription">
                     <h4 class="preview-desc-title">MÔ TẢ SẢN PHẨM</h4>
-                    <div id="modalProductFullDesc" class="modal-full-description">
-                        <!-- Hiển thị đầy đủ mô tả từ dữ liệu Excel -->
-                    </div>
+                    <div id="modalProductFullDesc" class="modal-full-description"></div>
                 </div>
             </div>
 
-            <!-- Cột phải: Quy cách / Size / Tùy chọn & Ghi chú -->
             <div class="modal-options-wrap">
                 <div class="modal-scroll-body">
-                    <!-- Chọn quy cách / dung tích (Phụ kiện & Hàng đóng gói) -->
                     <div class="modal-option-section" id="modalSectionCapacity" style="display: none;">
-                        <h4 class="option-group-title">
-                            <span id="modalCapacityTitle">QUY CÁCH</span>
-                        </h4>
-                        <div class="modal-spec-pill-group" id="modalCapacityOptions">
-                            <!-- Render tự động dạng pill -->
-                        </div>
+                        <h4 class="option-group-title"><span id="modalCapacityTitle">QUY CÁCH</span></h4>
+                        <div class="modal-spec-pill-group" id="modalCapacityOptions"></div>
                     </div>
 
-                    <!-- Chọn màu sắc phụ kiện -->
                     <div class="modal-option-section" id="modalSectionColor" style="display: none;">
-                        <h4 class="option-group-title">
-                            <span>MÀU SẮC</span>
-                        </h4>
-                        <div class="modal-spec-pill-group" id="modalColorOptions">
-                            <!-- Render tự động bằng JavaScript -->
-                        </div>
+                        <h4 class="option-group-title"><span>MÀU SẮC</span></h4>
+                        <div class="modal-spec-pill-group" id="modalColorOptions"></div>
                     </div>
 
-                    <!-- Chọn size đồ uống -->
                     <div class="modal-option-section" id="modalSectionSize">
-                        <h4 class="option-group-title">
-                            <span>KÍCH CỠ</span>
-                        </h4>
-                        <div class="modal-options-grid modal-size-grid" id="modalSizeOptions">
-                            <!-- Render tự động bằng JavaScript -->
-                        </div>
+                        <h4 class="option-group-title"><span>KÍCH CỠ</span></h4>
+                        <div class="modal-options-grid modal-size-grid" id="modalSizeOptions"></div>
                     </div>
 
-                    <!-- Chọn mức đường -->
                     <div class="modal-option-section" id="modalSectionSugar">
-                        <h4 class="option-group-title">
-                            <span>LƯỢNG ĐƯỜNG</span>
-                        </h4>
-                        <div class="pill-options-row" id="modalSugarOptions">
-                            <!-- Render tự động bằng JavaScript -->
-                        </div>
+                        <h4 class="option-group-title"><span>LƯỢNG ĐƯỜNG</span></h4>
+                        <div class="pill-options-row" id="modalSugarOptions"></div>
                     </div>
 
-                    <!-- Chọn nhiệt độ (Nóng / Đá) -->
                     <div class="modal-option-section" id="modalSectionTemp" style="display: none;">
-                        <h4 class="option-group-title">
-                            <span>NHIỆT ĐỘ</span>
-                        </h4>
-                        <div class="pill-options-row" id="modalTempOptions">
-                            <!-- Render tự động bằng JavaScript -->
-                        </div>
+                        <h4 class="option-group-title"><span>NHIỆT ĐỘ</span></h4>
+                        <div class="pill-options-row" id="modalTempOptions"></div>
                     </div>
 
-                    <!-- Chọn mức đá -->
                     <div class="modal-option-section" id="modalSectionIce">
-                        <h4 class="option-group-title">
-                            <span>LƯỢNG ĐÁ</span>
-                        </h4>
-                        <div class="pill-options-row" id="modalIceOptions">
-                            <!-- Render tự động bằng JavaScript -->
-                        </div>
+                        <h4 class="option-group-title"><span>LƯỢNG ĐÁ</span></h4>
+                        <div class="pill-options-row" id="modalIceOptions"></div>
                     </div>
 
-                    <!-- Chọn topping kèm theo số lượng -->
                     <div class="modal-option-section" id="modalSectionTopping">
-                        <h4 class="option-group-title">
-                            <span>TOPPING</span>
-                        </h4>
-                        <div class="modal-toppings-portion-list" id="modalToppingOptions">
-                            <!-- Render danh sách topping tự động -->
-                        </div>
+                        <h4 class="option-group-title"><span>TOPPING</span></h4>
+                        <div class="modal-toppings-portion-list" id="modalToppingOptions"></div>
                     </div>
 
-                    <!-- Ghi chú cho quán / cửa hàng -->
                     <div class="modal-option-section" id="modalSectionNote">
-                        <h4 class="option-group-title">
-                            <span id="modalNoteTitle">GHI CHÚ CHO QUÁN</span>
-                        </h4>
+                        <h4 class="option-group-title"><span id="modalNoteTitle">GHI CHÚ CHO QUÁN</span></h4>
                         <textarea id="modalNote" class="modal-note-input" rows="2" placeholder="Ví dụ: Ít đường, ít đá, đóng gói mang đi..."></textarea>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- Khung cố định đáy: Số lượng và nút thêm vào giỏ -->
         <div class="modal-footer-actions">
             <div class="modal-qty-control qty-stepper-compact">
                 <button type="button" id="modalQtyDecrease" class="modal-qty-btn btn-step" onclick="changeModalProductQty(-1)" aria-label="Giảm số lượng">−</button>
@@ -701,9 +456,7 @@
             <button type="button" id="closeCartBtn" class="close-cart-btn" aria-label="Đóng giỏ hàng">✕</button>
         </div>
 
-        <div class="mini-cart-body" id="miniCartList">
-            <!-- Render tự động từ giỏ hàng -->
-        </div>
+        <div class="mini-cart-body" id="miniCartList"></div>
 
         <div class="mini-cart-footer">
             <div class="mini-cart-subtotal-row">
@@ -711,30 +464,25 @@
                 <span class="subtotal-value" id="miniCartTotal">0 đ</span>
             </div>
             <div class="mini-cart-actions">
-                <a href="/thanh-toan/" class="btn-drawer-checkout" id="miniCartCheckoutBtn">
-                    Tiến hành thanh toán
-                </a>
-                <a href="/gio-hang/" class="btn-drawer-cart">
-                    Xem giỏ hàng đầy đủ
-                </a>
+                <a href="/thanh-toan/" class="btn-drawer-checkout" id="miniCartCheckoutBtn">Tiến hành thanh toán</a>
+                <a href="/gio-hang/" class="btn-drawer-cart">Xem giỏ hàng đầy đủ</a>
             </div>
         </div>
     </aside>
 
-    <!-- Các file JavaScript -->
+    <!-- JavaScript -->
     <script src="/js/vendor/lucide.min.js"></script>
     <script src="/js/utils/formatters.js"></script>
     <script src="/js/utils/toast.js"></script>
+    <script src="/js/utils/i18n.js"></script>
     <script src="/js/data/products.js"></script>
     <script src="/js/services/storage.js"></script>
+    <script src="/js/services/promotions.js"></script>
+    <script src="/js/services/loyalty.js"></script>
     <script src="/js/components/quickview.js"></script>
     <script src="/js/components/cart-drawer.js"></script>
     <script src="/js/pages/auth.js"></script>
     <script src="/js/main.js"></script>
-    
-    
-    
-    
 
 </body>
 
