@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <base href="/">
-    <title>Rêve</title>
+    <title>Rêve Café & Tea</title>
     <link rel="icon" type="image/png" href="/assets/Reve_logo.png">
     <link rel="apple-touch-icon" href="/assets/Reve_logo.png">
     <meta name="description" content="Quản lý tài khoản thành viên Rêve Café & Tea - Thông tin cá nhân, đơn hàng, sổ địa chỉ.">
@@ -78,29 +78,56 @@
             </div>
 
             <!-- Các nút chức năng trên header -->
-            <div class="header-actions">
-                <!-- Nút tài khoản -->
-                <a href="/tai-khoan/" class="account-action active-page" id="headerUserAccount" title="Tài khoản khách hàng">
-                    <div class="action-icon-circle" style="background-color: var(--color-primary-light);">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--color-primary);"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                        <div class="header-actions">
+                <!-- Biểu tượng cờ Việt Nam chuẩn quốc gia -->
+                <div class="header-flag-vn" title="Việt Nam" aria-label="Việt Nam">
+                    <span class="flag-vn-wrap">
+                        <svg class="flag-vn-svg" viewBox="0 0 30 20" width="30" height="20" xmlns="http://www.w3.org/2000/svg">
+                            <rect width="30" height="20" fill="#DA251D"/>
+                            <polygon points="15,4 16.347,8.146 20.706,8.146 17.180,10.708 18.527,14.854 15,12.292 11.473,14.854 12.820,10.708 9.294,8.146 13.653,8.146" fill="#FFFF00"/>
+                        </svg>
+                    </span>
+                </div>
+
+                <!-- Hotline giao tận nơi -->
+                <a href="tel:19001755" class="header-hotline-action" title="Hotline giao tận nơi">
+                    <div class="action-icon-circle">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
                     </div>
                     <div class="account-text-wrap">
-                        <span class="account-label">Xin chào,</span>
-                        <span class="account-val" id="headerUserNameText" style="color: var(--color-primary); font-weight: 700;">Tài khoản</span>
+                        <span class="account-label" data-i18n="header_delivery">Giao tận nơi</span>
+                        <span class="account-val">19001755</span>
                     </div>
                 </a>
 
-                <!-- Nút giỏ hàng -->
-                <a href="/gio-hang/" class="cart-action-btn" title="Xem giỏ hàng">
-                    <div class="cart-icon-wrap">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-                        <span class="cart-count-badge" id="headerCartCount">0</span>
+                <!-- Nút tài khoản -->
+                <a href="/dang-nhap/" class="account-action" id="headerUserAccount" title="Tài khoản khách hàng">
+                    <div class="action-icon-circle">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                     </div>
-                    <div class="cart-btn-info">
-                        <span class="cart-btn-label">Giỏ hàng</span>
-                        <span class="header-cart-subtotal" id="headerCartSubtotal">0 đ</span>
+                    <div class="account-text-wrap">
+                        <span class="account-label">Tài khoản</span>
+                        <span class="account-val">Đăng nhập</span>
                     </div>
                 </a>
+
+                <!-- Nút giỏ hàng (khung viền bo tròn, badge nhạt như ảnh mẫu) -->
+                <button type="button" class="cart-action-btn btn-open-cart" title="Xem giỏ hàng">
+                    <div class="cart-icon-wrap">
+                    <svg class="cart-svg-icon" width="22" height="20" viewBox="0 0 24 22" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M5.5 5.2H22.2L19.8 14H7.2L5.5 5.2Z" fill="#F5A623"/>
+                        <line x1="9.8" y1="7" x2="9.8" y2="12.2" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"/>
+                        <line x1="13.7" y1="7" x2="13.7" y2="12.2" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"/>
+                        <line x1="17.6" y1="7" x2="17.6" y2="12.2" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"/>
+                        <path d="M1.5 2H4.2L6.8 14H20" stroke="#3D4A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <circle cx="8.2" cy="18.5" r="2" fill="#3D4A52"/>
+                        <circle cx="18.5" cy="18.5" r="2" fill="#3D4A52"/>
+                    </svg>
+                </div>
+                    <span class="cart-btn-label">Giỏ hàng</span>
+                    <span class="cart-count-badge" id="headerCartCount">0</span>
+                    <span class="header-cart-subtotal" id="headerCartSubtotal" style="display: none;">0 đ</span>
+                </button>
             </div>
 
         </div>
@@ -133,20 +160,13 @@
                     </a>
                 </li>
                 <li>
-                    <a href="/#promotions" class="nav-link">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-badge-percent nav-item-icon"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path d="m15 9-6 6"/><path d="M9 9h.01"/><path d="M15 15h.01"/></svg>
-                        <span>Khuyến mãi</span>
-                        <span class="nav-link-badge">Hot</span>
-                    </a>
-                </li>
-                <li>
-                    <a href="/#brandStory" class="nav-link">
+                    <a href="/gioi-thieu/" class="nav-link">
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-book-open nav-item-icon"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>
                         <span>Giới thiệu</span>
                     </a>
                 </li>
                 <li>
-                    <a href="/#contact" class="nav-link">
+                    <a href="/lien-he/" class="nav-link">
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-phone nav-item-icon"><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/></svg>
                         <span>Liên hệ</span>
                     </a>
@@ -196,6 +216,12 @@
                     <button type="button" class="account-nav-btn active" data-tab="profile" id="tabBtnProfile">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                         <span>Thông tin tài khoản</span>
+                    </button>
+
+                    <button type="button" class="account-nav-btn" data-tab="loyalty" id="tabBtnLoyalty">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                        <span>Điểm Rêve</span>
+                        <span class="account-order-count loyalty-point-badge" id="sidebarPointsBadge">0 đ</span>
                     </button>
 
                     <button type="button" class="account-nav-btn" data-tab="orders" id="tabBtnOrders">
@@ -343,6 +369,84 @@
                     </div>
                 </div>
 
+
+                <!-- Tab 5: Điểm Rêve & Đổi Quà -->
+                <div class="account-panel-card" id="panelLoyalty">
+                    <div class="account-panel-header">
+                        <div class="panel-header-badge">
+                            <i class="fa-solid fa-crown" style="color: #d4af37;"></i>
+                            <span>Rêve Club Member</span>
+                        </div>
+                        <h2 class="account-panel-title">Điểm Rêve &amp; Đổi Quà</h2>
+                        <p class="account-panel-sub">Tích lũy 1 điểm cho mỗi 10.000đ giá trị đơn hàng hoàn tất để nhận quà tặng độc quyền từ Rêve.</p>
+                    </div>
+
+                    <!-- Thẻ Điểm Thành Viên Rêve -->
+                    <div class="loyalty-card-overview">
+                        <div class="loyalty-card-info">
+                            <span class="loyalty-card-tag">ĐIỂM HIỆN CÓ</span>
+                            <div class="loyalty-points-current">
+                                <span class="points-val" id="loyaltyBalance">0</span>
+                                <span class="points-unit">điểm</span>
+                            </div>
+                            <div class="loyalty-card-meta">
+                                <span>Tổng điểm trọn đời: <strong id="loyaltyLifetime">0</strong> điểm</span>
+                                <span>• Tỷ lệ: 10.000đ = 1 điểm</span>
+                            </div>
+                        </div>
+                        <div class="loyalty-card-graphic">
+                            <div class="graphic-star-circle">
+                                <i class="fa-solid fa-award"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Khu vực 1: Danh mục Quà Tặng Đổi Điểm -->
+                    <div class="loyalty-section-group">
+                        <div class="loyalty-group-title-row">
+                            <h3 class="loyalty-group-title">Danh Mục Quà Đổi Điểm</h3>
+                            <span class="loyalty-group-hint">Điểm trừ trực tiếp khi đổi thành công • Không thể hoàn lại</span>
+                        </div>
+
+                        <div class="loyalty-gifts-grid" id="loyaltyGiftsGrid">
+                            <!-- Render tự động bằng JavaScript -->
+                        </div>
+                    </div>
+
+                    <!-- Khu vực 2: Lịch sử Tích / Đổi Điểm -->
+                    <div class="loyalty-section-group">
+                        <div class="loyalty-group-title-row">
+                            <h3 class="loyalty-group-title">Lịch Sử Biến Động Điểm</h3>
+                        </div>
+
+                        <div class="loyalty-history-table-wrap">
+                            <table class="loyalty-table">
+                                <thead>
+                                    <tr>
+                                        <th>Thời gian</th>
+                                        <th>Loại giao dịch</th>
+                                        <th>Biến động</th>
+                                        <th>Mô tả / Mã đơn</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="loyaltyHistoryTableBody">
+                                    <!-- Render tự động bằng JavaScript -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Khu vực 3: Danh sách Quà Đã Đổi -->
+                    <div class="loyalty-section-group">
+                        <div class="loyalty-group-title-row">
+                            <h3 class="loyalty-group-title">Quà Đã Đổi Của Bạn</h3>
+                        </div>
+
+                        <div id="loyaltyRedemptionsList">
+                            <!-- Render tự động bằng JavaScript -->
+                        </div>
+                    </div>
+                </div>
             </section>
 
         </div>
@@ -393,7 +497,7 @@
                 <ul class="footer-contact-info">
                     <li>
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-                        <span>123 Đại Lộ Giấc Mơ, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh</span>
+                        <span>Hotline: 19001755 (08:00 - 22:30 hàng ngày)</span>
                     </li>
                     <li>
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
@@ -427,10 +531,10 @@
     <div class="custom-modal" id="addressModal" style="max-width: 520px; padding: 28px;" role="dialog" aria-modal="true">
         <button type="button" class="modal-close-btn" id="closeAddressModalBtn" aria-label="Đóng">✕</button>
         <h3 id="addressModalTitle" style="font-size: 18px; font-weight: 700; color: var(--color-text); margin-bottom: 16px;">Thêm Địa Chỉ Giao Hàng</h3>
-        
+
         <form id="addressForm" novalidate>
             <input type="hidden" id="editAddressId" value="">
-            
+
             <div class="form-field-group" style="margin-bottom: 14px;">
                 <label for="addrRecipientName" class="form-field-label">Họ và tên người nhận <span class="required-mark">*</span></label>
                 <input type="text" id="addrRecipientName" class="form-input-control" placeholder="Ví dụ: Nguyễn Văn A" required>
@@ -488,13 +592,16 @@
     <!-- Các file JavaScript -->
     <script src="/js/utils/formatters.js"></script>
     <script src="/js/utils/toast.js"></script>
+    <script src="/js/utils/i18n.js"></script>
     <script src="/js/data/products.js"></script>
     <script src="/js/services/storage.js"></script>
+    <script src="/js/services/promotions.js"></script>
+    <script src="/js/services/loyalty.js"></script>
     <script src="/js/pages/auth.js"></script>
     <script src="/js/main.js"></script>
-    
-    
-    
+
+
+
     <script>
         /**
          * RÊVE ACCOUNT SCRIPT (Highlands Coffee Style)
@@ -718,7 +825,8 @@
                 'profile': 'panelProfile',
                 'orders': 'panelOrders',
                 'password': 'panelPassword',
-                'addresses': 'panelAddresses'
+                'addresses': 'panelAddresses',
+                'loyalty': 'panelLoyalty'
             };
 
             const targetPanelId = panelMap[tabKey];
@@ -738,6 +846,7 @@
             // Re-render if tab is orders or addresses
             if (tabKey === 'orders') renderAccountOrders();
             if (tabKey === 'addresses') renderAccountAddresses();
+            if (tabKey === 'loyalty') renderAccountLoyalty();
         }
 
         /**
@@ -803,8 +912,8 @@
 
             const orders = JSON.parse(localStorage.getItem('reve_orders') || '[]');
 
-            const filteredOrders = filter === 'all' 
-                ? orders 
+            const filteredOrders = filter === 'all'
+                ? orders
                 : orders.filter(o => o.status === filter);
 
             if (filteredOrders.length === 0) {
@@ -852,7 +961,10 @@
                     }
                     if (item.color) options.push(`Màu: ${item.color}`);
                     if (item.sizeName) options.push(item.sizeName);
-                    if (item.sugar) options.push(`Đường: ${item.sugar}`);
+                    if (item.sugar) {
+                        const sugarText = typeof formatSugar === 'function' ? formatSugar(item.sugar) : (item.sugar === '0%' ? 'Không đường' : item.sugar);
+                        options.push(`Đường: ${sugarText}`);
+                    }
                     if (item.ice && item.temp !== 'Nóng') options.push(`Đá: ${item.ice}`);
                     const optStr = options.join(' • ');
 
@@ -970,7 +1082,10 @@
                         if (item.color) optParts.push(`Màu: ${item.color}`);
                         if (item.sizeName) optParts.push(item.sizeName);
                         else if (item.size) optParts.push(`Size ${item.size}`);
-                        if (item.sugar) optParts.push(`Đường: ${item.sugar}`);
+                        if (item.sugar) {
+                            const sugarText = typeof formatSugar === 'function' ? formatSugar(item.sugar) : (item.sugar === '0%' ? 'Không đường' : item.sugar);
+                            optParts.push(`Đường: ${sugarText}`);
+                        }
                         if (item.ice && item.temp !== 'Nóng') optParts.push(`Đá: ${item.ice}`);
                         const optStr = optParts.join(' • ');
 
@@ -1305,6 +1420,141 @@
             document.getElementById('logoutConfirmModal')?.classList.remove('active');
             document.getElementById('logoutConfirmOverlay')?.classList.remove('active');
         }
+
+
+        /* ==========================================================================
+           RÊVE CLUB LOYALTY POINTS LOGIC (TÍCH ĐIỂM & ĐỔI QUÀ)
+           ========================================================================== */
+        function renderAccountLoyalty() {
+            const user = (typeof getLoggedInUser === 'function' ? getLoggedInUser() : null) || (typeof getCurrentUser === 'function' ? getCurrentUser() : null) || currentUser;
+            if (!user) {
+                const loyaltyPanel = document.getElementById('panelLoyalty');
+                if (loyaltyPanel) {
+                    loyaltyPanel.innerHTML = '<div class="account-empty-state"><p>Vui lòng đăng nhập để xem thông tin điểm tích lũy Rêve Club.</p></div>';
+                }
+                return;
+            }
+
+            if (typeof getUserLoyalty !== 'function') return;
+
+            const userLoyalty = getUserLoyalty(user);
+            const currentPoints = userLoyalty.currentPoints || 0;
+            const lifetimePoints = userLoyalty.lifetimePoints || 0;
+
+            // Cập nhật số dư trên header thẻ và sidebar
+            const balanceEl = document.getElementById('loyaltyBalance');
+            const lifetimeEl = document.getElementById('loyaltyLifetime');
+            const sidebarBadge = document.getElementById('sidebarPointsBadge');
+
+            if (balanceEl) balanceEl.textContent = currentPoints;
+            if (lifetimeEl) lifetimeEl.textContent = lifetimePoints;
+            if (sidebarBadge) sidebarBadge.textContent = currentPoints + ' đ';
+
+            // 1. Render danh mục quà đổi điểm
+            const giftsGrid = document.getElementById('loyaltyGiftsGrid');
+            if (giftsGrid && typeof getRedeemGifts === 'function') {
+                const gifts = getRedeemGifts();
+                giftsGrid.innerHTML = gifts.map(g => {
+                    const canAfford = currentPoints >= g.pointsRequired;
+                    return `
+                        <div class="loyalty-gift-card ${canAfford ? 'can-afford' : 'cannot-afford'}">
+                            <div class="gift-thumb-box">
+                                <img src="${g.image}" alt="${g.name}" class="gift-img" onerror="this.src='/assets/Reve_logo.png'">
+                                <span class="gift-points-badge">${g.pointsRequired} điểm</span>
+                            </div>
+                            <div class="gift-body">
+                                <h4 class="gift-name">${g.name}</h4>
+                                <p class="gift-desc">${g.desc || ''}</p>
+                                <div class="gift-action-row">
+                                    <span class="gift-equiv-val">${typeof formatCurrency === 'function' ? formatCurrency(g.originalPrice) : g.originalPrice + ' đ'}</span>
+                                    <button type="button" class="btn-redeem-gift ${canAfford ? '' : 'disabled'}" ${canAfford ? '' : 'disabled'} onclick="handleRedeemGiftClick('${g.id}')">
+                                        ${canAfford ? 'Đổi ngay' : 'Thiếu ' + (g.pointsRequired - currentPoints) + ' điểm'}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // 2. Render lịch sử tích / đổi điểm
+            const historyTbody = document.getElementById('loyaltyHistoryTableBody');
+            if (historyTbody) {
+                const history = userLoyalty.history || [];
+                if (history.length === 0) {
+                    historyTbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding: 24px; color:var(--color-text-muted);">Chưa có lịch sử tích hoặc đổi điểm nào.</td></tr>';
+                } else {
+                    historyTbody.innerHTML = history.map(item => {
+                        const isEarn = item.type === 'EARN';
+                        const timeStr = item.createdAt ? new Date(item.createdAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }) : '--';
+                        return `
+                            <tr>
+                                <td>${timeStr}</td>
+                                <td>
+                                    <span class="loyalty-type-badge ${isEarn ? 'badge-earn' : 'badge-redeem'}">
+                                        ${isEarn ? '+ Tích điểm' : '- Đổi quà'}
+                                    </span>
+                                </td>
+                                <td>
+                                    <strong style="color: ${isEarn ? '#2E7D32' : '#C62828'}; font-size:14px;">
+                                        ${isEarn ? '+' : '-'}${item.points} điểm
+                                    </strong>
+                                </td>
+                                <td>${item.description || item.orderCode || '--'}</td>
+                            </tr>
+                        `;
+                    }).join('');
+                }
+            }
+
+            // 3. Render danh sách quà đã đổi
+            const redemptionsList = document.getElementById('loyaltyRedemptionsList');
+            if (redemptionsList && typeof getUserRedemptions === 'function') {
+                const redemptions = getUserRedemptions(user);
+                if (redemptions.length === 0) {
+                    redemptionsList.innerHTML = '<p style="padding:16px 0; color:var(--color-text-muted); font-size:13.5px;">Bạn chưa thực hiện giao dịch đổi quà nào.</p>';
+                } else {
+                    redemptionsList.innerHTML = '<div class="redemptions-grid">' + redemptions.map(r => {
+                        const timeStr = r.redeemedAt ? new Date(r.redeemedAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }) : '--';
+                        return `
+                            <div class="redeemed-item-card">
+                                <div class="redeemed-item-head">
+                                    <span class="redeemed-code">Mã nhận quà: <strong>${r.redemptionCode}</strong></span>
+                                    <span class="redeemed-status">Sẵn sàng nhận</span>
+                                </div>
+                                <div class="redeemed-item-body">
+                                    <h4 class="redeemed-gift-name">${r.giftName}</h4>
+                                    <p class="redeemed-points-used">Đã dùng: <strong>${r.pointsUsed} điểm</strong> • Ngày đổi: ${timeStr}</p>
+                                </div>
+                            </div>
+                        `;
+                    }).join('') + '</div>';
+                }
+            }
+        }
+
+        async function handleRedeemGiftClick(giftId) {
+            const user = (typeof getLoggedInUser === 'function' ? getLoggedInUser() : null) || (typeof getCurrentUser === 'function' ? getCurrentUser() : null) || currentUser;
+            if (!user) {
+                if (typeof showToast === 'function') showToast("Vui lòng đăng nhập để đổi quà.", "error");
+                return;
+            }
+
+            if (typeof redeemLoyaltyGift !== 'function') return;
+
+            const res = redeemLoyaltyGift(user, giftId);
+            if (!res.success) {
+                if (typeof showToast === 'function') showToast(res.reason || "Đổi quà không thành công.", "error");
+                return;
+            }
+
+            if (typeof showToast === 'function') {
+                showToast(`Đổi thành công! Mã nhận quà của bạn là: ${res.redemption.redemptionCode}`, "success");
+            }
+
+            renderAccountLoyalty();
+        }
+
     </script>
 </body>
 </html>

@@ -1381,3 +1381,40 @@ a {
         grid-template-columns: 1fr;
     }
 }
+
+
+/* ==========================================================================
+   ADMIN COMBO MANAGEMENT CUSTOM STYLES
+   ========================================================================== */
+.switch-toggle input:checked + .slider {
+    background-color: #2E7D32 !important;
+}
+
+.switch-toggle input:focus + .slider {
+    box-shadow: 0 0 1px #2E7D32;
+}
+
+.switch-toggle input:checked + .slider:before {
+    transform: translateX(16px);
+}
+
+.slider.round:before {
+    position: absolute;
+    content: "";
+    height: 14px;
+    width: 14px;
+    left: 3px;
+    bottom: 3px;
+    background-color: white;
+    border-radius: 50%;
+    transition: .3s;
+}
+
+.combo-builder-row {
+    transition: all 0.2s ease;
+}
+
+.combo-builder-row:hover {
+    border-color: #8C292E !important;
+    background-color: #FFFDF9 !important;
+}

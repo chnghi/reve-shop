@@ -86,3 +86,12 @@ Hệ thống gồm 6 danh mục chính:
 - `POST /api/v1/auth/login`: Đăng nhập khách hàng, nhận JWT token.
 - `GET /api/v1/account/profile`: Lấy thông tin cá nhân.
 - `GET /api/v1/account/orders`: Lấy lịch sử đơn hàng của khách hàng đang đăng nhập.
+
+
+### 3.6. Hệ thống Combo Rêve (Combos & Groups)
+- `GET /api/v1/combos`: Lấy danh sách các gói Combo đang hoạt động (`is_active = true`).
+  - Query params:
+    - `group`: Mã nhóm lọc theo đối tượng (`khong-them-duong`, `nang-dong`, `eat-clean`, `bua-sang`, `tra-chieu`, `matcha-lovers`, `doi-ban`, `gia-dinh`, `tiet-kiem`).
+    - `featured`: `true` (lọc các combo nổi bật).
+- `GET /api/v1/combos/groups`: Lấy danh sách các nhóm nhu cầu combo kèm số lượng combo thuộc mỗi nhóm.
+- `GET /api/v1/combos/{idOrCode}`: Lấy chi tiết combo, gồm các sản phẩm thành phần (tên, ảnh, size mặc định, mức đường/đá mặc định, giá bán lẻ tham chiếu).

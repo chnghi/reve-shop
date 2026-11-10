@@ -15,14 +15,23 @@ const catalogFilterState = {
 };
 
 document.addEventListener("DOMContentLoaded", () => {
+    // Luôn đảm bảo tiêu đề tab đúng quy chuẩn thương hiệu
+    document.title = "Rêve Café & Tea";
+
+    initLanguageSwitcher();
     initBannerSlider();
+    renderHomepageSignatures();
     renderSidebarCategories();
     renderBestsellers();
     renderNewArrivals();
+    renderWinterCollection();
+    initFlashSale();
+    if (typeof renderComboGroupTabs === "function") renderComboGroupTabs();
+    renderCombos("featured");
 
     initCatalogFilterBar();
     syncCatalogStateFromUrl();
-    renderMainProducts(catalogFilterState.category);
+    selectCategory(catalogFilterState.category, false);
 
     initSearch();
     initAnimatedSearchPlaceholder();
@@ -142,16 +151,18 @@ function renderSidebarCategories() {
     const sidebarList = document.getElementById("categoryList");
     if (!sidebarList) return;
 
+    const isEn = typeof getLanguage === 'function' && getLanguage() === 'en';
+
     sidebarList.innerHTML = CATEGORIES.map(cat => {
         const isActive = activeCategory === cat.id;
         const iconSVG = LUCIDE_ICONS[cat.icon] || `<i data-lucide="${cat.icon || 'coffee'}"></i>`;
+        const catTitle = isEn && typeof t === 'function' ? t('cat_' + cat.id, cat.name) : cat.name;
 
         return `
             <li class="category-item ${isActive ? 'active' : ''}" data-category="${cat.id}">
                 <button type="button" class="category-btn" onclick="navigateToCategory('${cat.id}')">
                     <span class="category-icon">${iconSVG}</span>
-                    <span class="category-title">${cat.name}</span>
-                    <span class="category-count">${cat.count}</span>
+                    <span class="category-title">${catTitle}</span>
                 </button>
             </li>
         `;
@@ -166,34 +177,79 @@ function selectCategory(catId, scroll = true) {
     activeCategory = catId;
     catalogFilterState.category = catId;
 
-    // Chuyển danh mục thì xóa từ khóa tìm kiếm để không sót món
-    catalogFilterState.keyword = "";
+    const promoSections = [
+        document.getElementById("flashSaleSection"),
+        document.getElementById("newArrivals"),
+        document.getElementById("winterCollectionSection"),
+        document.getElementById("bestsellers"),
+        document.getElementById("combosSection")
+    ];
+    const mainMenuSection = document.getElementById("mainMenuSection");
+    const isSearching = !!(catalogFilterState.keyword && catalogFilterState.keyword.trim());
+    const isCategorySelected = catId !== null;
 
-    const headerSearchInput = document.getElementById("headerSearchInput");
-    if (headerSearchInput) {
-        headerSearchInput.value = "";
+    if (isCategorySelected || isSearching) {
+        // Chế độ xem danh mục hoặc tìm kiếm:
+        // Ẩn 5 khu vực ưu đãi/bộ sưu tập để người dùng tập trung vào danh sách sản phẩm
+        promoSections.forEach(sec => {
+            if (sec) sec.style.display = "none";
+        });
+        // Hiển thị khu vực danh mục chính (thanh sắp xếp + lưới sản phẩm)
+        if (mainMenuSection) {
+            mainMenuSection.style.display = "";
+        }
+    } else {
+        // Chế độ thực đơn mặc định:
+        // Hiển thị đầy đủ 5 khu vực ưu đãi/bộ sưu tập theo thứ tự
+        promoSections.forEach(sec => {
+            if (sec) sec.style.display = "";
+        });
+        // Ẩn hoàn toàn khu vực danh mục chính (không hiển thị lưới 47 món, thanh sắp xếp)
+        if (mainMenuSection) {
+            mainMenuSection.style.display = "none";
+        }
     }
-    const mobileSearchInput = document.querySelector(".mobile-search-bar .search-input");
-    if (mobileSearchInput) {
-        mobileSearchInput.value = "";
+
+    if (!isSearching) {
+        const headerSearchInput = document.getElementById("headerSearchInput");
+        if (headerSearchInput) {
+            headerSearchInput.value = "";
+        }
+        const mobileSearchInput = document.querySelector(".mobile-search-bar .search-input");
+        if (mobileSearchInput) {
+            mobileSearchInput.value = "";
+        }
     }
 
     renderSidebarCategories();
-    renderMainProducts(catId);
 
-    if (scroll && catId !== null) {
-        const targetSection = document.getElementById("mainMenuSection");
-        if (targetSection) {
-            const headerEl = document.querySelector(".main-header");
-            const headerHeight = headerEl ? headerEl.offsetHeight : 80;
-            const offset = headerHeight + 28;
-            const bodyRect = document.body.getBoundingClientRect().top;
-            const elementRect = targetSection.getBoundingClientRect().top;
-            const elementPosition = elementRect - bodyRect;
-            const offsetPosition = elementPosition - offset;
+    if (isCategorySelected || isSearching) {
+        renderMainProducts(catId);
+    } else {
+        const container = document.getElementById("mainProductGrid");
+        if (container) container.innerHTML = "";
+    }
 
+    if (scroll) {
+        if (isCategorySelected || isSearching) {
+            if (mainMenuSection) {
+                const headerEl = document.querySelector(".main-header");
+                const headerHeight = headerEl ? headerEl.offsetHeight : 80;
+                const offset = headerHeight + 28;
+                const bodyRect = document.body.getBoundingClientRect().top;
+                const elementRect = mainMenuSection.getBoundingClientRect().top;
+                const elementPosition = elementRect - bodyRect;
+                const offsetPosition = elementPosition - offset;
+
+                window.scrollTo({
+                    top: Math.max(0, offsetPosition),
+                    behavior: "smooth"
+                });
+            }
+        } else {
+            // Khi quay lại thực đơn mặc định, cuộn mượt lên đầu trang
             window.scrollTo({
-                top: offsetPosition,
+                top: 0,
                 behavior: "smooth"
             });
         }
@@ -208,20 +264,34 @@ function selectCategory(catId, scroll = true) {
 const PRODUCT_CARD_LABEL = typeof PRODUCT_BRAND_LABEL !== "undefined" ? PRODUCT_BRAND_LABEL : "RÊVE CAFÉ & TEA";
 
 function createProductCardHTML(product) {
+    const fsItem = typeof getFlashSaleItem === 'function' ? getFlashSaleItem(product.id) : null;
+    const isFlash = Boolean(fsItem);
+    const displayPrice = isFlash ? fsItem.salePrice : (product.price || 0);
+    const regularPrice = product.price || 0;
+    const displayName = typeof tProductName === 'function' ? tProductName(product.slug, product.name) : product.name;
+
     return `
-        <article class="product-card" data-id="${product.id}" data-category="${product.category}">
+        <article class="product-card ${isFlash ? 'product-card-flash' : ''}" data-id="${product.id}" data-category="${product.category}">
             <div class="card-image-box" onclick="navigateToProduct('${product.slug}')" style="cursor: pointer;">
-                <img src="${product.image}" alt="${product.name}" class="card-img" loading="lazy">
+                <img src="${product.image}" alt="${displayName}" class="card-img" loading="lazy">
+                ${isFlash ? `<span class="card-flash-ribbon">-${fsItem.discountPercent}%</span>` : ''}
             </div>
 
             <div class="card-body">
                 <span class="card-category-tag">${PRODUCT_CARD_LABEL}</span>
-                <h3 class="card-title" title="${product.name}" onclick="navigateToProduct('${product.slug}')">${product.name}</h3>
+                <h3 class="card-title" title="${displayName}" onclick="navigateToProduct('${product.slug}')">${displayName}</h3>
 
-                <div class="card-footer">
-                    <span class="card-price">${formatCurrency(product.price)}</span>
+                <div class="card-footer ${isFlash ? 'card-footer-flash' : ''}">
+                    ${isFlash ? `
+                        <div class="card-price-stack">
+                            <span class="card-price sale-price">${formatCurrency(displayPrice)}</span>
+                            <span class="card-original-price">${formatCurrency(regularPrice)}</span>
+                        </div>
+                    ` : `
+                        <span class="card-price">${formatCurrency(displayPrice)}</span>
+                    `}
 
-                    <button type="button" class="card-add-circle-btn" onclick="navigateToProduct('${product.slug}', event)" title="Tùy chỉnh và thêm vào giỏ" aria-label="Tùy chỉnh ${product.name}">
+                    <button type="button" class="card-add-circle-btn" onclick="navigateToProduct('${product.slug}', event)" title="Tùy chỉnh và thêm vào giỏ" aria-label="Tùy chỉnh ${displayName}">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                     </button>
                 </div>
@@ -249,6 +319,72 @@ function renderNewArrivals() {
     container.innerHTML = items.map(p => createProductCardHTML(p)).join("");
 }
 
+const WINTER_SHOWCASE_ASSETS = {
+    36: "/assets/images/products/phu-kien-reve/showcase-winter-kem-nga.png",
+    37: "/assets/images/products/phu-kien-reve/showcase-winter-do-do.png",
+    39: "/assets/images/products/phu-kien-reve/showcase-winter-ly.png",
+    40: "/assets/images/products/phu-kien-reve/showcase-winter-tote.png"
+};
+
+function createWinterShowcaseCardHTML(product) {
+    const showcaseImg = WINTER_SHOWCASE_ASSETS[product.id] || product.image;
+    const isEn = typeof getLanguage === 'function' && getLanguage() === 'en';
+    const displayName = typeof tProductName === 'function' ? tProductName(product.slug, product.name) : product.name;
+    const quickViewText = isEn ? "Quick View" : "Xem chi tiết";
+
+    return `
+        <article class="winter-visual-card" data-id="${product.id}" onclick="navigateToProduct('${product.slug}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();navigateToProduct('${product.slug}');}" role="button" tabindex="0" aria-label="${displayName}">
+            <div class="winter-card-media">
+                <img src="${showcaseImg}" alt="${displayName}" class="winter-card-img" loading="lazy">
+                <span class="winter-card-tag">WINTER 2026</span>
+                <div class="winter-card-overlay">
+                    <span class="winter-quickview-hint">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                        <span>${quickViewText}</span>
+                    </span>
+                </div>
+            </div>
+            <div class="winter-card-info">
+                <h3 class="winter-card-title" title="${displayName}">${displayName}</h3>
+                <span class="winter-card-price">${formatCurrency(product.price || 0)}</span>
+            </div>
+        </article>
+    `;
+}
+
+function renderWinterCollection() {
+    const container = document.getElementById("winterCollectionGrid");
+    if (!container) return;
+
+    // Thứ tự 4 sản phẩm Winter 2026 chính thức
+    const winterOrder = [36, 37, 39, 40];
+    const items = winterOrder
+        .map(id => PRODUCTS.find(p => p.id === id))
+        .filter(Boolean);
+
+    container.innerHTML = items.map(p => createWinterShowcaseCardHTML(p)).join("");
+}
+
+function renderHomepageSignatures() {
+    const container = document.getElementById("homepageSignatureGrid");
+    if (!container) return;
+
+    // Bộ sưu tập signature đặc trưng đại diện các dòng: Cà phê, Trà, Bánh ngọt, Phụ kiện
+    const signatureSlugs = [
+        "ca-phe-reve",
+        "matcha-dau",
+        "tra-sen-vang",
+        "phin-sua-da",
+        "croissant-bo",
+        "reve-dau-kem-sua",
+        "tiramisu",
+        "binh-reve-original"
+    ];
+
+    const items = signatureSlugs.map(slug => getProductBySlug(slug)).filter(Boolean);
+    container.innerHTML = items.map(p => createProductCardHTML(p)).join("");
+}
+
 function renderMainProducts(category) {
     if (category !== undefined) {
         catalogFilterState.category = category;
@@ -257,6 +393,14 @@ function renderMainProducts(category) {
 
     const container = document.getElementById("mainProductGrid");
     if (!container) return;
+
+    const isSearching = !!(catalogFilterState.keyword && catalogFilterState.keyword.trim());
+    if (activeCategory === null && !isSearching) {
+        container.innerHTML = "";
+        const headerWrap = document.getElementById("mainSectionHeaderWrap");
+        if (headerWrap) headerWrap.style.display = "none";
+        return;
+    }
 
     // Lọc và sắp xếp sản phẩm theo tiêu chí hiện tại
     const filteredProducts = typeof filterAndSortProducts === 'function'
@@ -282,38 +426,44 @@ function renderMainProducts(category) {
                 <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" stroke-width="1.6" style="margin: 0 auto 12px; display: block;"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>
                 <p class="no-products-title">Không tìm thấy sản phẩm phù hợp</p>
                 <p class="no-products-desc">Không có món nào khớp với tìm kiếm của bạn. Vui lòng thử từ khóa khác hoặc xóa tìm kiếm để xem lại thực đơn.</p>
-                <button type="button" class="btn-clear-empty-filter" onclick="resetCatalogFilters()">Xem lại danh mục</button>
+                <button type="button" class="btn-clear-empty-filter" onclick="resetCatalogFilters()">Xem lại thực đơn</button>
             </div>
         `;
         return;
     }
 
     container.innerHTML = filteredProducts.map(p => createProductCardHTML(p)).join("");
+    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+    }
 }
 
 function updateCatalogTitleAndBadge(count) {
+    const headerWrap = document.getElementById("mainSectionHeaderWrap");
     const sectionTitle = document.getElementById("mainSectionTitle");
     if (!sectionTitle) return;
 
     const sectionSubhead = document.getElementById("mainSectionSubhead") || document.querySelector("#mainMenuSection .section-subhead");
     if (sectionSubhead) {
-        const noSubheadCategories = ["phu-kien-reve", "ca-phe-dong-goi", "bot-matcha"];
-        if (noSubheadCategories.includes(catalogFilterState.category)) {
-            sectionSubhead.style.display = "none";
-        } else {
-            sectionSubhead.style.display = "";
-            sectionSubhead.textContent = "Thực Đơn Đầy Đủ";
-        }
+        sectionSubhead.style.display = "none";
     }
 
+    const isEn = typeof getLanguage === 'function' && getLanguage() === 'en';
     const foundMain = CATEGORIES.find(c => c.id === catalogFilterState.category);
-    let titleText = foundMain ? foundMain.name : "Thực Đơn Đầy Đủ";
 
-    if (catalogFilterState.keyword && catalogFilterState.keyword.trim()) {
-        titleText = `Kết quả tìm kiếm cho "${catalogFilterState.keyword.trim()}"`;
+    if (foundMain) {
+        // Bỏ tiêu đề danh mục bị lặp phía trên thanh sắp xếp khi chọn 1 trong 6 danh mục
+        if (headerWrap) headerWrap.style.display = "none";
+        sectionTitle.textContent = "";
+    } else if (catalogFilterState.keyword && catalogFilterState.keyword.trim()) {
+        if (headerWrap) headerWrap.style.display = "";
+        const prefix = isEn ? "Search results for" : "Kết quả tìm kiếm cho";
+        sectionTitle.textContent = `${prefix} "${catalogFilterState.keyword.trim()}"`;
+    } else {
+        // Mặc định: bỏ hoàn toàn tiêu đề "Danh Mục Sản Phẩm"
+        if (headerWrap) headerWrap.style.display = "none";
+        sectionTitle.textContent = "";
     }
-
-    sectionTitle.innerHTML = `${titleText} <span class="catalog-product-count" id="productCountBadge">(${count} sản phẩm)</span>`;
 }
 
 /* ==========================================================================
@@ -332,24 +482,23 @@ function initSearch() {
 
         if (!container) {
             if (query) {
-                window.location.href = `/?q=${encodeURIComponent(query)}`;
+                window.location.href = `/thuc-don/?q=${encodeURIComponent(query)}`;
             } else {
-                window.location.href = "/";
+                window.location.href = "/thuc-don/";
             }
             return;
         }
 
         catalogFilterState.keyword = query;
+        if (query) {
+            catalogFilterState.category = null;
+            activeCategory = null;
+        }
         const catalogInput = document.getElementById("catalogFilterKeyword");
         if (catalogInput) catalogInput.value = query;
 
         updateCatalogUrlParams(false);
-        renderMainProducts(catalogFilterState.category);
-
-        const targetSection = document.getElementById("mainMenuSection");
-        if (targetSection) {
-            targetSection.scrollIntoView({ behavior: "smooth" });
-        }
+        selectCategory(catalogFilterState.category, true);
     }
 
     searchBtn.addEventListener("click", doSearch);
@@ -376,6 +525,8 @@ function initCatalogFilterBar() {
 function resetCatalogFilters() {
     catalogFilterState.keyword = "";
     catalogFilterState.sortBy = "default";
+    catalogFilterState.category = null;
+    activeCategory = null;
 
     const headerSearchInput = document.getElementById("headerSearchInput");
     if (headerSearchInput) {
@@ -386,8 +537,11 @@ function resetCatalogFilters() {
         mobileSearchInput.value = "";
     }
 
+    if (window.location.pathname !== "/thuc-don/") {
+        window.history.pushState({ url: "/thuc-don/" }, "", "/thuc-don/");
+    }
     updateCatalogUrlParams(false);
-    renderMainProducts(catalogFilterState.category);
+    selectCategory(null, true);
 }
 
 function escapeHTML(str) {
@@ -402,16 +556,33 @@ function escapeHTML(str) {
 
 function syncCatalogStateFromUrl() {
     const params = new URLSearchParams(window.location.search);
+    const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
 
-    // Lấy danh mục từ query param (?cat=...)
+    // 1. Kiểm tra danh mục từ đường dẫn URL (/thuc-don/:catSlug hoặc /phu-kien-reve)
+    let catFromPath = null;
+    if (pathname === '/phu-kien-reve' || pathname === '/thuc-don/phu-kien-reve') {
+        catFromPath = 'phu-kien-reve';
+    } else if (pathname.startsWith('/thuc-don/')) {
+        const catSlug = pathname.replace('/thuc-don/', '').split('/')[0];
+        if (catSlug && catSlug !== 'thuc-don') {
+            const found = getCategoryBySlug(catSlug);
+            if (found) catFromPath = found.id;
+        }
+    }
+
+    // 2. Lấy danh mục từ query param (?cat=...)
     const catParam = params.get("cat");
+    let catFromQuery = null;
     if (catParam) {
         const canonicalCat = catParam === "binh-giu-nhiet" ? "phu-kien-reve" : catParam;
         if (CATEGORIES.some(c => c.id === canonicalCat)) {
-            catalogFilterState.category = canonicalCat;
-            activeCategory = canonicalCat;
+            catFromQuery = canonicalCat;
         }
     }
+
+    const resolvedCategory = catFromPath || catFromQuery || null;
+    catalogFilterState.category = resolvedCategory;
+    activeCategory = resolvedCategory;
 
     // Lấy kiểu sắp xếp (?sort=...)
     const sortParam = params.get("sort");
@@ -693,8 +864,8 @@ function checkAuthHeader() {
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--color-primary);"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                 </div>
                 <div class="account-text-wrap">
-                    <span class="account-label">Xin chào,</span>
-                    <span class="account-val" style="color: var(--color-primary); font-weight: 700;">${user.name}</span>
+                    <span class="account-label" data-i18n="header_account">Tài khoản</span>
+                    <span class="account-val" style="color: var(--color-primary); font-weight: 700;">Đăng xuất</span>
                 </div>
             `;
         } catch (e) {
@@ -718,23 +889,69 @@ function checkAuthHeader() {
      /dang-nhap/ -> Login
    ========================================================================== */
 function initRouter() {
+    const isMenuPage = !!document.getElementById("mainProductGrid");
+    const isHomePage = !!document.querySelector(".homepage-main") || !!document.querySelector(".brand-posters-showcase") || !!document.querySelector(".hero-slider");
+
     // Bắt sự kiện click để điều hướng client-side router
     document.addEventListener("click", (e) => {
         const link = e.target.closest("a");
         if (!link) return;
 
         const href = link.getAttribute("href");
-        if (!href || href.startsWith("#") || href.startsWith("javascript:") || href.startsWith("http")) return;
+        if (!href || href.startsWith("#") || href.startsWith("javascript:") || href.startsWith("http") || href.startsWith("mailto:") || href.startsWith("tel:")) return;
 
         // Các route trang riêng biệt: chuyển trang bình thường
-        if (href.startsWith("/gio-hang") || href.startsWith("/thanh-toan") || href.startsWith("/dang-nhap") || href.startsWith("/dang-ky") || href.startsWith("/tai-khoan")) {
-            return; // Let standard navigation handle full page transitions
+        if (href.startsWith("/gio-hang") || href.startsWith("/thanh-toan") || href.startsWith("/dang-nhap") || href.startsWith("/dang-ky") || href.startsWith("/tai-khoan") || href.startsWith("/gioi-thieu") || href.startsWith("/lien-he")) {
+            return; // Trình duyệt tải trang mới
         }
 
-        // Các route SPA trên trang chủ: cập nhật URL không tải lại trang
-        if (href === "/" || href.startsWith("/thuc-don") || href.startsWith("/san-pham") || href.startsWith("/phu-kien-reve")) {
+        // Click vào Trang chủ "/"
+        if (href === "/" || href === "") {
+            if (!isHomePage) {
+                return; // Nếu không ở trang chủ, để trình duyệt chuyển trang sang "/"
+            }
             e.preventDefault();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            updateNavActive("/");
+            return;
+        }
+
+        // Click vào Thực đơn "/thuc-don/" hoặc danh mục
+        if (href.startsWith("/thuc-don") || href.startsWith("/phu-kien-reve")) {
+            if (!isMenuPage) {
+                return; // Nếu đang ở trang khác (trang chủ, giới thiệu...), để trình duyệt tải trang /thuc-don/!
+            }
+            // Nếu đang ở sẵn trang thực đơn, SPA không cần tải lại
+            e.preventDefault();
+            const cleanHref = href.split('?')[0].replace(/\/+$/, '') || '/';
+            if (cleanHref === '/thuc-don' && !href.includes('?')) {
+                // Khách nhấn "THỰC ĐƠN" trên thanh điều hướng: trở về 5 khu vực nổi bật mặc định
+                catalogFilterState.category = null;
+                activeCategory = null;
+                catalogFilterState.keyword = "";
+                catalogFilterState.sortBy = "default";
+                const headerSearchInput = document.getElementById("headerSearchInput");
+                if (headerSearchInput) headerSearchInput.value = "";
+                const mobileSearchInput = document.querySelector(".mobile-search-bar .search-input");
+                if (mobileSearchInput) mobileSearchInput.value = "";
+                window.history.pushState({ url: "/thuc-don/" }, "", "/thuc-don/");
+                selectCategory(null, true);
+                updateNavActive("/thuc-don/");
+                return;
+            }
             navigateTo(href);
+            return;
+        }
+
+        // Click xem chi tiết món /san-pham/:slug
+        if (href.startsWith("/san-pham/")) {
+            const slug = href.replace('/san-pham/', '').split('/')[0];
+            const modal = document.getElementById("quickViewModal");
+            if (modal) {
+                e.preventDefault();
+                openQuickView(slug, true);
+                return;
+            }
         }
     });
 
@@ -795,25 +1012,31 @@ function updateNavActive(targetPath) {
     if (clean === '/' || clean === '') {
         const homeLink = document.querySelector('#mainNavList a[href="/"]');
         if (homeLink) homeLink.classList.add("active");
-    } else if (clean.startsWith('/thuc-don') || clean.startsWith('/phu-kien-reve')) {
+    } else if (clean.startsWith('/thuc-don') || clean.startsWith('/phu-kien-reve') || clean.startsWith('/san-pham')) {
         const menuLink = document.querySelector('#mainNavList a[href="/thuc-don/"]');
         if (menuLink) menuLink.classList.add("active");
-    } else if (clean.includes('promotions')) {
-        const promoLink = document.querySelector('#mainNavList a[href="#promotions"]');
-        if (promoLink) promoLink.classList.add("active");
+    } else if (clean.startsWith('/gioi-thieu')) {
+        const aboutLink = document.querySelector('#mainNavList a[href="/gioi-thieu/"]');
+        if (aboutLink) aboutLink.classList.add("active");
+    } else if (clean.startsWith('/lien-he')) {
+        const contactLink = document.querySelector('#mainNavList a[href="/lien-he/"]');
+        if (contactLink) contactLink.classList.add("active");
     }
 }
 
 function handleRoute(rawPath) {
     let cleanPath = (rawPath || window.location.pathname).replace(/\/+$/, '') || '/';
+    const isMenuPage = !!document.getElementById("mainProductGrid");
 
     // Chi tiết món: /san-pham/:slug
     if (cleanPath.startsWith('/san-pham/')) {
         const slug = cleanPath.replace('/san-pham/', '').split('/')[0];
         const product = getProductBySlug(slug);
         if (product) {
-            syncCatalogStateFromUrl();
-            selectCategory(product.category, false);
+            if (isMenuPage) {
+                syncCatalogStateFromUrl();
+                selectCategory(product.category, false);
+            }
             openQuickView(product.id, false);
             updateNavActive(product.category === 'phu-kien-reve' ? '/phu-kien-reve/' : '/thuc-don/');
             return;
@@ -825,8 +1048,10 @@ function handleRoute(rawPath) {
         const slug = cleanPath.replace('/phu-kien-reve/', '').split('/')[0];
         const product = getProductBySlug(slug);
         if (product) {
-            syncCatalogStateFromUrl();
-            selectCategory('phu-kien-reve', false);
+            if (isMenuPage) {
+                syncCatalogStateFromUrl();
+                selectCategory('phu-kien-reve', false);
+            }
             openQuickView(product.id, false);
             updateNavActive('/phu-kien-reve/');
             return;
@@ -839,41 +1064,404 @@ function handleRoute(rawPath) {
         closeQuickView(false);
     }
 
-    syncCatalogStateFromUrl();
-
-    // Danh mục phụ kiện: /phu-kien-reve
-    if (cleanPath === '/phu-kien-reve' || cleanPath === '/thuc-don/phu-kien-reve') {
-        selectCategory('phu-kien-reve', false);
-        updateNavActive('/phu-kien-reve/');
+    if (cleanPath.startsWith('/gioi-thieu')) {
+        updateNavActive('/gioi-thieu/');
         return;
     }
 
-    // Danh mục thực đơn: /thuc-don/:catSlug
-    if (cleanPath.startsWith('/thuc-don/')) {
-        const catSlug = cleanPath.replace('/thuc-don/', '').split('/')[0];
-        if (catSlug === 'phu-kien-reve' || catSlug === 'binh-giu-nhiet') {
+    if (cleanPath.startsWith('/lien-he')) {
+        updateNavActive('/lien-he/');
+        return;
+    }
+
+    if (isMenuPage) {
+        syncCatalogStateFromUrl();
+
+        // Danh mục phụ kiện: /phu-kien-reve
+        if (cleanPath === '/phu-kien-reve' || cleanPath === '/thuc-don/phu-kien-reve') {
             selectCategory('phu-kien-reve', false);
             updateNavActive('/phu-kien-reve/');
             return;
         }
-        const category = getCategoryBySlug(catSlug);
-        if (category) {
-            selectCategory(category.id, false);
+
+        // Danh mục thực đơn: /thuc-don/:catSlug
+        if (cleanPath.startsWith('/thuc-don/')) {
+            const catSlug = cleanPath.replace('/thuc-don/', '').split('/')[0];
+            if (catSlug === 'phu-kien-reve' || catSlug === 'binh-giu-nhiet') {
+                selectCategory('phu-kien-reve', false);
+                updateNavActive('/phu-kien-reve/');
+                return;
+            }
+            const category = getCategoryBySlug(catSlug);
+            if (category) {
+                selectCategory(category.id, false);
+                updateNavActive('/thuc-don/');
+                return;
+            }
+        }
+
+        // Toàn bộ thực đơn mặc định: /thuc-don
+        if (cleanPath === '/thuc-don') {
+            if (catalogFilterState.category) {
+                selectCategory(catalogFilterState.category, false);
+            } else if (catalogFilterState.keyword) {
+                selectCategory(null, false);
+            } else {
+                // Mặc định: Trở về 5 khu vực nổi bật, không chọn trước danh mục nào
+                catalogFilterState.category = null;
+                activeCategory = null;
+                catalogFilterState.keyword = "";
+                const headerSearchInput = document.getElementById("headerSearchInput");
+                if (headerSearchInput) headerSearchInput.value = "";
+                const mobileSearchInput = document.querySelector(".mobile-search-bar .search-input");
+                if (mobileSearchInput) mobileSearchInput.value = "";
+                selectCategory(null, false);
+                if (window.location.hash) {
+                    const targetHash = window.location.hash;
+                    setTimeout(() => {
+                        const targetEl = document.querySelector(targetHash);
+                        if (targetEl) {
+                            targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }
+                    }, 200);
+                }
+            }
             updateNavActive('/thuc-don/');
             return;
         }
     }
 
-    // Toàn bộ thực đơn: /thuc-don
-    if (cleanPath === '/thuc-don') {
-        selectCategory(catalogFilterState.category, false);
-        updateNavActive('/thuc-don/');
+    // Trang chủ: / (mặc định hiện tất cả)
+    if (cleanPath === '/' || cleanPath === '') {
+        if (isMenuPage) {
+            selectCategory(catalogFilterState.category, false);
+        }
+        updateNavActive('/');
+    }
+}
+
+
+/* ==========================================================================
+   Khu vực 1: FLASH SALE & ĐẾM NGƯỢC THỜI GIAN THẬT
+   ========================================================================== */
+function initFlashSale() {
+    const container = document.getElementById("flashSaleGrid");
+    if (!container) return;
+
+    if (typeof isFlashSaleActive === 'function' && !isFlashSaleActive()) {
+        const sec = document.getElementById("flashSaleSection");
+        if (sec) sec.style.display = "none";
         return;
     }
 
-    // Trang chủ: / (mặc định hiện tất cả)
-    if (cleanPath === '/' || cleanPath === '') {
-        selectCategory(catalogFilterState.category, false);
-        updateNavActive('/');
+    renderFlashSaleProducts();
+    startFlashSaleCountdown();
+}
+
+function renderFlashSaleProducts() {
+    const container = document.getElementById("flashSaleGrid");
+    if (!container || typeof FLASH_SALE_CONFIG === 'undefined' || typeof PRODUCTS === 'undefined') return;
+
+    const flashProducts = [];
+    FLASH_SALE_CONFIG.items.forEach(item => {
+        const prod = PRODUCTS.find(p => p.id === item.productId || String(p.id) === String(item.productId));
+        if (prod) {
+            flashProducts.push(prod);
+        }
+    });
+
+    container.innerHTML = flashProducts.map(p => createProductCardHTML(p)).join("");
+    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+    }
+}
+
+let flashSaleInterval = null;
+function startFlashSaleCountdown() {
+    if (flashSaleInterval) clearInterval(flashSaleInterval);
+
+    function update() {
+        if (typeof getFlashSaleRemainingSeconds !== 'function') return;
+        const remaining = getFlashSaleRemainingSeconds();
+        if (remaining <= 0) {
+            clearInterval(flashSaleInterval);
+            const sec = document.getElementById("flashSaleSection");
+            if (sec) sec.style.display = "none";
+            renderMainProducts(activeCategory);
+            return;
+        }
+
+        const hours = Math.floor(remaining / 3600);
+        const minutes = Math.floor((remaining % 3600) / 60);
+        const seconds = remaining % 60;
+
+        const hEl = document.getElementById("timerHours");
+        const mEl = document.getElementById("timerMinutes");
+        const sEl = document.getElementById("timerSeconds");
+
+        if (hEl) hEl.textContent = String(hours).padStart(2, "0");
+        if (mEl) mEl.textContent = String(minutes).padStart(2, "0");
+        if (sEl) sEl.textContent = String(seconds).padStart(2, "0");
+    }
+
+    update();
+    flashSaleInterval = setInterval(update, 1000);
+}
+
+
+/* ==========================================================================
+   Khu vực 5: COMBO RÊVE TIẾT KIỆM (Phân loại theo nhu cầu khách hàng)
+   Không thêm đường, Năng động, Eat Clean, Tiết kiệm, Bữa sáng, Trà chiều...
+   ========================================================================== */
+
+let currentActiveComboGroup = 'featured';
+let activeModalCombo = null;
+let selectedModalSugar = '100%';
+let selectedModalIce = '100%';
+
+function renderComboGroupTabs() {
+    const tabsContainer = document.getElementById("comboGroupsFilter");
+    if (!tabsContainer) return;
+
+    const groups = (typeof getComboGroups === 'function') ? getComboGroups() : (window.COMBO_GROUPS || []);
+    const lang = (typeof getLanguage === 'function') ? getLanguage() : 'vi';
+
+    tabsContainer.innerHTML = groups.map(g => {
+        const isActive = g.id === currentActiveComboGroup ? 'active' : '';
+        const name = lang === 'en' ? (g.nameEn || g.name) : g.name;
+        return `
+            <button type="button" class="combo-group-pill ${isActive}" data-group="${g.id}" onclick="selectComboGroup('${g.id}')">
+                <span>${name}</span>
+            </button>
+        `;
+    }).join("");
+}
+
+function selectComboGroup(groupId) {
+    currentActiveComboGroup = groupId;
+
+    // Update active class on pills
+    const pills = document.querySelectorAll("#comboGroupsFilter .combo-group-pill");
+    pills.forEach(p => {
+        if (p.getAttribute('data-group') === groupId) {
+            p.classList.add('active');
+        } else {
+            p.classList.remove('active');
+        }
+    });
+
+    renderCombos(groupId);
+}
+
+function renderCombos(groupCode = currentActiveComboGroup) {
+    const container = document.getElementById("combosGrid");
+    if (!container) return;
+
+    currentActiveComboGroup = groupCode;
+    const combos = (typeof getCombosByGroup === 'function') ? getCombosByGroup(groupCode, true) : (window.COMBOS_CONFIG || []);
+    const lang = (typeof getLanguage === 'function') ? getLanguage() : 'vi';
+
+    if (!combos || combos.length === 0) {
+        container.innerHTML = `
+            <div class="combos-empty-state" style="grid-column: 1 / -1; text-align: center; padding: 40px 20px; background: #fff; border-radius: 12px; border: 1px dashed #e0d5c3;">
+                <p style="color: #666; font-size: 14px; margin-bottom: 12px;">Chưa có combo nào trong nhóm này.</p>
+                <button type="button" class="btn-primary-sm" onclick="selectComboGroup('all')" style="padding: 6px 16px; border-radius: 20px; background: #8C292E; color: #fff; border: none; cursor: pointer;">
+                    Xem tất cả combo
+                </button>
+            </div>
+        `;
+        return;
+    }
+
+    const groupNames = {
+        'khong-them-duong': 'Không thêm đường',
+        'nang-dong': 'Năng động',
+        'eat-clean': 'Eat Clean',
+        'tiet-kiem': 'Tiết kiệm',
+        'bua-sang': 'Bữa sáng',
+        'tra-chieu': 'Trà chiều',
+        'matcha-lovers': 'Matcha Lovers',
+        'doi-ban': 'Đôi bạn',
+        'gia-dinh': 'Gia đình / Nhóm'
+    };
+
+    container.innerHTML = combos.map(combo => {
+        const title = (lang === 'en' && combo.nameEn) ? combo.nameEn : combo.name;
+        const desc = (lang === 'en' && combo.descEn) ? combo.descEn : combo.desc;
+        const badgeText = (lang === 'en' && combo.badgeEn) ? combo.badgeEn : combo.badge;
+
+        // Nhãn tag các nhóm khách hàng
+        const groupTagsHtml = (combo.groups || []).filter(g => g !== 'all' && g !== 'featured').slice(0, 3).map(g => {
+            const gName = groupNames[g] || g;
+            return `<span class="combo-group-tag">${gName}</span>`;
+        }).join('');
+
+        const itemsHtml = (combo.items || []).map(item => {
+            const sizeStr = item.size && item.size !== 'standard' ? ` (${item.size})` : '';
+            return `
+                <div class="combo-item-chip">
+                    <img src="${item.image}" alt="${item.name}" class="combo-item-thumb">
+                    <div class="combo-item-info">
+                        <span class="combo-item-name">${item.name}${sizeStr}</span>
+                        <span class="combo-item-price">${formatCurrency(item.regularPrice)}</span>
+                    </div>
+                </div>
+            `;
+        }).join('<div class="combo-plus-symbol">+</div>');
+
+        return `
+            <div class="combo-card" data-combo-id="${combo.id}">
+                <div class="combo-card-top-row">
+                    <span class="combo-badge">${badgeText || 'COMBO RÊVE'}</span>
+                    <span class="combo-saving-badge">Tiết kiệm ${formatCurrency(combo.savedAmount)}</span>
+                </div>
+
+                <h3 class="combo-title">${title}</h3>
+                <div class="combo-groups-tags-row">${groupTagsHtml}</div>
+                <p class="combo-desc">${desc}</p>
+
+                <div class="combo-items-row">
+                    ${itemsHtml}
+                </div>
+
+                <div class="combo-card-footer">
+                    <div class="combo-price-group">
+                        <span class="combo-main-price">${formatCurrency(combo.comboPrice)}</span>
+                        <span class="combo-original-price">${formatCurrency(combo.regularTotal)}</span>
+                    </div>
+                    <button type="button" class="btn-add-combo" onclick="openComboCustomizerModal('${combo.id}')" aria-label="Tùy chọn và thêm ${title} vào giỏ">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                        <span>Chọn combo</span>
+                    </button>
+                </div>
+            </div>
+        `;
+    }).join("");
+}
+
+/* ==========================================================================
+   POPUP TÙY CHỌN CẤU HÌNH COMBO TRƯỚC KHI THÊM VÀO GIỎ
+   Hỗ trợ chọn mức đường (0% mặc định cho nhóm Không thêm đường) & đá
+   ========================================================================== */
+
+function openComboCustomizerModal(comboId) {
+    const list = (typeof getStoredCombos === 'function') ? getStoredCombos() : (window.COMBOS_CONFIG || []);
+    const combo = list.find(c => c.id === comboId || c.code === comboId);
+    if (!combo) return;
+
+    activeModalCombo = combo;
+
+    const modal = document.getElementById("comboCustomizerModal");
+    if (!modal) {
+        // Fallback: nếu không có modal trên trang, thêm trực tiếp
+        if (typeof addComboToCart === 'function') addComboToCart(comboId);
+        return;
+    }
+
+    const isNoSugar = Array.isArray(combo.groups) && combo.groups.includes('khong-them-duong');
+
+    document.getElementById("comboModalTitle").textContent = combo.name;
+    document.getElementById("comboModalDesc").textContent = combo.desc;
+    document.getElementById("comboModalBadge").textContent = combo.badge || 'COMBO RÊVE';
+    document.getElementById("comboModalImg1").src = combo.image;
+    document.getElementById("comboModalImg2").src = combo.subImage || (combo.items[1]?.image || combo.image);
+
+    document.getElementById("comboModalSalePrice").textContent = formatCurrency(combo.comboPrice);
+    document.getElementById("comboModalRegularPrice").textContent = formatCurrency(combo.regularTotal);
+    document.getElementById("comboModalSavingsBadge").textContent = `Tiết kiệm ${formatCurrency(combo.savedAmount)}`;
+
+    // Món thành phần
+    const summaryEl = document.getElementById("comboModalItemsSummary");
+    if (summaryEl) {
+        summaryEl.innerHTML = combo.items.map(i => {
+            const sizeStr = i.size && i.size !== 'standard' ? ` (Size ${i.size})` : '';
+            return `
+                <div class="combo-modal-item-chip">
+                    <img src="${i.image}" alt="${i.name}">
+                    <div>
+                        <strong>${i.name}${sizeStr}</strong>
+                        <span>${formatCurrency(i.regularPrice)}</span>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    // Thiết lập mặc định đường: 0% nếu nhóm Không thêm đường, ngược lại 100%
+    const sugarNote = document.getElementById("comboSugarNote");
+    if (isNoSugar) {
+        selectedModalSugar = "0%";
+        if (sugarNote) sugarNote.textContent = "(Đã chọn 0% đường - Phù hợp lối sống lành mạnh)";
+    } else {
+        selectedModalSugar = "100%";
+        if (sugarNote) sugarNote.textContent = "";
+    }
+
+    // Cập nhật active class nút đường
+    document.querySelectorAll("#comboSugarOptions .combo-pill-opt").forEach(btn => {
+        const sugar = btn.getAttribute("data-sugar");
+        if (sugar === selectedModalSugar) {
+            btn.classList.add("active");
+        } else {
+            btn.classList.remove("active");
+        }
+    });
+
+    // Mặc định đá 100%
+    selectedModalIce = "100%";
+    document.querySelectorAll("#comboIceOptions .combo-pill-opt").forEach(btn => {
+        const ice = btn.getAttribute("data-ice");
+        if (ice === selectedModalIce) {
+            btn.classList.add("active");
+        } else {
+            btn.classList.remove("active");
+        }
+    });
+
+    modal.style.display = "flex";
+    modal.classList.add("active");
+    document.body.style.overflow = "hidden";
+}
+
+function closeComboCustomizerModal() {
+    const modal = document.getElementById("comboCustomizerModal");
+    if (modal) {
+        modal.style.display = "none";
+        modal.classList.remove("active");
+    }
+    document.body.style.overflow = "";
+    activeModalCombo = null;
+}
+
+function selectComboSugar(btn, sugar) {
+    selectedModalSugar = sugar;
+    document.querySelectorAll("#comboSugarOptions .combo-pill-opt").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+}
+
+function selectComboIce(btn, ice) {
+    selectedModalIce = ice;
+    document.querySelectorAll("#comboIceOptions .combo-pill-opt").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+}
+
+function confirmAddComboFromModal() {
+    if (!activeModalCombo) return;
+    if (typeof addComboToCart === 'function') {
+        addComboToCart(activeModalCombo.id, {
+            sugar: selectedModalSugar,
+            ice: selectedModalIce
+        });
+    }
+    closeComboCustomizerModal();
+}
+
+/* ==========================================================================
+   Language Switcher Component (Việt - Anh)
+   ========================================================================== */
+function initLanguageSwitcher() {
+    // Website Rêve Café & Tea thống nhất cố định 100% tiếng Việt
+    if (typeof ReveI18n !== 'undefined' && typeof ReveI18n.applyTranslations === 'function') {
+        ReveI18n.applyTranslations('vi');
     }
 }
