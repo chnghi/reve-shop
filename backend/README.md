@@ -1,49 +1,19 @@
-# HƯỚNG DẪN TRIỂN KHAI BACKEND SPRING BOOT 3 & MYSQL 8
+# Backend — Rêve Café & Tea
 
-> **Dự án:** Rêve Café & Tea - E-Commerce Platform  
-> **Backend Framework:** Spring Boot 3.2+ (Java 17/21 LTS)  
-> **Database:** MySQL 8.0+  
-> **Tài liệu tham khảo:** Xem chi tiết tại `docs/API_CONTRACT.md` và `docs/ADMIN_API_SPEC.md`.
+Backend tích hợp dùng Java 17+, Spring Boot 3, PostgreSQL 17.11 và Spring Security. Mã nguồn Frontend hiện chạy độc lập bằng JSON/JS và trạng thái trình duyệt.
 
----
+## Database và cấu hình
 
-## 1. Cấu Trúc Khuyến Nghị Cho Mã Nguồn Backend
+Database, backup cuối cùng, 10 script SQL, generator, config và dữ liệu nguồn được cung cấp riêng trong `REVE_HANDOVER/database/`. Bản clone GitHub không chứa thư mục `data/` cấp gốc.
 
-```
-backend/
-├── pom.xml (hoặc build.gradle)
-├── src/
-│   ├── main/
-│   │   ├── java/vn/reve/
-│   │   │   ├── config/              # SecurityConfig, CorsConfig, SwaggerConfig, JwtConfig
-│   │   │   ├── controller/          # Storefront & Admin REST Controllers
-│   │   │   │   ├── AuthController.java
-│   │   │   │   ├── ProductController.java
-│   │   │   │   ├── OrderController.java
-│   │   │   │   └── admin/
-│   │   │   │       ├── AdminDashboardController.java
-│   │   │   │       ├── AdminProductController.java
-│   │   │   │       └── AdminOrderController.java
-│   │   │   ├── dto/                 # Request & Response DTOs
-│   │   │   ├── entity/              # JPA Entities (mapping theo data/schema.sql)
-│   │   │   │   ├── Product.java
-│   │   │   │   ├── ProductVariant.java
-│   │   │   │   ├── Order.java
-│   │   │   │   ├── OrderItem.java
-│   │   │   │   └── User.java
-│   │   │   ├── repository/          # Spring Data JPA Repositories
-│   │   │   ├── security/            # JwtTokenProvider, UserDetailsServiceImpl, JwtFilter
-│   │   │   └── service/             # Business Logic Services
-│   │   └── resources/
-│   │       ├── application.yml      # Cấu hình DataSource, JPA, JWT, Server Port (8080)
-│   │       └── db/migration/        # Flyway / Liquibase scripts (tùy chọn)
-│   └── test/                        # Unit tests & Integration tests
-```
+Khôi phục theo `HUONG_DAN_BAN_GIAO.md` trong gói bàn giao. Không chạy lại schema/seed sau khi khôi phục backup đầy đủ. Sao chép `.env.example` ở repository thành `.env` hoặc dùng biến môi trường để cấu hình kết nối; không commit mật khẩu, token hoặc JWT secret.
 
----
+## Tài liệu tích hợp
 
-## 2. Các Bước Khởi Tạo Backend:
-1. **Cơ sở dữ liệu:** Chạy script `data/schema.sql` trên MySQL 8.0 để khởi tạo 11 bảng cơ sở dữ liệu.
-2. **Seed dữ liệu mẫu:** Sử dụng file `data/products_catalog.json` để insert 47 sản phẩm và 16 topping chính thức.
-3. **Cấu hình CORS:** Cho phép `http://localhost:3000` (Frontend dev server) gọi các API `/api/v1/**`.
-4. **Xác thực:** Triển khai Spring Security 6 với JWT token theo đặc tả trong `docs/ADMIN_API_SPEC.md`.
+- [Cấu trúc và quy tắc PostgreSQL V2](../docs/DATABASE.md)
+- [Sơ đồ ERD V2](../docs/REVE_DB_02B_ERD_V2.md)
+- [Hợp đồng REST API](../docs/API_CONTRACT.md)
+- [Kiến trúc ứng dụng](../docs/ARCHITECTURE.md)
+- [Chức năng Admin và phân quyền](../docs/ADMIN_GUIDE.md)
+
+API cần xác thực phiên, kiểm tra quyền thao tác, phạm vi thị trường/chi nhánh và trường dữ liệu nhạy cảm tại server. Ánh xạ entity và endpoint theo tài liệu V2; cấu hình Hibernate `ddl-auto=validate` để bảo toàn schema.

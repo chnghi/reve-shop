@@ -6,9 +6,12 @@
 .backup_before_integration/
 *.backup
 *.bak
+*.dump
+*.tar
 *.tmp
 *.temp
 scratch/
+data/v2/backup/*.dump
 
 # Large Binary Data (>50MB - store in cloud/Git LFS if needed)
 data/*.xlsx
@@ -49,3 +52,35 @@ backend/.mvn/wrapper/maven-wrapper.jar
 *.sublime-project
 *.sublime-workspace
 *.iml
+
+# Archived internal reports, legacy docs, and screenshots
+archive/
+*.zip
+*.cache
+.cache/
+
+# Environment & Secret Configurations (keep .env.example)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+
+# Backend Build & Personal DB Profiles
+backend/build/
+backend/.gradle/
+backend/src/main/resources/application-local.*
+backend/src/main/resources/application-prod.*
+
+# Database sources are delivered separately
+/data/
+/tools/calibrate_employees_master.py
+/tools/calibrate_po_suppliers.py
+/tools/enrich_costs_master.py
+/tools/enrich_suppliers_master.py
+/tools/extract_bi_reports_master.py
+/tools/extract_costs_master.py
+/tools/extract_pricing_master.py
+/tools/inspect_catalog.js
