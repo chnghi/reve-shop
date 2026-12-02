@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="/">
+    <title>Chọn vai trò làm việc - Rêve Café &amp; Tea</title>
+    <link rel="icon" type="image/png" href="/assets/Reve_logo.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        :root {
+            --color-primary: #8C292E;
+            --color-primary-dark: #6E1F23;
+            --color-bg: #F8F5F0;
+            --color-surface: #FFFFFF;
+            --color-text: #2B1D19;
+            --color-text-muted: #6B5C57;
+            --color-border: #E8DDCF;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Be Vietnam Pro', sans-serif;
+            background-color: var(--color-bg);
+            color: var(--color-text);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+        .role-select-card {
+            background: var(--color-surface);
+            border: 1px solid var(--color-border);
+            border-radius: 12px;
+            box-shadow: 0 6px 24px rgba(43, 29, 25, 0.08);
+            width: 100%;
+            max-width: 780px;
+            padding: 32px;
+        }
+        .header-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            border-bottom: 1px solid var(--color-border);
+            padding-bottom: 18px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .brand-wrap {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+        .brand-wrap img {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 1px solid var(--color-border);
+        }
+        .brand-wrap h1 {
+            font-size: 19px;
+            font-weight: 700;
+            color: var(--color-primary);
+        }
+        .brand-wrap p {
+            font-size: 13px;
+            color: var(--color-text-muted);
+            margin-top: 2px;
+        }
+        .btn-logout {
+            background: #FAF8F5;
+            border: 1px solid var(--color-border);
+            color: var(--color-text);
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: inherit;
+        }
+        .btn-logout:hover { border-color: var(--color-primary); color: var(--color-primary); }
+        .error-banner {
+            display: none;
+            background: #FFEBEE;
+            border: 1px solid #FFCDD2;
+            color: #C62828;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            margin-bottom: 16px;
+        }
+        .roles-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 12px;
+        }
+        .role-card-btn {
+            text-align: left;
+            padding: 16px;
+            border-radius: 10px;
+            border: 1px solid var(--color-border);
+            font-family: inherit;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .role-card-btn.granted {
+            background-color: var(--color-primary);
+            border-color: var(--color-primary);
+            color: #FFFFFF;
+            cursor: pointer;
+        }
+        .role-card-btn.granted:hover {
+            background-color: var(--color-primary-dark);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(140, 41, 46, 0.22);
+        }
+        .role-card-btn.disabled {
+            background-color: #F2EFEA;
+            border-color: #E5DFD7;
+            color: #8E837D;
+            cursor: not-allowed;
+            opacity: 0.78;
+        }
+        .role-card-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 14px;
+            font-weight: 700;
+        }
+        .role-card-scope {
+            font-size: 12px;
+            opacity: 0.92;
+        }
+        .role-card-badge {
+            display: inline-block;
+            font-size: 11px;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: rgba(255,255,255,0.2);
+            align-self: flex-start;
+        }
+        .role-card-btn.disabled .role-card-badge {
+            background: rgba(0,0,0,0.06);
+            color: #7A706B;
+        }
+    </style>
+</head>
+<body>
+    <main class="role-select-card">
+        <div class="header-row">
+            <div class="brand-wrap">
+                <img src="/assets/Reve_logo.png" alt="Rêve Café & Tea">
+                <div>
+                    <h1>Chọn vai trò làm việc</h1>
+                    <p id="roleSelectUserSubtitle">Đang xác thực tài khoản quản trị...</p>
+                </div>
+            </div>
+            <button type="button" class="btn-logout" id="btnRoleSelectLogout">
+                <i class="fa-solid fa-arrow-right-from-bracket" style="margin-right: 6px;"></i>Đăng xuất
+            </button>
+        </div>
+
+        <div class="error-banner" id="roleSelectErrorBanner"></div>
+
+        <div class="roles-grid" id="roleSelectGrid"></div>
+    </main>
+
+    <script src="/admin/admin-api.js"></script>
+    <script src="/admin/admin-access.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            const api = window.ReveAdminAPI;
+            const access = window.ReveAdminAccess;
+            const banner = document.getElementById('roleSelectErrorBanner');
+            const grid = document.getElementById('roleSelectGrid');
+            const sub = document.getElementById('roleSelectUserSubtitle');
+
+            document.getElementById('btnRoleSelectLogout')?.addEventListener('click', () => {
+                api?.logout();
+            });
+
+            if (!api || !access) {
+                window.location.replace('/admin/login.html');
+                return;
+            }
+
+            let ctx;
+            try {
+                ctx = await access.loadContext(api, sessionStorage);
+            } catch (e) {
+                access.clearSession(localStorage, sessionStorage);
+                window.location.replace('/admin/login.html');
+                return;
+            }
+
+            const identity = api.getCurrentAdmin();
+            if (sub && identity) {
+                sub.textContent = `Tài khoản: ${identity.fullName || identity.username} (${identity.username})`;
+            }
+
+            // Kiểm tra tham số grant trực tiếp từ URL
+            const params = new URLSearchParams(window.location.search);
+            const requestedGrant = params.get('grant');
+            if (requestedGrant) {
+                try {
+                    access.selectGrant(ctx, requestedGrant, sessionStorage, localStorage);
+                    window.location.replace('/admin/#' + access.defaultRoute(ctx));
+                    return;
+                } catch (err) {
+                    if (banner) {
+                        banner.textContent = 'Vai trò hoặc phạm vi được yêu cầu không thuộc quyền của tài khoản này.';
+                        banner.style.display = 'block';
+                    }
+                }
+            }
+
+            const scopeText = (grant) => {
+                if (!grant) return 'Chưa được cấp quyền';
+                if (grant.type === 'GLOBAL') return 'Phạm vi: Toàn hệ thống';
+                if (grant.type === 'MARKET') return 'Phạm vi: Thị trường ' + grant.market;
+                return 'Phạm vi: Chi nhánh ' + grant.branch;
+            };
+
+            const items = [...access.ROLES];
+
+            items.forEach(role => {
+                const grantedList = ctx.grants.filter(g => g.role === role.code);
+                const list = grantedList.length ? grantedList : [null];
+                list.forEach(grant => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'role-card-btn ' + (grant ? 'granted' : 'disabled');
+                    btn.disabled = !grant;
+                    const label = grant ? access.roleLabel(grant) : role.name;
+                    const badgeText = grant
+                        ? (grant.id === ctx.active?.id ? 'Đang chọn · Tiếp tục' : 'Chọn vai trò')
+                        : 'Chưa cấp';
+                    btn.innerHTML = `
+                        <div class="role-card-top">
+                            <span><i class="fa-solid fa-${role.icon}" style="margin-right: 8px;"></i>${label}</span>
+                        </div>
+                        <div class="role-card-scope">${scopeText(grant)}</div>
+                        <span class="role-card-badge">${badgeText}</span>
+                    `;
+                    if (grant) {
+                        btn.addEventListener('click', () => {
+                            access.selectGrant(ctx, grant.id, sessionStorage, localStorage);
+                            const nextCtx = { ...ctx, active: grant };
+                            window.location.replace('/admin/#' + access.defaultRoute(nextCtx));
+                        });
+                    }
+                    grid.appendChild(btn);
+                });
+            });
+        });
+    </script>
+</body>
+</html>

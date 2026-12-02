@@ -1,0 +1,10 @@
+/* Additive role identity component; inherits the existing Admin design tokens. */
+.reve-role-identity{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 0;font:inherit;color:var(--color-text,#2B1D19)}
+.reve-role-identity__label,.reve-role-identity__scope{font-size:11px;color:var(--color-text-muted,#6B5C57)}
+.reve-role-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--color-border,#E8DDCF);border-radius:var(--radius-sm,6px);padding:6px 8px;background:var(--color-surface,#FFF);color:var(--color-text,#2B1D19);font:inherit;font-size:11px;line-height:1.35;cursor:pointer}
+.reve-role-chip[aria-pressed="true"]{background:var(--color-primary,#8C292E);border-color:var(--color-primary,#8C292E);color:#FFF}
+.reve-role-chip:disabled{background:var(--color-bg,#F8F5F0);color:#807974;cursor:not-allowed}
+.reve-role-chip:focus-visible{outline:2px solid var(--color-primary,#8C292E);outline-offset:2px}
+.reve-role-chip__status{font-size:10px;font-weight:600;white-space:nowrap}
+.reve-role-identity__scope{margin-left:auto}
+@media(max-width:768px){.reve-role-identity__scope{width:100%;margin-left:0}}

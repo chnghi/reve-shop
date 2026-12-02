@@ -18,6 +18,11 @@ function renderMiniCart() {
     if (totalEl) totalEl.textContent = typeof formatCurrency === 'function' ? formatCurrency(total) : total + ' đ';
     if (countEl) countEl.textContent = `(${count})`;
 
+    // Đồng bộ số lượng trên badge Header giỏ hàng
+    if (typeof updateCartBadge === 'function') {
+        updateCartBadge();
+    }
+
     if (cart.length === 0) {
         listEl.innerHTML = `
             <div class="mini-cart-empty">
@@ -36,7 +41,8 @@ function renderMiniCart() {
         const maxQty = typeof getItemMaxQuantity === 'function' ? getItemMaxQuantity(item.productId, item.variantId) : 20;
         const optionParts = [];
         if (item.isCombo) {
-            optionParts.push(item.comboDesc || 'Combo 2 món tiết kiệm');
+            const cDesc = item.comboDesc || (item.note && item.note.startsWith('Gồm:') ? item.note : 'Combo 2 món tiết kiệm');
+            optionParts.push(cDesc);
         }
         if (item.temp) optionParts.push(item.temp);
         if (item.capacity) {
@@ -65,8 +71,9 @@ function renderMiniCart() {
             ? `<p class="mini-cart-toppings">+ ${item.toppings.map(t => `${t.name} x${t.portions || 1}`).join(", ")}</p>`
             : "";
 
-        const noteHTML = item.note && item.note.trim()
-            ? `<p class="mini-cart-note" style="font-size:11px; color:var(--color-text-muted); font-style:italic; margin:2px 0;">"${item.note.trim()}"</p>`
+        const displayNote = (item.isCombo && item.note && item.note.startsWith('Gồm:')) ? '' : (item.note || item.customerNote || '');
+        const noteHTML = displayNote && displayNote.trim()
+            ? `<p class="mini-cart-note" style="font-size:11px; color:var(--color-text-muted); font-style:italic; margin:2px 0;">"${typeof escapeHTML === 'function' ? escapeHTML(displayNote.trim()) : displayNote.trim()}"</p>`
             : "";
 
         const escName = typeof escapeHTML === 'function' ? escapeHTML(item.name) : item.name;
@@ -79,10 +86,10 @@ function renderMiniCart() {
                     ${optionsHTML}
                     ${toppingsHTML}
                     ${noteHTML}
-                    ${!item.isCombo ? `<button type="button" class="mini-cart-edit-btn" onclick="openEditCartItem('${item.id}')" style="background:none; border:none; padding:0; color:var(--color-primary); font-size:12px; font-weight:700; cursor:pointer; margin:4px 0 6px 0; display:inline-flex; align-items:center; gap:4px;" title="Chỉnh sửa món này" aria-label="Chỉnh sửa">
+                    <button type="button" class="mini-cart-edit-btn" onclick="openEditCartItem('${item.id}')" style="background:none; border:none; padding:0; color:var(--color-primary); font-size:12px; font-weight:700; cursor:pointer; margin:4px 0 6px 0; display:inline-flex; align-items:center; gap:4px;" title="Chỉnh sửa món này" aria-label="Chỉnh sửa">
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                         <span>Chỉnh sửa</span>
-                    </button>` : ''}
+                    </button>
                     <div class="mini-cart-price-qty">
                         <span class="mini-cart-price">${typeof formatCurrency === 'function' ? formatCurrency(item.totalPrice) : item.totalPrice + ' đ'}</span>
                         <div class="qty-control qty-stepper-compact">
@@ -120,6 +127,11 @@ function closeMiniCart() {
 }
 
 function initCartDrawer() {
+    if (typeof updateCartBadge === 'function') {
+        updateCartBadge();
+    }
+    renderMiniCart();
+
     const openBtns = document.querySelectorAll(".btn-open-cart, .cart-action-btn");
     openBtns.forEach(btn => {
         // Chỉ chặn mở drawer nếu đang không ở trang giỏ hàng đầy đủ

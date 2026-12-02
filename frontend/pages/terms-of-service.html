@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="/">
+    <title>Điều Khoản Sử Dụng Dịch Vụ | Rêve Café & Tea</title>
+    <link rel="icon" type="image/png" href="/assets/Reve_logo.png">
+    <link rel="apple-touch-icon" href="/assets/Reve_logo.png">
+    <meta name="description" content="Điều khoản sử dụng dịch vụ website thương mại điện tử Rêve Café & Tea theo quy định pháp luật Việt Nam. Quy định về tài khoản, đặt hàng, thanh toán và quyền lợi người dùng.">
+
+    <!-- Font chữ Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&display=swap" rel="stylesheet">
+
+    <!-- CSS giao diện -->
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/responsive.css">
+</head>
+
+<body>
+
+    <!-- Khung thông báo toast -->
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+    <!-- Thanh thông báo đầu trang -->
+    <aside class="top-bar">
+        <div class="container top-bar-content">
+            <div class="top-bar-left">
+                <span class="top-bar-badge">Chính Sách</span>
+                <span>Rêve Café & Tea — Nơi Giấc Mơ Trà & Cà Phê Bắt Đầu</span>
+            </div>
+            <div class="top-bar-right">
+                <span class="top-bar-link">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    08:00 - 22:30 hàng ngày
+                </span>
+                <a href="/lien-he/" class="top-bar-link">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                    Liên hệ
+                </a>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Header chính -->
+    <header class="main-header">
+        <div class="container header-inner">
+
+            <!-- Nút mở menu trên mobile -->
+            <button type="button" id="mobileMenuToggle" class="mobile-menu-btn" aria-label="Mở menu">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" x2="21" y1="6" y2="6"/><line x1="3" x2="21" y1="12" y2="12"/><line x1="3" x2="21" y1="18" y2="18"/></svg>
+            </button>
+
+            <!-- Logo thương hiệu -->
+            <a href="/" class="brand-logo-wrap" title="Trang chủ Rêve">
+                <img src="/assets/Reve_logo.png" alt="Logo Rêve - Café & Tea" class="brand-logo-img">
+                <div class="brand-title-group">
+                    <span class="brand-title">Rêve</span>
+                    <span class="brand-slogan">CAFÉ & TEA</span>
+                </div>
+            </a>
+
+            <!-- Thanh tìm kiếm -->
+            <div class="header-search-wrap">
+                <div class="search-input-group">
+                    <input type="text" id="headerSearchInput" class="search-input" autocomplete="off" aria-label="Tìm kiếm sản phẩm">
+                    <div class="search-animated-placeholder" aria-hidden="true">
+                        <span class="placeholder-text-item">Xin chào, hôm nay bạn muốn uống gì?</span>
+                    </div>
+                    <button type="button" id="headerSearchBtn" class="search-btn" aria-label="Tìm kiếm">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Các nút chức năng trên header -->
+            <div class="header-actions">
+                <!-- Biểu tượng cờ Việt Nam chuẩn quốc gia -->
+                <div class="header-flag-vn" title="Việt Nam" aria-label="Việt Nam">
+                    <span class="flag-vn-wrap">
+                        <svg class="flag-vn-svg" viewBox="0 0 30 20" width="30" height="20" xmlns="http://www.w3.org/2000/svg">
+                            <rect width="30" height="20" fill="#DA251D"/>
+                            <polygon points="15,4 16.347,8.146 20.706,8.146 17.180,10.708 18.527,14.854 15,12.292 11.473,14.854 12.820,10.708 9.294,8.146 13.653,8.146" fill="#FFFF00"/>
+                        </svg>
+                    </span>
+                </div>
+
+                <!-- Hotline giao tận nơi -->
+                <a href="tel:19001755" class="header-hotline-action" title="Hotline giao tận nơi">
+                    <div class="action-icon-circle">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                    </div>
+                    <div class="account-text-wrap">
+                        <span class="account-label">Giao tận nơi</span>
+                        <span class="account-val">19001755</span>
+                    </div>
+                </a>
+
+                <!-- Nút tài khoản -->
+                <a href="/dang-nhap/" class="account-action" id="headerUserAccount" title="Tài khoản khách hàng">
+                    <div class="action-icon-circle">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    </div>
+                    <div class="account-text-wrap">
+                        <span class="account-label">Tài khoản</span>
+                        <span class="account-val">Đăng nhập</span>
+                    </div>
+                </a>
+
+                <!-- Nút giỏ hàng -->
+                <button type="button" class="cart-action-btn btn-open-cart" title="Xem giỏ hàng">
+                    <div class="cart-icon-wrap">
+                        <svg class="cart-svg-icon" width="22" height="20" viewBox="0 0 24 22" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M5.5 5.2H22.2L19.8 14H7.2L5.5 5.2Z" fill="#F5A623"/>
+                            <line x1="9.8" y1="7" x2="9.8" y2="12.2" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"/>
+                            <line x1="13.7" y1="7" x2="13.7" y2="12.2" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"/>
+                            <line x1="17.6" y1="7" x2="17.6" y2="12.2" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"/>
+                            <path d="M1.5 2H4.2L6.8 14H20" stroke="#3D4A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            <circle cx="8.2" cy="18.5" r="2" fill="#3D4A52"/>
+                            <circle cx="18.5" cy="18.5" r="2" fill="#3D4A52"/>
+                        </svg>
+                    </div>
+                    <span class="cart-btn-label">Giỏ hàng</span>
+                    <span class="cart-count-badge" id="headerCartCount">0</span>
+                    <span class="header-cart-subtotal" id="headerCartSubtotal" style="display: none;">0 đ</span>
+                </button>
+            </div>
+
+        </div>
+
+        <!-- Thanh tìm kiếm trên mobile -->
+        <div class="container mobile-search-bar" style="display: none;">
+            <div class="search-input-group">
+                <input type="text" class="search-input" autocomplete="off" aria-label="Tìm kiếm sản phẩm" onkeypress="if(event.key==='Enter'){ document.getElementById('headerSearchInput').value=this.value; document.getElementById('headerSearchBtn').click(); }">
+                <div class="search-animated-placeholder" aria-hidden="true">
+                    <span class="placeholder-text-item">Xin chào, hôm nay bạn muốn uống gì?</span>
+                </div>
+                <button type="button" class="search-btn" aria-label="Tìm kiếm">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Thanh menu điều hướng chính -->
+    <nav class="main-nav-bar" aria-label="Điều hướng chính">
+        <div class="container nav-container">
+            <ul class="nav-list" id="mainNavList">
+                <li>
+                    <a href="/" class="nav-link">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-home nav-item-icon"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+                        <span>Trang chủ</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/thuc-don/" class="nav-link">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-coffee nav-item-icon"><path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/></svg>
+                        <span>Thực đơn</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/gioi-thieu/" class="nav-link">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-book-open nav-item-icon"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>
+                        <span>Giới thiệu</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/lien-he/" class="nav-link">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-phone nav-item-icon"><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/></svg>
+                        <span>Liên hệ</span>
+                    </a>
+                </li>
+            </ul>
+
+            <div class="nav-right-notice">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="16" height="16" x="4" y="4" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                <span>Giao nhanh 30 phút • Giữ lạnh trọn vị</span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Lớp nền mờ menu mobile -->
+    <div id="mobileMenuOverlay" class="cart-drawer-overlay"></div>
+
+    <!-- Nội dung chính trang Điều Khoản Sử Dụng -->
+    <main class="policy-page-main">
+        <div class="container">
+
+            <!-- Breadcrumb điều hướng -->
+            <div class="policy-breadcrumb-wrap">
+                <nav class="breadcrumb-nav" aria-label="Đường dẫn trang">
+                    <a href="/">Trang chủ</a>
+                    <span>/</span>
+                    <span class="breadcrumb-current">Điều khoản sử dụng dịch vụ</span>
+                </nav>
+            </div>
+
+            <!-- Tiêu đề trang & Thông tin cập nhật -->
+            <header class="policy-header-section">
+                <h1 class="policy-title">Điều Khoản Sử Dụng Dịch Vụ</h1>
+                <div class="policy-meta">
+                    <span class="policy-meta-item">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                        Ngày cập nhật: <strong>24/11/2026</strong>
+                    </span>
+                    <span class="policy-meta-item">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                        Căn cứ: <strong>Bộ luật Dân sự 2015, Luật TMĐT 122/2025 & Luật BVQLNTD 2023</strong>
+                    </span>
+                </div>
+            </header>
+
+            <!-- Banner lưu ý minh bạch đồ án -->
+            <div class="policy-disclaimer-alert" role="alert">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                <div>
+                    <strong>Lưu ý minh bạch dự án:</strong> Rêve Café & Tea hiện là đồ án giải pháp website thương mại điện tử phục vụ mục đích nghiên cứu và học tập. Toàn bộ điều khoản sử dụng được xây dựng theo khuôn khổ pháp luật thương mại điện tử hiện hành của nước CHXHCN Việt Nam. Thông tin pháp nhân và đăng ký kinh doanh chính thức sẽ do chủ sở hữu hoàn thiện khi đưa vào vận hành thực tế.
+                </div>
+            </div>
+
+            <!-- Bố cục 2 cột: Sidebar và Nội dung chi tiết -->
+            <div class="policy-layout-grid">
+
+                <!-- Sidebar bên trái -->
+                <aside class="policy-sidebar">
+                    <!-- Danh mục 4 trang chính sách -->
+                    <div class="policy-nav-card">
+                        <h2 class="policy-card-title">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                            Chính Sách REVE
+                        </h2>
+                        <ul class="policy-nav-list">
+                            <li><a href="/chinh-sach-van-chuyen/" class="policy-nav-link"><span>Chính sách vận chuyển</span> <span>→</span></a></li>
+                            <li><a href="/chinh-sach-doi-tra/" class="policy-nav-link"><span>Đổi trả & hoàn tiền</span> <span>→</span></a></li>
+                            <li><a href="/chinh-sach-bao-mat/" class="policy-nav-link"><span>Bảo mật thông tin</span> <span>→</span></a></li>
+                            <li><a href="/dieu-khoan-su-dung/" class="policy-nav-link active"><span>Điều khoản dịch vụ</span> <span>→</span></a></li>
+                        </ul>
+                    </div>
+
+                    <!-- Mục lục nhanh (TOC) -->
+                    <div class="policy-toc-card">
+                        <h3 class="policy-card-title">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                            16 Mục Điều Khoản
+                        </h3>
+                        <ul class="policy-toc-list">
+                            <li><a href="/dieu-khoan-su-dung/#muc-1" class="policy-toc-link">1. Giới thiệu & Phạm vi áp dụng</a></li>
+                            <li><a href="/dieu-khoan-su-dung/#muc-2" class="policy-toc-link">2. Tư cách người dùng & Tài khoản</a></li>
+                            <li><a href="/dieu-khoan-su-dung/#muc-3" class="policy-toc-link">3. Giao kết hợp đồng điện tử</a></li>
+                            <li><a href="/dieu-khoan-su-dung/#muc-4" class="policy-toc-link">4. Thông tin món & Giá cả</a></li>
+                            <li><a href="/dieu-khoan-su-dung/#muc-5" class="policy-toc-link">5. Đặt hàng & Xác nhận đơn</a></li>
+                            <li><a href="/dieu-khoan-su-dung/#muc-6" class="policy-toc-link">6. Phương thức thanh toán</a></li>
+                            <li><a href="/dieu-khoan-su-dung/#muc-7" class="policy-toc-link">7. Giao nhận & Phí vận chuyển</a></li>
+                            <li><a href="/dieu-khoan-su-dung/#muc-8" class="policy-toc-link">8. Hủy đơn, Đổi trả & Hoàn tiền</a></li>
+                            <li><a href="/dieu-khoan-su-dung/#muc-9" class="policy-toc-link">9. Quyền & Nghĩa vụ của REVE</a></li>
+                            <li><a href="/dieu-khoan-su-dung/#muc-10" class="policy-toc-link">10. Quyền & Nghĩa vụ của Khách</a></li>
+                            <li><a href="/dieu-khoan-su-dung/#muc-11" class="policy-toc-link">11. Quyền sở hữu trí tuệ</a></li>
+                            <li><a href="/dieu-khoan-su-dung/#muc-12" class="policy-toc-link">12. Bảo vệ dữ liệu cá nhân</a></li>
+                            <li><a href="/dieu-khoan-su-dung/#muc-13" class="policy-toc-link">13. Giới hạn trách nhiệm pháp lý</a></li>
+                            <li><a href="/dieu-khoan-su-dung/#muc-14" class="policy-toc-link">14. Sửa đổi điều khoản dịch vụ</a></li>
+                            <li><a href="/dieu-khoan-su-dung/#muc-15" class="policy-toc-link">15. Luật áp dụng & Giải quyết tranh chấp</a></li>
+                            <li><a href="/dieu-khoan-su-dung/#muc-16" class="policy-toc-link">16. Thông tin liên hệ chính thức</a></li>
+                        </ul>
+                    </div>
+
+                    <!-- Hộp hỗ trợ nhanh -->
+                    <div class="policy-help-card">
+                        <h3 class="policy-card-title">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                            Ban Quản Trị REVE
+                        </h3>
+                        <p class="policy-help-text">Mọi câu hỏi pháp lý hoặc góp ý điều khoản, vui lòng liên hệ:</p>
+                        <div class="policy-help-item">
+                            <span>Hotline:</span>
+                            <strong><a href="tel:19001755">19001755</a></strong>
+                        </div>
+                        <div class="policy-help-item">
+                            <span>Email:</span>
+                            <strong><a href="mailto:contact@reve.vn">contact@reve.vn</a></strong>
+                        </div>
+                    </div>
+                </aside>
+
+                <!-- Nội dung chính sách chi tiết bên phải -->
+                <article class="policy-content-card">
+
+                    <section id="muc-1" class="policy-section">
+                        <h2 class="policy-section-heading">1. Giới thiệu & Phạm vi áp dụng</h2>
+                        <p>Chào mừng quý khách đến với website thương mại điện tử chính thức của <strong>Rêve Café & Tea</strong> ("REVE", "chúng tôi").</p>
+                        <p>Bản Điều khoản sử dụng dịch vụ này ("Điều khoản") thiết lập thỏa thuận pháp lý ràng buộc giữa người sử dụng dịch vụ ("Khách hàng", "Người dùng") và REVE đối với việc truy cập, tra cứu thông tin sản phẩm, đăng ký tài khoản, gửi đơn đặt hàng và thanh toán trực tuyến trên trang web.</p>
+                        <p>Bằng việc tiếp tục duyệt web, đăng ký thành viên hoặc nhấn nút xác nhận đặt hàng, quý khách xác nhận đã đọc kỹ, hiểu rõ và tự nguyện chấp thuận toàn bộ các điều khoản và điều kiện được quy định tại văn bản này.</p>
+                    </section>
+
+                    <section id="muc-2" class="policy-section">
+                        <h2 class="policy-section-heading">2. Tư cách người dùng & Đăng ký tài khoản</h2>
+                        <p>Để giao kết hợp đồng mua sắm trực tuyến trên website REVE:</p>
+                        <ul>
+                            <li>Người dùng phải có đủ năng lực hành vi dân sự theo quy định của Bộ luật Dân sự Việt Nam. Trường hợp người chưa thành niên thực hiện đặt hàng, cần có sự đồng ý hoặc giám sát của cha mẹ hoặc người đại diện hợp pháp.</li>
+                            <li>Khách hàng có thể đặt hàng với tư cách <em>Khách vãng lai</em> hoặc <em>Khách hàng đã đăng ký tài khoản</em>.</li>
+                            <li>Khi đăng ký tài khoản, quý khách cam kết cung cấp thông tin trung thực, chính xác và chịu trách nhiệm tự quản lý, bảo mật mật khẩu tài khoản cá nhân của mình.</li>
+                            <li><strong>Chương trình Điểm Rêve & Đổi Quà:</strong> Tất cả khách hàng sở hữu tài khoản đều được tham gia chương trình tích lũy Điểm Rêve theo chính sách thống nhất (không phân chia hạng thành viên). Cứ mỗi 10.000 đồng tiền hàng thực tế thanh toán sau giảm giá (không tính cước vận chuyển và giá trị thanh toán bằng điểm hoặc quà tặng) sẽ được tích lũy 1 điểm. Điểm chỉ được cộng vào tài khoản khi đơn hàng đã hoàn tất và thanh toán thành công. Đơn hàng hủy sẽ không được tích điểm; đơn hàng hoàn tiền sẽ bị thu hồi số điểm tương ứng đã cộng. Điểm được trừ khi đổi quà thành công và được hoàn lại nếu giao dịch đổi quà bị hủy do lỗi của cửa hàng. Điểm thưởng không có giá trị quy đổi thành tiền mặt và không được chuyển nhượng giữa các tài khoản.</li>
+                        </ul>
+                    </section>
+
+                    <section id="muc-3" class="policy-section">
+                        <h2 class="policy-section-heading">3. Quy trình giao kết hợp đồng điện tử</h2>
+                        <p>Căn cứ Luật Giao dịch điện tử số 20/2023/QH15 và Luật Thương mại điện tử số 122/2025/QH15, quy trình giao kết hợp đồng mua bán điện tử giữa khách hàng và REVE bao gồm các bước tuần tự:</p>
+                        <ol>
+                            <li><strong>Bước 1 - Lựa chọn sản phẩm:</strong> Khách hàng duyệt thực đơn, chọn quy cách (kích cỡ, lượng đường, lượng đá, topping đi kèm) và bấm "Thêm vào giỏ hàng".</li>
+                            <li><strong>Bước 2 - Kiểm tra giỏ hàng:</strong> Khách hàng rà soát số lượng món, giá tiền và bấm "Tiến hành thanh toán".</li>
+                            <li><strong>Bước 3 - Cung cấp thông tin giao nhận & Thanh toán:</strong> Điền đầy đủ họ tên, số điện thoại, địa chỉ nhận hàng và lựa chọn phương thức thanh toán.</li>
+                            <li><strong>Bước 4 - Rà soát và xác nhận giao kết:</strong> Khách hàng kiểm tra lại tổng giá trị thanh toán, chi phí vận chuyển, các điều khoản và nhấn nút <strong>"Xác nhận đặt hàng"</strong>.</li>
+                        </ol>
+                        <p>Hợp đồng mua bán điện tử được xem là chính thức xác lập khi hệ thống của REVE gửi thông báo xác nhận tiếp nhận đơn hàng thành công kèm mã số đơn hàng hiển thị trên màn hình.</p>
+                    </section>
+
+                    <section id="muc-4" class="policy-section">
+                        <h2 class="policy-section-heading">4. Thông tin sản phẩm, Giá cả & Tính chính xác</h2>
+                        <p>REVE luôn nỗ lực mô tả hình ảnh, thành phần, hương vị và dung tích của từng món nước, món bánh một cách trung thực nhất:</p>
+                        <ul>
+                            <li>Hình ảnh sản phẩm trên website được ghi lại từ sản phẩm thực tế hoặc quy cách pha chế tiêu chuẩn của REVE. Màu sắc và cách bài trí thực tế có thể có sự khác biệt nhỏ do ánh sáng hiển thị màn hình hoặc cách đóng gói mang đi.</li>
+                            <li>Giá bán niêm yết trên website là giá bằng <strong>Việt Nam Đồng (VNĐ)</strong> và đã bao gồm thuế Giá trị gia tăng (VAT) theo quy định hiện hành.</li>
+                            <li>REVE có quyền điều chỉnh giá bán sản phẩm để phù hợp với biến động thị trường; tuy nhiên, mọi sự thay đổi giá sẽ không áp dụng hồi tố đối với những đơn hàng đã được gửi thành công trước thời điểm thay đổi giá.</li>
+                        </ul>
+                    </section>
+
+                    <section id="muc-5" class="policy-section">
+                        <h2 class="policy-section-heading">5. Đặt hàng và Xác nhận đơn hàng</h2>
+                        <p>Sau khi nhận được yêu cầu đặt hàng của quý khách:</p>
+                        <ul>
+                            <li>Hệ thống máy chủ REVE sẽ tự động gửi thông báo xác nhận kèm mã số đơn hàng (ví dụ: #REV-123456).</li>
+                            <li>Nhân viên điều phối của REVE có thể gọi điện thoại trực tiếp tới số điện thoại khách hàng cung cấp để xác nhận lại địa chỉ giao hàng chi tiết hoặc các ghi chú đặc biệt về nguyên liệu, dị ứng trước khi tiến hành pha chế.</li>
+                            <li>REVE bảo lưu quyền từ chối hoặc hủy bỏ đơn hàng trong trường hợp: thông tin giao hàng cung cấp không có thật, số điện thoại không liên lạc được sau 3 lần gọi, hoặc khách hàng có lịch sử cố tình từ chối nhận hàng không có lý do chính đáng nhiều lần.</li>
+                        </ul>
+                    </section>
+
+                    <section id="muc-6" class="policy-section">
+                        <h2 class="policy-section-heading">6. Phương thức thanh toán</h2>
+                        <p>REVE hỗ trợ các hình thức thanh toán an toàn và tiện lợi:</p>
+                        <ul>
+                            <li><strong>Thanh toán khi nhận hàng (COD):</strong> Khách hàng thanh toán tiền mặt trực tiếp cho nhân viên vận chuyển khi nhận đủ số lượng món đã đặt.</li>
+                            <li><strong>Thanh toán trực tuyến:</strong> Chuyển khoản liên ngân hàng hoặc thanh toán qua ví điện tử/mã QR được tích hợp trên nền tảng.</li>
+                        </ul>
+                        <p>Khách hàng có nghĩa vụ thanh toán đầy đủ, đúng hạn theo mức tổng giá trị đơn hàng đã hiển thị tại màn hình xác nhận đơn hàng.</p>
+                    </section>
+
+                    <section id="muc-7" class="policy-section">
+                        <h2 class="policy-section-heading">7. Giao nhận và Chi phí vận chuyển</h2>
+                        <p>Việc vận chuyển và chi phí giao hàng được thực hiện theo đúng các nội dung đã công bố chi tiết tại <a href="/chinh-sach-van-chuyen/">Chính sách vận chuyển & Giao nhận</a> của REVE:</p>
+                        <ul>
+                            <li>Phí vận chuyển tiêu chuẩn hiện áp dụng là <strong>15.000 đồng / đơn hàng</strong> (trừ các trường hợp có mã miễn phí vận chuyển).</li>
+                            <li>Thời gian giao hàng ước tính phụ thuộc vào khoảng cách địa lý và thời gian pha chế tươi.</li>
+                            <li>Khách hàng có quyền kiểm tra hàng hóa khi nhận (đồng kiểm) theo quy định của pháp luật bảo vệ quyền lợi người tiêu dùng.</li>
+                        </ul>
+                    </section>
+
+                    <section id="muc-8" class="policy-section">
+                        <h2 class="policy-section-heading">8. Hủy đơn, Đổi trả & Hoàn tiền</h2>
+                        <p>Quy trình và điều kiện hủy đơn hoặc đổi trả được áp dụng theo <a href="/chinh-sach-doi-tra/">Chính sách đổi trả & Hoàn tiền</a>:</p>
+                        <ul>
+                            <li><strong>Hủy đơn hàng từ phía khách hàng:</strong> Quý khách có quyền yêu cầu hủy đơn hàng qua hotline 19001755 miễn phí nếu liên hệ trước khi quầy bar tiến hành pha chế hoặc đóng gói món.</li>
+                            <li><strong>Đổi mới hoặc hoàn tiền:</strong> Được thực hiện đầy đủ khi sản phẩm bị giao sai, giao thiếu, đổ tràn hoặc không bảo đảm chất lượng vệ sinh an toàn thực phẩm.</li>
+                        </ul>
+                    </section>
+
+                    <section id="muc-9" class="policy-section">
+                        <h2 class="policy-section-heading">9. Quyền và Nghĩa vụ của Rêve Café & Tea</h2>
+                        <p><strong>Nghĩa vụ của REVE:</strong></p>
+                        <ul>
+                            <li>Cung cấp đồ uống và thực phẩm bảo đảm 100% tiêu chuẩn vệ sinh an toàn thực phẩm theo quy chuẩn của Bộ Y tế.</li>
+                            <li>Cung cấp thông tin đầy đủ, rõ ràng và trung thực về nguồn gốc hạt cà phê, nguyên liệu trà và hạn sử dụng sản phẩm.</li>
+                            <li>Bảo vệ bí mật dữ liệu cá nhân của người tiêu dùng theo quy định của pháp luật.</li>
+                            <li>Tiếp nhận, lắng nghe và giải quyết thỏa đáng mọi khiếu nại, phản ánh của người mua trong thời gian nhanh nhất.</li>
+                        </ul>
+                        <p><strong>Quyền của REVE:</strong></p>
+                        <ul>
+                            <li>Bảo lưu quyền điều chỉnh danh mục món, bổ sung sản phẩm mới theo mùa hoặc tạm ngưng phục vụ những món đã hết nguyên liệu tươi.</li>
+                            <li>Khóa hoặc chấm dứt tài khoản đối với những người dùng có hành vi gian lận, tấn công mạng hoặc gây thiệt hại cho hệ thống.</li>
+                        </ul>
+                    </section>
+
+                    <section id="muc-10" class="policy-section">
+                        <h2 class="policy-section-heading">10. Quyền và Nghĩa vụ của Khách hàng</h2>
+                        <p><strong>Nghĩa vụ của Khách hàng:</strong></p>
+                        <ul>
+                            <li>Cung cấp chính xác thông tin nhận hàng (số điện thoại, địa chỉ) và chuẩn bị thanh toán khi nhận hàng.</li>
+                            <li>Kiểm tra hàng hóa ngay khi nhận và thông báo kịp thời cho REVE nếu phát hiện bất thường.</li>
+                            <li>Tuân thủ các quy định pháp luật; không sử dụng bất kỳ công cụ hoặc phương tiện nào nhằm can thiệp trái phép vào hệ thống website.</li>
+                        </ul>
+                        <p><strong>Quyền của Khách hàng:</strong></p>
+                        <ul>
+                            <li>Được nhận đúng và đủ sản phẩm đạt tiêu chuẩn chất lượng như đã giao kết.</li>
+                            <li>Được bảo vệ dữ liệu riêng tư và bảo lưu quyền khiếu nại, yêu cầu bồi thường khi quyền lợi bị vi phạm.</li>
+                        </ul>
+                    </section>
+
+                    <section id="muc-11" class="policy-section">
+                        <h2 class="policy-section-heading">11. Quyền sở hữu trí tuệ</h2>
+                        <p>Toàn bộ nhãn hiệu, logo "Rêve Café & Tea", hình ảnh bao bì, đồ họa giao diện website, biểu tượng, video, bài viết và mã nguồn hệ thống đều thuộc quyền sở hữu trí tuệ độc quyền của REVE hoặc được cấp phép sử dụng hợp pháp.</p>
+                        <p>Nghiêm cấm mọi hành vi sao chép, trích dẫn trái phép, phân phối lại hoặc sử dụng hình ảnh thương hiệu REVE vào bất kỳ mục đích thương mại nào khi chưa có sự chấp thuận trước bằng văn bản của chúng tôi.</p>
+                    </section>
+
+                    <section id="muc-12" class="policy-section">
+                        <h2 class="policy-section-heading">12. Bảo vệ dữ liệu cá nhân & Quyền riêng tư</h2>
+                        <p>REVE coi trọng sự riêng tư của khách hàng. Toàn bộ hoạt động thu thập, lưu trữ và bảo vệ dữ liệu cá nhân được quy định chi tiết tại <a href="/chinh-sach-bao-mat/">Chính sách bảo mật thông tin</a>, tuân thủ nghiêm ngặt Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15.</p>
+                    </section>
+
+                    <section id="muc-13" class="policy-section">
+                        <h2 class="policy-section-heading">13. Giới hạn trách nhiệm pháp lý & Bất khả kháng</h2>
+                        <p>Không bên nào phải chịu trách nhiệm đối với sự chậm trễ hoặc không thể thực hiện nghĩa vụ hợp đồng nếu nguyên nhân xuất phát từ các sự kiện <strong>Bất khả kháng</strong> (thiên tai, bão lũ ngập đường, dịch bệnh bùng phát, sự cố mạng internet quốc tế diện rộng hoặc quyết định khẩn cấp của cơ quan có thẩm quyền).</p>
+                        <p>Trách nhiệm bồi thường thiệt hại tối đa của REVE đối với mỗi đơn hàng (nếu có lỗi xác định thuộc về REVE) sẽ không vượt quá tổng giá trị thanh toán thực tế của đơn hàng đó, tuân thủ quy định của Luật Bảo vệ quyền lợi người tiêu dùng.</p>
+                    </section>
+
+                    <section id="muc-14" class="policy-section">
+                        <h2 class="policy-section-heading">14. Sửa đổi, Bổ sung điều khoản sử dụng</h2>
+                        <p>REVE có quyền sửa đổi, bổ sung các điều khoản trong văn bản này tại bất kỳ thời điểm nào nhằm đáp ứng yêu cầu vận hành kinh doanh và phù hợp với các sửa đổi của pháp luật Việt Nam.</p>
+                        <p>Nội dung sửa đổi sẽ có hiệu lực ngay khi được công bố công khai trên website. Việc khách hàng tiếp tục sử dụng dịch vụ sau khi điều khoản được cập nhật đồng nghĩa với việc khách hàng chấp thuận các nội dung mới này.</p>
+                    </section>
+
+                    <section id="muc-15" class="policy-section">
+                        <h2 class="policy-section-heading">15. Luật áp dụng & Giải quyết tranh chấp</h2>
+                        <p>Các điều khoản này được điều chỉnh và diễn giải theo quy định của <strong>pháp luật nước Cộng hòa Xã hội Chủ nghĩa Việt Nam</strong>.</p>
+                        <p>Mọi tranh chấp phát sinh từ hoặc liên quan đến giao dịch tại website REVE trước hết sẽ được hai bên nỗ lực giải quyết thông qua con đường thương lượng, hòa giải trên tinh thần tôn trọng quyền lợi của nhau. Nếu sau 30 ngày thương lượng không đạt được thỏa thuận, tranh chấp sẽ được đưa ra giải quyết tại Tòa án nhân dân có thẩm quyền tại Việt Nam.</p>
+                    </section>
+
+                    <section id="muc-16" class="policy-section">
+                        <h2 class="policy-section-heading">16. Thông tin liên hệ chính thức</h2>
+                        <p>Nếu quý khách có bất kỳ câu hỏi nào liên quan đến Điều khoản sử dụng này, xin vui lòng liên hệ:</p>
+                        <div class="policy-highlight-box">
+                            <p><strong>Bộ phận Pháp chế & Vận hành — Rêve Café & Tea</strong></p>
+                            <p>• Tổng đài dịch vụ khách hàng: <a href="tel:19001755"><strong>19001755</strong></a> (08:00 - 22:30 mỗi ngày)</p>
+                            <p>• Hòm thư điện tử: <a href="mailto:contact@reve.vn"><strong>contact@reve.vn</strong></a></p>
+                            <p>• Biểu mẫu hỗ trợ: <a href="/lien-he/">Trang Liên hệ & Góp ý trực tuyến</a></p>
+                        </div>
+                    </section>
+
+                </article>
+            </div>
+        </div>
+    </main>
+
+    <!-- Chân trang (Footer) -->
+    <footer class="main-footer">
+        <div class="container footer-grid">
+            <div class="footer-brand-col">
+                <a href="/" class="brand-logo-wrap footer-brand-logo-wrap" title="Trang chủ Rêve">
+                    <img src="/assets/Reve_logo.png" alt="Logo Rêve - Café & Tea" class="brand-logo-img">
+                    <div class="brand-title-group">
+                        <span class="brand-title footer-brand-title">Rêve</span>
+                        <span class="brand-slogan">CAFÉ & TEA</span>
+                    </div>
+                </a>
+            </div>
+
+            <div>
+                <h3 class="footer-col-title">Khám Phá</h3>
+                <ul class="footer-links-list">
+                    <li><a href="/">Trang chủ</a></li>
+                    <li><a href="/thuc-don/">Thực đơn đồ uống</a></li>
+                    <li><a href="/gioi-thieu/">Về thương hiệu Rêve</a></li>
+                    <li><a href="/lien-he/">Thông tin liên hệ</a></li>
+                </ul>
+            </div>
+
+            <div>
+                <h3 class="footer-col-title">Chính Sách</h3>
+                <ul class="footer-links-list">
+                    <li><a href="/chinh-sach-van-chuyen/">Chính sách vận chuyển</a></li>
+                    <li><a href="/chinh-sach-doi-tra/">Chính sách đổi trả & hoàn tiền</a></li>
+                    <li><a href="/chinh-sach-bao-mat/">Bảo vệ thông tin người dùng</a></li>
+                    <li><a href="/dieu-khoan-su-dung/">Điều khoản sử dụng dịch vụ</a></li>
+                </ul>
+            </div>
+
+            <div>
+                <h3 class="footer-col-title">Thông Tin Liên Hệ</h3>
+                <ul class="footer-contact-info">
+                    <li>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                        <span>Hotline: 19001755 (08:00 - 22:30 hàng ngày)</span>
+                    </li>
+                    <li>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                        <span><a href="/lien-he/">Hỗ trợ khách hàng & Hợp tác</a></span>
+                    </li>
+                    <li>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                        <span>contact@reve.vn</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="footer-bottom-bar">
+            <div class="container footer-bottom-content">
+                <p>© 2026 Rêve Café & Tea. Dự án mô phỏng giải pháp thương mại điện tử phục vụ nghiên cứu & học tập.</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Modal xem nhanh và tùy chọn món (Quick View) -->
+    <div id="quickViewOverlay" class="modal-overlay"></div>
+    <div id="quickViewModal" class="custom-modal" role="dialog" aria-modal="true" aria-labelledby="modalProductName">
+        <button type="button" id="closeQuickViewBtn" class="modal-close-btn" aria-label="Đóng cửa sổ">✕</button>
+
+        <div class="modal-grid">
+            <div class="modal-product-preview">
+                <div class="modal-preview-header">
+                    <div class="modal-img-wrap">
+                        <img id="modalProductImg" src="/assets/Reve_logo.png" alt="Sản phẩm Rêve">
+                    </div>
+                    <div class="modal-product-preview-info">
+                        <h3 id="modalProductName" class="modal-product-title">Tên sản phẩm</h3>
+                        <div id="modalProductMetaBadge" class="modal-product-meta-badge" style="display: none;"></div>
+                    </div>
+                </div>
+
+                <div class="modal-preview-desc-section" id="modalSectionDescription">
+                    <h4 class="preview-desc-title">MÔ TẢ SẢN PHẨM</h4>
+                    <div id="modalProductFullDesc" class="modal-full-description"></div>
+                </div>
+            </div>
+
+            <div class="modal-options-wrap">
+                <div class="modal-scroll-body">
+                    <div class="modal-option-section" id="modalSectionCapacity" style="display: none;">
+                        <h4 class="option-group-title"><span id="modalCapacityTitle">QUY CÁCH</span></h4>
+                        <div class="modal-spec-pill-group" id="modalCapacityOptions"></div>
+                    </div>
+
+                    <div class="modal-option-section" id="modalSectionColor" style="display: none;">
+                        <h4 class="option-group-title"><span>MÀU SẮC</span></h4>
+                        <div class="modal-spec-pill-group" id="modalColorOptions"></div>
+                    </div>
+
+                    <div class="modal-option-section" id="modalSectionSize">
+                        <h4 class="option-group-title"><span>KÍCH CỠ</span></h4>
+                        <div class="modal-options-grid modal-size-grid" id="modalSizeOptions"></div>
+                    </div>
+
+                    <div class="modal-option-section" id="modalSectionSugar">
+                        <h4 class="option-group-title"><span>LƯỢNG ĐƯỜNG</span></h4>
+                        <div class="pill-options-row" id="modalSugarOptions"></div>
+                    </div>
+
+                    <div class="modal-option-section" id="modalSectionTemp" style="display: none;">
+                        <h4 class="option-group-title"><span>NHIỆT ĐỘ</span></h4>
+                        <div class="pill-options-row" id="modalTempOptions"></div>
+                    </div>
+
+                    <div class="modal-option-section" id="modalSectionIce">
+                        <h4 class="option-group-title"><span>LƯỢNG ĐÁ</span></h4>
+                        <div class="pill-options-row" id="modalIceOptions"></div>
+                    </div>
+
+                    <div class="modal-option-section" id="modalSectionTopping">
+                        <h4 class="option-group-title"><span>TOPPING</span></h4>
+                        <div class="modal-toppings-portion-list" id="modalToppingOptions"></div>
+                    </div>
+
+                    <div class="modal-option-section" id="modalSectionNote">
+                        <h4 class="option-group-title"><span id="modalNoteTitle">GHI CHÚ CHO CỬA HÀNG</span></h4>
+                        <textarea id="modalNote" class="modal-note-input" rows="2" placeholder="Ví dụ: Ít đường, ít đá, đóng gói mang đi..."></textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal-footer-actions">
+            <div class="modal-qty-control qty-stepper-compact">
+                <button type="button" id="modalQtyDecrease" class="modal-qty-btn btn-step" onclick="changeModalProductQty(-1)" aria-label="Giảm số lượng">−</button>
+                <input type="text" id="modalQtyInput" class="modal-qty-input qty-input" value="1" inputmode="numeric" aria-label="Số lượng sản phẩm" onfocus="this.select()" oninput="handleModalQtyInput(this)" onblur="handleModalQtyBlur(this)" onkeydown="if(event.key==='Enter')this.blur()">
+                <button type="button" id="modalQtyIncrease" class="modal-qty-btn btn-step" onclick="changeModalProductQty(1)" aria-label="Tăng số lượng">+</button>
+            </div>
+
+            <button type="button" id="modalAddToCartBtn" class="modal-add-cart-btn">
+                <span id="modalAddBtnText">Thêm vào giỏ hàng</span>
+                <span id="modalTotalPrice">0 đ</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Drawer giỏ hàng trượt từ bên phải -->
+    <div id="cartOverlay" class="cart-drawer-overlay"></div>
+    <aside id="miniCartDrawer" class="mini-cart-drawer" aria-label="Giỏ hàng mini">
+        <div class="mini-cart-header">
+            <h3 class="mini-cart-header-title">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+                <span>Giỏ Hàng <strong id="miniCartItemsCount">(0)</strong></span>
+            </h3>
+            <button type="button" id="closeCartBtn" class="close-cart-btn" aria-label="Đóng giỏ hàng">✕</button>
+        </div>
+
+        <div class="mini-cart-body" id="miniCartList"></div>
+
+        <div class="mini-cart-footer">
+            <div class="mini-cart-subtotal-row">
+                <span class="subtotal-label">Tổng thanh toán:</span>
+                <span class="subtotal-value" id="miniCartTotal">0 đ</span>
+            </div>
+            <div class="mini-cart-actions">
+                <a href="/thanh-toan/" class="btn-drawer-checkout" id="miniCartCheckoutBtn">Tiến hành thanh toán</a>
+                <a href="/gio-hang/" class="btn-drawer-cart">Xem giỏ hàng đầy đủ</a>
+            </div>
+        </div>
+    </aside>
+
+    <!-- JavaScript -->
+    <script src="/js/vendor/lucide.min.js"></script>
+    <script src="/js/utils/formatters.js"></script>
+    <script src="/js/utils/toast.js"></script>
+    <script src="/js/utils/i18n.js"></script>
+    <script src="/js/data/products.js"></script>
+    <script src="/js/services/storage.js"></script>
+    <script src="/js/components/quickview.js"></script>
+    <script src="/js/components/cart-drawer.js"></script>
+    <script src="/js/pages/auth.js"></script>
+    <script src="/js/main.js"></script>
+
+</body>
+
+</html>

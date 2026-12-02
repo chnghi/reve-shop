@@ -48,13 +48,13 @@ function saveCart(cart) {
 // Tổng số lượng ly/món trong giỏ
 function getCartCount() {
     const cart = getCart();
-    return cart.reduce((total, item) => total + (item.quantity || 1), 0);
+    return cart.reduce((total, item) => total + (Number(item.quantity) || 1), 0);
 }
 
 // Tổng tiền hàng trong giỏ (chưa gồm phí ship và voucher)
 function getCartTotal() {
     const cart = getCart();
-    return cart.reduce((total, item) => total + ((item.unitPrice || item.price || 0) * (item.quantity || 1)), 0);
+    return cart.reduce((total, item) => total + ((Number(item.unitPrice) || Number(item.price) || 0) * (Number(item.quantity) || 1)), 0);
 }
 
 // Cập nhật số lượng và tạm tính trên icon giỏ hàng ở header
@@ -83,30 +83,71 @@ function updateCartBadge() {
     });
 }
 
-// Số lượng mua tối đa dựa theo tồn kho (mặc định 20)
+// Tự động khởi tạo và cập nhật badge giỏ hàng ngay khi tải trang
+if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => {
+            updateCartBadge();
+        });
+    } else {
+        updateCartBadge();
+    }
+
+    // Lắng nghe thay đổi giỏ hàng từ các tab/cửa sổ khác
+    window.addEventListener('storage', (e) => {
+        if (e.key === STORAGE_KEYS.CART || e.key === 'reve_cart_items' || e.key === 'cart') {
+            updateCartBadge();
+            if (typeof renderMiniCart === 'function') {
+                renderMiniCart();
+            }
+        }
+    });
+}
+
+// Số lượng mua tối đa dựa theo tồn kho (mặc định tối đa 20)
 function getItemMaxQuantity(productId, variantId = null) {
     if (typeof productId === 'string' && (productId.startsWith('combo-') || productId.includes('combo'))) {
         return 10;
     }
+    const stockInfo = (typeof getProductStockInfo === 'function') 
+        ? getProductStockInfo(productId) 
+        : { isAvailable: true, stock: 20 };
+
+    if (!stockInfo.isAvailable || stockInfo.stock <= 0) {
+        return 0;
+    }
+
     if (typeof PRODUCTS !== 'undefined' && Array.isArray(PRODUCTS)) {
         const prod = PRODUCTS.find(p => p.id === productId || String(p.id) === String(productId));
         if (prod) {
             if (prod.variants && Array.isArray(prod.variants) && variantId) {
                 const variant = prod.variants.find(v => v.id === variantId || v.capacity === variantId);
-                if (variant && typeof variant.stock === 'number' && variant.stock > 0) {
-                    return Math.max(1, variant.stock);
+                if (variant && typeof variant.stock === 'number') {
+                    return Math.max(0, Math.min(20, variant.stock));
                 }
             }
-            if (typeof prod.stock === 'number' && prod.stock > 0) {
-                return prod.stock;
+            if (typeof prod.stock === 'number') {
+                return Math.max(0, Math.min(20, prod.stock));
             }
         }
     }
-    return 20;
+    return Math.max(0, Math.min(20, stockInfo.stock));
 }
 
 // Thêm món vào giỏ (trùng toàn bộ tùy chọn thì cộng dồn số lượng)
 function addToCart(newItem) {
+    // Kiểm tra tồn kho trước khi thêm vào giỏ
+    const stockInfo = (typeof getProductStockInfo === 'function')
+        ? getProductStockInfo(newItem.productId)
+        : { isAvailable: true, stock: 20 };
+
+    if (!stockInfo.isAvailable || stockInfo.stock <= 0) {
+        if (typeof showToast === 'function') {
+            showToast(stockInfo.status === 'INACTIVE' ? "Sản phẩm đã ngừng kinh doanh." : "Sản phẩm hiện đang tạm hết hàng.", "error");
+        }
+        return;
+    }
+
     const cart = getCart();
 
     const isAccessory = Boolean(newItem.isAccessory || newItem.category === 'phu-kien-reve');

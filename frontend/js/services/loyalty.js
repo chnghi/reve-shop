@@ -15,7 +15,7 @@ var DEFAULT_REDEEM_GIFTS = [
         productId: 27,
         name: "Bánh Su Kem Vani",
         category: "banh-ngot",
-        pointsRequired: 10,
+        pointsRequired: 60, // 29.000đ -> 60 điểm (theo yêu cầu)
         image: "/assets/images/products/banh-ngot/su-kem-vani.png",
         originalPrice: 29000,
         available: true,
@@ -26,7 +26,7 @@ var DEFAULT_REDEEM_GIFTS = [
         productId: null,
         name: "Voucher Giảm 30.000đ",
         category: "voucher",
-        pointsRequired: 15,
+        pointsRequired: 60, // 30.000đ -> 60 điểm (theo yêu cầu)
         image: "/assets/Reve_logo.png",
         originalPrice: 30000,
         available: true,
@@ -37,7 +37,7 @@ var DEFAULT_REDEEM_GIFTS = [
         productId: 42,
         name: "Cà Phê Rang Xay Rêve Culi (250g)",
         category: "ca-phe-dong-goi",
-        pointsRequired: 20,
+        pointsRequired: 230, // 115.000đ -> 230 điểm (theo yêu cầu)
         image: "/assets/images/products/ca-phe-dong-goi/ca-phe-rang-xay-reve-culi.png",
         originalPrice: 115000,
         available: true,
@@ -48,7 +48,7 @@ var DEFAULT_REDEEM_GIFTS = [
         productId: 40,
         name: "Túi Tote Rêve Winter 2026",
         category: "phu-kien-reve",
-        pointsRequired: 25,
+        pointsRequired: 278, // 139.000đ / 500 = 278 điểm (làm tròn lên không vượt 5%)
         image: "/assets/images/products/phu-kien-reve/tui-tote-reve-winter-2026.png",
         originalPrice: 139000,
         available: true,
@@ -59,7 +59,7 @@ var DEFAULT_REDEEM_GIFTS = [
         productId: 38,
         name: "Ly Sứ Rêve Café Cao Cấp",
         category: "phu-kien-reve",
-        pointsRequired: 30,
+        pointsRequired: 338, // 169.000đ / 500 = 338 điểm (làm tròn lên không vượt 5%)
         image: "/assets/images/products/phu-kien-reve/ly-reve-cafe.png",
         originalPrice: 169000,
         available: true,
@@ -70,7 +70,7 @@ var DEFAULT_REDEEM_GIFTS = [
         productId: 34,
         name: "Bình Giữ Nhiệt Rêve Original (500ml)",
         category: "phu-kien-reve",
-        pointsRequired: 35,
+        pointsRequired: 378, // 189.000đ / 500 = 378 điểm (làm tròn lên không vượt 5%)
         image: "/assets/images/products/phu-kien-reve/binh-reve-original.png",
         originalPrice: 189000,
         available: true,
@@ -101,7 +101,22 @@ function saveLoyaltyConfig(newConfig) {
 function getRedeemGifts() {
     try {
         const stored = localStorage.getItem(LOYALTY_STORAGE_KEYS.GIFTS);
-        if (stored) return JSON.parse(stored);
+        if (stored) {
+            const parsed = JSON.parse(stored);
+            let updated = false;
+            parsed.forEach(g => {
+                const def = DEFAULT_REDEEM_GIFTS.find(d => d.id === g.id);
+                if (def && g.pointsRequired !== def.pointsRequired) {
+                    g.pointsRequired = def.pointsRequired;
+                    g.originalPrice = def.originalPrice;
+                    updated = true;
+                }
+            });
+            if (updated) {
+                localStorage.setItem(LOYALTY_STORAGE_KEYS.GIFTS, JSON.stringify(parsed));
+            }
+            return parsed;
+        }
     } catch(e) {}
     localStorage.setItem(LOYALTY_STORAGE_KEYS.GIFTS, JSON.stringify(DEFAULT_REDEEM_GIFTS));
     return [...DEFAULT_REDEEM_GIFTS];
@@ -170,29 +185,35 @@ function awardPointsForOrder(order) {
         return { success: false, reason: "Đơn hàng này đã được tích điểm trước đó" };
     }
 
-    // Đơn phải ở trạng thái "Hoàn tất" hoặc "Đã giao"
-    const validStatuses = ["Hoàn tất", "Đã hoàn thành", "Đã giao", "Đã giao hàng"];
+    // Đơn hàng hủy không được cộng điểm
+    if (order.status === "Đã hủy" || order.status === "Hủy" || order.status === "cancelled") {
+        return { success: false, reason: "Đơn hàng đã bị hủy, không đủ điều kiện tích điểm" };
+    }
+
+    // Đơn phải ở trạng thái "Hoàn tất" / "Hoàn thành" hoặc "Đã giao" và đã thanh toán
+    const validStatuses = ["Hoàn tất", "Đã hoàn thành", "Đã giao", "Đã giao hàng", "Hoàn thành"];
     if (!validStatuses.includes(order.status)) {
         return { success: false, reason: "Đơn hàng chưa hoàn tất nên chưa đủ điều kiện tích điểm" };
     }
 
-    // Xác định khách hàng: qua email, phone hoặc user đang đăng nhập
-    const customerKey = getUserLoyaltyKey(order.customerEmail || order.customerPhone);
+    // Xác định khách hàng: qua email, phone hoặc tên người dùng
+    const customerKey = getUserLoyaltyKey(order.customerEmail || order.customerPhone || order.customerName);
     if (!customerKey) {
         return { success: false, reason: "Không xác định được tài khoản khách hàng để tích điểm" };
     }
 
-    // Tính điểm: Giá trị hàng hóa thực tế đã thanh toán (sau giảm giá, không gồm tiền ship)
+    // Tính điểm: Tiền hàng thực trả sau giảm giá, không bao gồm phí vận chuyển và phần thanh toán bằng điểm/quà tặng
     const subtotal = Number(order.subtotal) || 0;
     const discount = Number(order.discountAmount) || 0;
-    const eligibleAmount = Math.max(0, subtotal - discount);
+    const pointsPaidAmount = Number(order.pointsPaidAmount || order.loyaltyDiscountAmount || 0);
+    const eligibleAmount = Math.max(0, subtotal - discount - pointsPaidAmount);
 
     const pointsEarned = Math.floor(eligibleAmount / (config.vndPerPoint || 10000));
     if (pointsEarned <= 0) {
         order.pointsAwarded = true;
         order.pointsCount = 0;
         updateOrderInStorage(order);
-        return { success: true, pointsAwarded: 0, reason: "Giá trị đơn chưa đạt ngưỡng tích điểm (dưới 10.000đ)" };
+        return { success: true, pointsAwarded: 0, reason: "Giá trị hàng chưa đạt ngưỡng tích điểm (dưới 10.000đ)" };
     }
 
     // Cộng điểm vào tài khoản
@@ -221,6 +242,44 @@ function awardPointsForOrder(order) {
     return {
         success: true,
         pointsAwarded: pointsEarned,
+        newBalance: userLoyalty.currentPoints
+    };
+}
+
+/**
+ * Thu hồi điểm đã tích của đơn hàng (dùng khi đơn hàng hoàn tiền hoặc bị hủy sau khi đã hoàn tất)
+ */
+function revokePointsForOrder(order, reason = "Đơn hàng hoàn tiền / hủy") {
+    if (!order || !order.pointsAwarded || !order.pointsCount || order.pointsCount <= 0) {
+        return { success: false, reason: "Đơn hàng chưa được tích điểm hoặc không có điểm để thu hồi" };
+    }
+    const customerKey = getUserLoyaltyKey(order.customerEmail || order.customerPhone || order.customerName);
+    if (!customerKey) return { success: false, reason: "Không tìm thấy thông tin khách hàng" };
+
+    const userLoyalty = getUserLoyalty(customerKey);
+    const pointsToRevoke = order.pointsCount;
+    userLoyalty.currentPoints = Math.max(0, (userLoyalty.currentPoints || 0) - pointsToRevoke);
+    userLoyalty.lifetimePoints = Math.max(0, (userLoyalty.lifetimePoints || 0) - pointsToRevoke);
+
+    const historyItem = {
+        id: "pts_revoke_" + Date.now(),
+        type: "REVOKE",
+        points: -pointsToRevoke,
+        orderCode: order.orderCode,
+        description: `Thu hồi điểm do hoàn tiền / hủy đơn ${order.orderCode} (${reason})`,
+        createdAt: new Date().toISOString()
+    };
+    userLoyalty.history.unshift(historyItem);
+    saveUserLoyalty(customerKey, userLoyalty);
+
+    order.pointsAwarded = false;
+    order.pointsRevoked = true;
+    order.pointsCount = 0;
+    updateOrderInStorage(order);
+
+    return {
+        success: true,
+        pointsRevoked: pointsToRevoke,
         newBalance: userLoyalty.currentPoints
     };
 }
@@ -315,9 +374,7 @@ function redeemLoyaltyGift(userOrIdentifier, giftId) {
             newBalance: userLoyalty.currentPoints
         };
     } finally {
-        setTimeout(() => {
-            isRedeemingLock = false;
-        }, 800);
+        isRedeemingLock = false;
     }
 }
 
@@ -346,6 +403,18 @@ function getAllRedemptions() {
     }
 }
 
+function getUserRedemptions(userOrIdentifier) {
+    const key = getUserLoyaltyKey(userOrIdentifier);
+    if (!key) return [];
+    const all = getAllRedemptions();
+    return all.filter(r => r.customerIdentifier === key).map(r => ({
+        ...r,
+        redemptionCode: r.redeemCode || r.redemptionCode,
+        pointsUsed: r.pointsSpent || r.pointsUsed,
+        redeemedAt: r.createdAt || r.redeemedAt
+    }));
+}
+
 // Export cho môi trường Browser và Node.js
 if (typeof window !== 'undefined') {
     window.DEFAULT_LOYALTY_CONFIG = DEFAULT_LOYALTY_CONFIG;
@@ -354,11 +423,14 @@ if (typeof window !== 'undefined') {
     window.getRedeemGifts = getRedeemGifts;
     window.saveRedeemGifts = saveRedeemGifts;
     window.getUserLoyalty = getUserLoyalty;
+    window.getUserLoyaltyKey = getUserLoyaltyKey;
     window.awardPointsForOrder = awardPointsForOrder;
+    window.revokePointsForOrder = revokePointsForOrder;
     window.redeemLoyaltyGift = redeemLoyaltyGift;
     window.updateGiftSetting = updateGiftSetting;
     window.getAllLoyaltyUsersData = getAllLoyaltyUsersData;
     window.getAllRedemptions = getAllRedemptions;
+    window.getUserRedemptions = getUserRedemptions;
 }
 
 if (typeof module !== 'undefined' && module.exports) {
@@ -369,10 +441,13 @@ if (typeof module !== 'undefined' && module.exports) {
         getRedeemGifts,
         saveRedeemGifts,
         getUserLoyalty,
+        getUserLoyaltyKey,
         awardPointsForOrder,
+        revokePointsForOrder,
         redeemLoyaltyGift,
         updateGiftSetting,
         getAllLoyaltyUsersData,
-        getAllRedemptions
+        getAllRedemptions,
+        getUserRedemptions
     };
 }

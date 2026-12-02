@@ -206,9 +206,6 @@
                     <div class="account-avatar-circle" id="sidebarAvatar">Q</div>
                     <div class="account-user-name" id="sidebarUserName">Khách Hàng Rêve</div>
                     <div class="account-user-contact" id="sidebarUserContact">khachhang@reve.vn</div>
-                    <div class="account-tier-badge">
-                        <i class="fa-solid fa-crown" style="color: var(--color-secondary); margin-right: 4px;"></i> Thành viên Rêve Club
-                    </div>
                 </div>
 
                 <!-- Danh sách các tab chức năng -->
@@ -221,7 +218,7 @@
                     <button type="button" class="account-nav-btn" data-tab="loyalty" id="tabBtnLoyalty">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
                         <span>Điểm Rêve</span>
-                        <span class="account-order-count loyalty-point-badge" id="sidebarPointsBadge">0 đ</span>
+                        <span class="account-order-count loyalty-point-badge" id="sidebarPointsBadge">0 điểm</span>
                     </button>
 
                     <button type="button" class="account-nav-btn" data-tab="orders" id="tabBtnOrders">
@@ -277,19 +274,14 @@
                                 <div id="accEmailError" class="field-error-msg"></div>
                             </div>
 
-                            <div class="form-field-group">
-                                <label class="form-field-label">Hạng thành viên</label>
-                                <input type="text" class="form-input-control" value="Thành viên Rêve Club (150 điểm thưởng)" readonly style="background-color: var(--color-bg); cursor: not-allowed;">
-                            </div>
-
-                            <div class="form-field-group">
+                            <div class="form-field-group checkout-full-col">
                                 <label class="form-field-label">Ngày gia nhập</label>
                                 <input type="text" id="accJoinDate" class="form-input-control" value="08/11/2026" readonly style="background-color: var(--color-bg); cursor: not-allowed;">
                             </div>
                         </div>
 
                         <div style="margin-top: 24px;">
-                            <button type="submit" class="btn-primary" style="padding: 12px 28px; font-size: 14px; font-weight: 600; border-radius: var(--radius-sm); border: none; cursor: pointer;">
+                            <button type="submit" class="btn-primary" style="padding: 11px 26px; font-size: 14px; font-weight: 600; border-radius: var(--radius-sm); cursor: pointer;">
                                 <i class="fa-solid fa-floppy-disk" style="margin-right: 6px;"></i> Cập Nhật Thông Tin
                             </button>
                         </div>
@@ -308,9 +300,12 @@
                     <!-- Bộ lọc trạng thái đơn hàng -->
                     <div class="orders-filter-bar">
                         <button type="button" class="order-filter-pill active" data-filter="all">Tất cả</button>
-                        <button type="button" class="order-filter-pill" data-filter="Đang xử lý">Đang xử lý</button>
-                        <button type="button" class="order-filter-pill" data-filter="Đang giao">Đang giao</button>
-                        <button type="button" class="order-filter-pill" data-filter="Hoàn thành">Hoàn thành</button>
+                        <button type="button" class="order-filter-pill" data-filter="Chờ xác nhận">Chờ xác nhận</button>
+                        <button type="button" class="order-filter-pill" data-filter="Đã xác nhận">Đã xác nhận</button>
+                        <button type="button" class="order-filter-pill" data-filter="Đang chuẩn bị">Đang chuẩn bị</button>
+                        <button type="button" class="order-filter-pill" data-filter="Đang giao hàng">Đang giao hàng</button>
+                        <button type="button" class="order-filter-pill" data-filter="Hoàn tất">Hoàn tất</button>
+                        <button type="button" class="order-filter-pill" data-filter="Đã hủy">Đã hủy</button>
                     </div>
 
                     <!-- Danh sách đơn hàng -->
@@ -345,7 +340,7 @@
                             <div id="confirmNewPasswordError" class="field-error-msg"></div>
                         </div>
 
-                        <button type="submit" class="btn-primary" style="padding: 12px 28px; font-size: 14px; font-weight: 600; border-radius: var(--radius-sm); border: none; cursor: pointer;">
+                        <button type="submit" class="btn-primary" style="padding: 11px 26px; font-size: 14px; font-weight: 600; border-radius: var(--radius-sm); cursor: pointer;">
                             <i class="fa-solid fa-lock" style="margin-right: 6px;"></i> Lưu Mật Khẩu Mới
                         </button>
                     </form>
@@ -373,15 +368,11 @@
                 <!-- Tab 5: Điểm Rêve & Đổi Quà -->
                 <div class="account-panel-card" id="panelLoyalty">
                     <div class="account-panel-header">
-                        <div class="panel-header-badge">
-                            <i class="fa-solid fa-crown" style="color: #d4af37;"></i>
-                            <span>Rêve Club Member</span>
-                        </div>
                         <h2 class="account-panel-title">Điểm Rêve &amp; Đổi Quà</h2>
                         <p class="account-panel-sub">Tích lũy 1 điểm cho mỗi 10.000đ giá trị đơn hàng hoàn tất để nhận quà tặng độc quyền từ Rêve.</p>
                     </div>
 
-                    <!-- Thẻ Điểm Thành Viên Rêve -->
+                    <!-- Thẻ Điểm Rêve -->
                     <div class="loyalty-card-overview">
                         <div class="loyalty-card-info">
                             <span class="loyalty-card-tag">ĐIỂM HIỆN CÓ</span>
@@ -396,7 +387,7 @@
                         </div>
                         <div class="loyalty-card-graphic">
                             <div class="graphic-star-circle">
-                                <i class="fa-solid fa-award"></i>
+                                <i class="fa-solid fa-gift"></i>
                             </div>
                         </div>
                     </div>
@@ -405,7 +396,7 @@
                     <div class="loyalty-section-group">
                         <div class="loyalty-group-title-row">
                             <h3 class="loyalty-group-title">Danh Mục Quà Đổi Điểm</h3>
-                            <span class="loyalty-group-hint">Điểm trừ trực tiếp khi đổi thành công • Không thể hoàn lại</span>
+                            <span class="loyalty-group-hint">Điểm được trừ khi đổi quà thành công và được hoàn lại nếu giao dịch đổi quà bị hủy do lỗi của cửa hàng.</span>
                         </div>
 
                         <div class="loyalty-gifts-grid" id="loyaltyGiftsGrid">
@@ -483,11 +474,10 @@
             <div>
                 <h3 class="footer-col-title">Chính Sách</h3>
                 <ul class="footer-links-list">
-                    <li><a href="javascript:void(0);">Chính sách vận chuyển</a></li>
-                    <li><a href="javascript:void(0);">Chính sách đổi trả & hoàn tiền</a></li>
-                    <li><a href="javascript:void(0);">Bảo vệ thông tin người dùng</a></li>
-                    <li><a href="javascript:void(0);">Điều khoản sử dụng dịch vụ</a></li>
-                    <li><a href="javascript:void(0);">Quy trình xử lý khiếu nại</a></li>
+                    <li><a href="/chinh-sach-van-chuyen/">Chính sách vận chuyển</a></li>
+                    <li><a href="/chinh-sach-doi-tra/">Chính sách đổi trả & hoàn tiền</a></li>
+                    <li><a href="/chinh-sach-bao-mat/">Bảo vệ thông tin người dùng</a></li>
+                    <li><a href="/dieu-khoan-su-dung/">Điều khoản sử dụng dịch vụ</a></li>
                 </ul>
             </div>
 
@@ -559,7 +549,7 @@
 
             <div style="display: flex; justify-content: flex-end; gap: 10px;">
                 <button type="button" class="btn-continue-shop" id="cancelAddressModalBtn" style="padding: 10px 18px; font-size: 13px;">Hủy bỏ</button>
-                <button type="submit" class="btn-primary" style="padding: 10px 20px; font-size: 13px; font-weight: 600; border-radius: var(--radius-sm); border: none; cursor: pointer;">Lưu địa chỉ</button>
+                <button type="submit" class="btn-primary" style="padding: 9px 20px; font-size: 13px; font-weight: 600; border-radius: var(--radius-sm); cursor: pointer;">Lưu địa chỉ</button>
             </div>
         </form>
     </div>
@@ -584,7 +574,7 @@
             Bạn có chắc chắn muốn đăng xuất khỏi tài khoản Rêve trên thiết bị này?
         </p>
         <div style="display: flex; gap: 12px; justify-content: center;">
-            <button type="button" class="btn-continue-shop" id="cancelLogoutBtn" style="padding: 10px 20px; font-size: 13px;">Ở lại</button>
+            <button type="button" class="btn-continue-shop" id="cancelLogoutBtn" style="padding: 10px 20px; font-size: 13px;">Hủy</button>
             <button type="button" class="btn-primary" id="confirmLogoutBtn" style="padding: 10px 22px; font-size: 13px; background-color: #C62828; border-color: #C62828;">Đăng xuất</button>
         </div>
     </div>
@@ -612,6 +602,79 @@
 
         let currentUser = null;
 
+        function normalizeOrderStatus(status) {
+            if (!status) return 'Chờ xác nhận';
+            const s = String(status).trim();
+            if (s === 'Đang xử lý' || s === 'Chờ xác nhận') return 'Chờ xác nhận';
+            if (s === 'Đã xác nhận') return 'Đã xác nhận';
+            if (s === 'Đang chuẩn bị') return 'Đang chuẩn bị';
+            if (s === 'Đang giao' || s === 'Đang giao hàng') return 'Đang giao hàng';
+            if (s === 'Hoàn thành' || s === 'Hoàn tất') return 'Hoàn tất';
+            if (s === 'Đã hủy' || s === 'Hủy') return 'Đã hủy';
+            return s;
+        }
+
+        function getOrderStatusClass(status) {
+            const norm = normalizeOrderStatus(status);
+            switch (norm) {
+                case 'Chờ xác nhận': return 'status-pending';
+                case 'Đã xác nhận': return 'status-confirmed';
+                case 'Đang chuẩn bị': return 'status-preparing';
+                case 'Đang giao hàng': return 'status-shipping';
+                case 'Hoàn tất': return 'status-completed';
+                case 'Đã hủy': return 'status-cancelled';
+                default: return 'status-pending';
+            }
+        }
+
+        function normalizePaymentMethod(method) {
+            if (!method) return 'Thanh toán khi nhận hàng (COD)';
+            const m = String(method).trim().toUpperCase();
+            if (m === 'COD' || m.includes('NHẬN HÀNG') || m.includes('TIỀN MẶT')) {
+                return 'Thanh toán khi nhận hàng (COD)';
+            }
+            if (m === 'VIETQR' || m.includes('VIETQR') || m.includes('CHUYỂN KHOẢN') || m.includes('QR')) {
+                return 'Chuyển khoản VietQR';
+            }
+            return method;
+        }
+
+        function normalizePaymentStatus(status, method, orderStatus) {
+            if (status) {
+                const s = String(status).trim();
+                if (s === 'Chưa thanh toán' || s === 'Chờ xác nhận thanh toán' || s === 'Đã thanh toán' ||
+                    s === 'Thanh toán thất bại' || s === 'Hoàn tiền một phần' || s === 'Đã hoàn tiền' || s === 'Chưa xác định') {
+                    return s;
+                }
+            }
+            const normMethod = normalizePaymentMethod(method);
+            const normOrd = normalizeOrderStatus(orderStatus);
+            if (normOrd === 'Đã hủy') return 'Chưa thanh toán';
+            if (normMethod.includes('VietQR')) return 'Chờ xác nhận thanh toán';
+            return 'Chưa thanh toán';
+        }
+
+        function isOrderOwnedBy(order, user) {
+            if (!user || !order) return false;
+            const uid = user.id || user.userId;
+            // customerId có độ ưu tiên tuyệt đối - email không thể ghi đè nếu customerId không khớp (FE-05A.2)
+            if (order.customerId !== undefined && order.customerId !== null && String(order.customerId).trim() !== '') {
+                return uid !== undefined && uid !== null && String(order.customerId).trim() === String(uid).trim();
+            }
+            if (user.email && order.customerEmail && user.email.trim().toLowerCase() === order.customerEmail.trim().toLowerCase()) {
+                return true;
+            }
+            if (order.customerEmail) {
+                return false;
+            }
+            if (user.name && order.customerName && user.name.trim().toLowerCase() === order.customerName.trim().toLowerCase()) {
+                if (!user.phone || !order.customerPhone || user.phone.trim() === order.customerPhone.trim()) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         function initAccountPage() {
             // 1. Kiểm tra xác thực (Auth Guard)
             currentUser = getLoggedInUser();
@@ -637,6 +700,9 @@
             // 6. Khởi tạo Danh sách Đơn hàng
             renderAccountOrders('all');
             initOrderFilterTabs();
+
+            // 6.1. Tự động đồng bộ điểm tích lũy từ các đơn hàng đã hoàn tất
+            syncUserLoyaltyPoints();
 
             // 7. Khởi tạo Form Đổi mật khẩu
             initChangePasswordForm();
@@ -779,10 +845,19 @@
             if (contactEl) contactEl.textContent = `${phone} • ${email}`;
             if (headerNameEl) headerNameEl.textContent = name.trim().split(' ').slice(-1)[0];
 
-            // Cập nhật số lượng đơn hàng
-            const orders = JSON.parse(localStorage.getItem('reve_orders') || '[]');
+            // Cập nhật số lượng đơn hàng (chỉ tính đơn của tài khoản hiện tại)
+            const allOrders = JSON.parse(localStorage.getItem('reve_orders') || '[]');
+            const userOrders = allOrders.filter(o => isOrderOwnedBy(o, currentUser));
             const countEl = document.getElementById('sidebarOrderCount');
-            if (countEl) countEl.textContent = orders.length;
+            if (countEl) countEl.textContent = userOrders.length;
+
+            // Cập nhật số dư Điểm Rêve tại sidebar
+            if (typeof getUserLoyalty === 'function') {
+                const loyalty = getUserLoyalty(currentUser);
+                const points = loyalty ? (loyalty.currentPoints || 0) : 0;
+                const sidebarBadge = document.getElementById('sidebarPointsBadge');
+                if (sidebarBadge) sidebarBadge.textContent = points + ' điểm';
+            }
 
             // Điền form thông tin
             const accName = document.getElementById('accName');
@@ -791,6 +866,30 @@
             if (accName) accName.value = name;
             if (accPhone) accPhone.value = phone;
             if (accEmail) accEmail.value = email;
+        }
+
+        /**
+         * Tự động cộng điểm cho các đơn hàng hoàn tất chưa tích điểm của tài khoản hiện tại
+         */
+        function syncUserLoyaltyPoints() {
+            if (!currentUser || typeof awardPointsForOrder !== 'function') return;
+            try {
+                const orders = JSON.parse(localStorage.getItem('reve_orders') || '[]');
+                let awarded = false;
+                orders.forEach(order => {
+                    if (isOrderOwnedBy(order, currentUser) && normalizeOrderStatus(order.status) === 'Hoàn tất' && !order.pointsAwarded) {
+                        const res = awardPointsForOrder(order);
+                        if (res && res.success && res.pointsAwarded > 0) {
+                            awarded = true;
+                        }
+                    }
+                });
+                if (awarded) {
+                    renderUserSidebarInfo();
+                }
+            } catch (e) {
+                console.error('Lỗi đồng bộ điểm:', e);
+            }
         }
 
         /**
@@ -910,11 +1009,12 @@
             const container = document.getElementById('accountOrdersList');
             if (!container) return;
 
-            const orders = JSON.parse(localStorage.getItem('reve_orders') || '[]');
+            const allOrders = JSON.parse(localStorage.getItem('reve_orders') || '[]');
+            const userOrders = allOrders.filter(o => isOrderOwnedBy(o, currentUser));
 
             const filteredOrders = filter === 'all'
-                ? orders
-                : orders.filter(o => o.status === filter);
+                ? userOrders
+                : userOrders.filter(o => normalizeOrderStatus(o.status) === filter);
 
             if (filteredOrders.length === 0) {
                 container.innerHTML = `
@@ -941,12 +1041,24 @@
                     year: 'numeric'
                 });
 
-                let statusBadgeClass = 'status-processing';
-                if (order.status === 'Đang giao') statusBadgeClass = 'status-shipping';
-                if (order.status === 'Hoàn thành') statusBadgeClass = 'status-completed';
+                const normStatus = normalizeOrderStatus(order.status);
+                const statusBadgeClass = getOrderStatusClass(normStatus);
+                const normPayMethod = normalizePaymentMethod(order.paymentMethod);
+                const normPayStatus = normalizePaymentStatus(order.paymentStatus, order.paymentMethod, order.status);
 
                 const itemsHtml = (order.items || []).map(item => {
+                    const itemName = item.name || (item.product && item.product.name) || 'Sản phẩm Rêve';
+                    const itemImg = item.image || (item.product && item.product.image) || '/assets/Reve_logo.png';
+                    const itemQty = item.quantity || item.qty || 1;
+                    const itemUnitPrice = item.unitPrice || (item.product && item.product.price) || 0;
+
+                    const isDrink = item.isDrink !== false && item.category !== 'banh-ngot' && item.category !== 'ca-phe-dong-goi' && item.category !== 'bot-matcha' && item.category !== 'phu-kien-reve';
+
                     const options = [];
+                    if (item.isCombo) {
+                        const cDesc = item.comboDesc || (item.note && item.note.startsWith('Gồm:') ? item.note : 'Combo 2 món tiết kiệm');
+                        options.push(escapeHtml(cDesc));
+                    }
                     if (item.temp) options.push(item.temp);
                     if (item.capacity) {
                         const isPkg = item.isPackaged || item.category === 'ca-phe-dong-goi' || item.category === 'bot-matcha';
@@ -960,28 +1072,42 @@
                         }
                     }
                     if (item.color) options.push(`Màu: ${item.color}`);
-                    if (item.sizeName) options.push(item.sizeName);
-                    if (item.sugar) {
-                        const sugarText = typeof formatSugar === 'function' ? formatSugar(item.sugar) : (item.sugar === '0%' ? 'Không đường' : item.sugar);
-                        options.push(`Đường: ${sugarText}`);
+                    if (item.sizeName) options.push(item.sizeName.replace(/^Size\s+/i, 'Kích cỡ '));
+                    else if (item.size) options.push(String(item.size).startsWith('Kích cỡ') ? item.size : `Kích cỡ ${item.size}`);
+
+                    // Only show sugar and ice for drinks
+                    if (isDrink) {
+                        if (item.sugar || item.sweetness) {
+                            const sugarVal = item.sugar || item.sweetness;
+                            const sugarText = typeof formatSugar === 'function' ? formatSugar(sugarVal) : (sugarVal === '0%' ? 'Không đường' : sugarVal);
+                            options.push(`Đường: ${sugarText}`);
+                        }
+                        if (item.ice && item.temp !== 'Nóng') options.push(`Đá: ${item.ice}`);
                     }
-                    if (item.ice && item.temp !== 'Nóng') options.push(`Đá: ${item.ice}`);
                     const optStr = options.join(' • ');
 
                     let toppingsStr = '';
-                    if (item.toppings && item.toppings.length > 0) {
-                        toppingsStr = item.toppings.map(t => `${t.name}${t.portions > 1 ? ` × ${t.portions}` : ''}`).join(', ');
+                    if (item.toppings && Array.isArray(item.toppings) && item.toppings.length > 0) {
+                        toppingsStr = item.toppings.map(t => {
+                            if (typeof t === 'string') return `${escapeHtml(t)} x1`;
+                            const tName = escapeHtml(t.name || t.id || '');
+                            const portions = t.portions || t.qty || 1;
+                            return `${tName}${portions > 1 ? ` × ${portions}` : ''}`;
+                        }).join(', ');
                     }
+
+                    const displayNote = (item.isCombo && item.note && item.note.startsWith('Gồm:')) ? '' : (item.note || item.customerNote || '');
 
                     return `
                         <div class="order-item-row">
-                            <img src="${item.image || '/assets/Reve_logo.png'}" alt="${escapeHtml(item.name)}" class="order-item-img" onerror="this.src='https://images.unsplash.com/photo-1558857563-b37cf5a939f8?w=100&q=80'">
+                            <img src="${itemImg}" alt="${escapeHtml(itemName)}" class="order-item-img" onerror="this.src='/assets/Reve_logo.png'">
                             <div class="order-item-detail">
-                                <div class="order-item-title">${escapeHtml(item.name)} <span style="font-weight: normal; color: var(--color-text-muted);">× ${item.quantity}</span></div>
+                                <div class="order-item-title">${escapeHtml(itemName)} <span style="font-weight: normal; color: var(--color-text-muted);">× ${itemQty}</span></div>
                                 ${optStr ? `<div class="order-item-meta">${optStr}</div>` : ''}
                                 ${toppingsStr ? `<div class="order-item-meta" style="color: var(--color-secondary-dark);">+ Topping: ${escapeHtml(toppingsStr)}</div>` : ''}
+                                ${displayNote ? `<div class="order-item-meta" style="font-style: italic; color: var(--color-text-muted);">Ghi chú: "${escapeHtml(displayNote.trim())}"</div>` : ''}
                             </div>
-                            <div class="order-item-price">${formatCurrency(item.unitPrice * item.quantity)}</div>
+                            <div class="order-item-price">${formatCurrency(itemUnitPrice * itemQty)}</div>
                         </div>
                     `;
                 }).join('');
@@ -993,7 +1119,7 @@
                                 <span class="order-code-badge">${escapeHtml(order.orderCode)}</span>
                                 <span class="order-date-text"><i class="fa-regular fa-clock" style="margin-right: 4px;"></i> ${dateStr}</span>
                             </div>
-                            <span class="order-status-badge ${statusBadgeClass}">${escapeHtml(order.status || 'Đang xử lý')}</span>
+                            <span class="order-status-badge ${statusBadgeClass}">${escapeHtml(normStatus)}</span>
                         </div>
 
                         <div class="order-card-body">
@@ -1002,7 +1128,7 @@
 
                         <div class="order-card-footer">
                             <div class="order-footer-info">
-                                <span>Thanh toán: <strong>${order.paymentMethod === 'COD' ? 'COD' : 'VietQR'}</strong></span>
+                                <span>Thanh toán: <strong>${escapeHtml(normPayMethod)}</strong> (<strong style="color: ${normPayStatus === 'Đã thanh toán' ? '#2E7D32' : (normPayStatus === 'Chờ xác nhận thanh toán' ? '#0288D1' : '#E65100')};">${escapeHtml(normPayStatus)}</strong>)</span>
                                 <span style="color: var(--color-border);">|</span>
                                 <span>Tổng tiền: <strong style="color: var(--color-primary); font-size: 16px;">${formatCurrency(order.totalPayment)}</strong></span>
                             </div>
@@ -1010,7 +1136,7 @@
                                 <button type="button" class="btn-continue-shop" onclick="openOrderDetailModal('${order.orderCode}')" style="padding: 7px 14px; font-size: 12px;">
                                     <i class="fa-solid fa-eye" style="margin-right: 4px;"></i> Xem Chi Tiết
                                 </button>
-                                <button type="button" class="btn-primary" onclick="reorderItems('${order.orderCode}')" style="padding: 7px 14px; font-size: 12px; border-radius: var(--radius-sm); border: none; cursor: pointer;">
+                                <button type="button" class="btn-primary" onclick="reorderItems('${order.orderCode}')" style="padding: 7px 14px; font-size: 12px; font-weight: 600; border-radius: var(--radius-full); cursor: pointer;">
                                     <i class="fa-solid fa-rotate-right" style="margin-right: 4px;"></i> Đặt Lại Đơn Này
                                 </button>
                             </div>
@@ -1036,9 +1162,12 @@
          * Xem chi tiết đơn hàng modal
          */
         function openOrderDetailModal(orderCode) {
-            const orders = JSON.parse(localStorage.getItem('reve_orders') || '[]');
-            const order = orders.find(o => o.orderCode === orderCode);
-            if (!order) return;
+            const allOrders = JSON.parse(localStorage.getItem('reve_orders') || '[]');
+            const order = allOrders.find(o => o.orderCode === orderCode);
+            if (!order || !isOrderOwnedBy(order, currentUser)) {
+                showToast('Không tìm thấy thông tin đơn hàng này hoặc bạn không có quyền xem.', 'warning');
+                return;
+            }
 
             const modal = document.getElementById('orderDetailModal');
             const overlay = document.getElementById('orderDetailOverlay');
@@ -1046,27 +1175,45 @@
             if (!modal || !overlay || !content) return;
 
             const dateStr = new Date(order.createdAt).toLocaleString('vi-VN');
+            const normStatus = normalizeOrderStatus(order.status);
+            const statusBadgeClass = getOrderStatusClass(normStatus);
+            const normPayMethod = normalizePaymentMethod(order.paymentMethod);
+            const normPayStatus = normalizePaymentStatus(order.paymentStatus, order.paymentMethod, order.status);
+
+            const shopNote = order.orderNote || (order.note && !order.note.startsWith('Gồm:') ? order.note : '');
 
             content.innerHTML = `
                 <div style="border-bottom: 1px solid var(--color-border); padding-bottom: 14px; margin-bottom: 16px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
                         <h3 style="font-size: 18px; font-weight: 700; color: var(--color-text);">Chi Tiết Đơn Hàng</h3>
-                        <span class="order-status-badge status-processing">${escapeHtml(order.status || 'Đang xử lý')}</span>
+                        <span class="order-status-badge ${statusBadgeClass}">${escapeHtml(normStatus)}</span>
                     </div>
                     <div style="font-size: 13px; color: var(--color-text-muted);">Mã đơn: <strong>${escapeHtml(order.orderCode)}</strong> • Đặt lúc: ${dateStr}</div>
                 </div>
 
                 <div style="background: var(--color-bg); padding: 14px; border-radius: var(--radius-sm); margin-bottom: 16px; font-size: 13px;">
-                    <div style="margin-bottom: 4px;"><strong>Người nhận:</strong> ${escapeHtml(order.customerName)} (${escapeHtml(order.customerPhone)})</div>
-                    <div style="margin-bottom: 4px;"><strong>Địa chỉ giao:</strong> ${escapeHtml(order.shippingAddress)}</div>
-                    <div><strong>Phương thức thanh toán:</strong> ${order.paymentMethod === 'COD' ? 'Thanh toán khi nhận hàng (COD)' : 'Quét mã QR Ngân Hàng (VietQR)'}</div>
-                    ${order.orderNote ? `<div style="margin-top: 4px; color: var(--color-secondary-dark);"><strong>Ghi chú:</strong> ${escapeHtml(order.orderNote)}</div>` : ''}
+                    <div style="margin-bottom: 6px;"><strong>Người nhận:</strong> ${escapeHtml(order.customerName)} (${escapeHtml(order.customerPhone)})</div>
+                    <div style="margin-bottom: 6px;"><strong>Địa chỉ giao:</strong> ${escapeHtml(order.shippingAddress)}</div>
+                    <div style="margin-bottom: 6px;"><strong>Phương thức thanh toán:</strong> ${escapeHtml(normPayMethod)}</div>
+                    <div style="margin-bottom: 6px;"><strong>Trạng thái thanh toán:</strong> <strong style="color: ${normPayStatus === 'Đã thanh toán' ? '#2E7D32' : (normPayStatus === 'Chờ xác nhận thanh toán' ? '#0288D1' : '#E65100')};">${escapeHtml(normPayStatus)}</strong></div>
+                    ${shopNote ? `<div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--color-border); color: var(--color-secondary-dark);"><strong>Ghi chú cho cửa hàng:</strong> ${escapeHtml(shopNote)}</div>` : ''}
                 </div>
 
-                <h4 style="font-size: 14px; font-weight: 700; margin-bottom: 10px; color: var(--color-text);">Danh Sách Món (${(order.items || []).reduce((s, i) => s + (i.quantity || 1), 0)} món)</h4>
+                <h4 style="font-size: 14px; font-weight: 700; margin-bottom: 10px; color: var(--color-text);">Danh Sách Món (${(order.items || []).reduce((s, i) => s + (i.quantity || i.qty || 1), 0)} món)</h4>
                 <div style="max-height: 290px; overflow-y: auto; margin-bottom: 16px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 4px 12px; background: var(--color-white);">
                     ${(order.items || []).map(item => {
+                        const itemName = item.name || (item.product && item.product.name) || 'Sản phẩm Rêve';
+                        const itemQty = item.quantity || item.qty || 1;
+                        const itemUnitPrice = item.unitPrice !== undefined ? item.unitPrice : (item.price || (item.product && item.product.price) || 0);
+                        const lineTotal = item.itemTotal !== undefined ? item.itemTotal : (itemUnitPrice * itemQty);
+
+                        const isDrink = item.isDrink !== false && item.category !== 'banh-ngot' && item.category !== 'ca-phe-dong-goi' && item.category !== 'bot-matcha' && item.category !== 'phu-kien-reve';
+
                         const optParts = [];
+                        if (item.isCombo) {
+                            const cDesc = item.comboDesc || (item.note && item.note.startsWith('Gồm:') ? item.note : 'Combo 2 món tiết kiệm');
+                            optParts.push(escapeHtml(cDesc));
+                        }
                         if (item.temp) optParts.push(item.temp);
                         if (item.capacity) {
                             const isPkg = item.isPackaged || item.category === 'ca-phe-dong-goi' || item.category === 'bot-matcha';
@@ -1080,13 +1227,17 @@
                             }
                         }
                         if (item.color) optParts.push(`Màu: ${item.color}`);
-                        if (item.sizeName) optParts.push(item.sizeName);
-                        else if (item.size) optParts.push(`Size ${item.size}`);
-                        if (item.sugar) {
-                            const sugarText = typeof formatSugar === 'function' ? formatSugar(item.sugar) : (item.sugar === '0%' ? 'Không đường' : item.sugar);
-                            optParts.push(`Đường: ${sugarText}`);
+                        if (item.sizeName) optParts.push(item.sizeName.replace(/^Size\s+/i, 'Kích cỡ '));
+                        else if (item.size) optParts.push(String(item.size).startsWith('Kích cỡ') ? item.size : `Kích cỡ ${item.size}`);
+
+                        if (isDrink) {
+                            if (item.sugar || item.sweetness) {
+                                const sugarVal = item.sugar || item.sweetness;
+                                const sugarText = typeof formatSugar === 'function' ? formatSugar(sugarVal) : (sugarVal === '0%' ? 'Không đường' : sugarVal);
+                                optParts.push(`Đường: ${sugarText}`);
+                            }
+                            if (item.ice && item.temp !== 'Nóng') optParts.push(`Đá: ${item.ice}`);
                         }
-                        if (item.ice && item.temp !== 'Nóng') optParts.push(`Đá: ${item.ice}`);
                         const optStr = optParts.join(' • ');
 
                         let toppingsStr = '';
@@ -1094,29 +1245,27 @@
                             toppingsStr = item.toppings.map(t => {
                                 if (typeof t === 'string') return `${escapeHtml(t)} x1`;
                                 const name = escapeHtml(t.name || t.id || '');
-                                const portions = t.portions || 1;
+                                const portions = t.portions || t.qty || 1;
                                 return `${name} x${portions}`;
                             }).join(', ');
                         }
 
-                        const unitPrice = item.unitPrice || 0;
-                        const qty = item.quantity || 1;
-                        const lineTotal = unitPrice * qty;
+                        const displayNote = (item.isCombo && item.note && item.note.startsWith('Gồm:')) ? '' : (item.note || item.customerNote || '');
 
                         return `
                             <div style="display: flex; justify-content: space-between; align-items: flex-start; padding: 10px 0; border-bottom: 1px dashed var(--color-border-light); font-size: 13px; gap: 12px;">
                                 <div style="flex: 1; min-width: 0;">
                                     <div style="display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;">
-                                        <strong style="color: var(--color-text); font-size: 13.5px;">${escapeHtml(item.name)}</strong>
-                                        <span style="font-weight: 700; color: var(--color-primary); font-size: 12px; background: var(--color-primary-light); padding: 1px 7px; border-radius: var(--radius-full);">SL: ${qty}</span>
+                                        <strong style="color: var(--color-text); font-size: 13.5px;">${escapeHtml(itemName)}</strong>
+                                        <span style="font-weight: 700; color: var(--color-primary); font-size: 12px; background: var(--color-primary-light); padding: 1px 7px; border-radius: var(--radius-full);">SL: ${itemQty}</span>
                                     </div>
                                     ${optStr ? `<div style="font-size: 12px; color: var(--color-text-muted); margin-top: 3px;">${optStr}</div>` : ''}
                                     ${toppingsStr ? `<div style="font-size: 12px; color: var(--color-primary); font-weight: 600; margin-top: 3px; line-height: 1.4;">Topping: ${toppingsStr}</div>` : ''}
-                                    ${item.note && item.note.trim() ? `<div style="font-size: 11.5px; color: var(--color-text-muted); font-style: italic; margin-top: 2px;">"${escapeHtml(item.note.trim())}"</div>` : ''}
+                                    ${displayNote ? `<div style="font-size: 11.5px; color: var(--color-text-muted); font-style: italic; margin-top: 2px;">"${escapeHtml(displayNote.trim())}"</div>` : ''}
                                 </div>
                                 <div style="text-align: right; flex-shrink: 0;">
                                     <div style="font-weight: 700; color: var(--color-text); font-size: 14px;">${formatCurrency(lineTotal)}</div>
-                                    <div style="font-size: 11.5px; color: var(--color-text-muted); margin-top: 2px;">Đơn giá: ${formatCurrency(unitPrice)}</div>
+                                    <div style="font-size: 11.5px; color: var(--color-text-muted); margin-top: 2px;">Đơn giá: ${formatCurrency(itemUnitPrice)}</div>
                                 </div>
                             </div>
                         `;
@@ -1126,7 +1275,8 @@
                 <div class="summary-rows-wrap" style="font-size: 13px;">
                     <div class="summary-row"><span>Tạm tính tiền món:</span><strong>${formatCurrency(order.subtotal || 0)}</strong></div>
                     <div class="summary-row"><span>Phí giao hàng:</span><strong>${order.shippingFee === 0 ? 'Miễn phí' : formatCurrency(order.shippingFee || 0)}</strong></div>
-                    ${order.discountAmount > 0 ? `<div class="summary-row discount-row"><span>Giảm giá voucher:</span><strong>-${formatCurrency(order.discountAmount)}</strong></div>` : ''}
+                    ${(order.voucherDiscount || order.discountAmount) > 0 ? `<div class="summary-row discount-row"><span>Giảm giá tiền hàng:</span><strong>-${formatCurrency(order.voucherDiscount || order.discountAmount)}</strong></div>` : ''}
+                    ${order.shippingDiscount > 0 ? `<div class="summary-row discount-row"><span>Giảm phí vận chuyển:</span><strong>-${formatCurrency(order.shippingDiscount)}</strong></div>` : ''}
                     <div class="summary-divider"></div>
                     <div class="summary-row total-row"><span>Tổng thanh toán:</span><strong style="color: var(--color-primary); font-size: 16px;">${formatCurrency(order.totalPayment)}</strong></div>
                 </div>
@@ -1234,7 +1384,7 @@
                 container.innerHTML = `
                     <div style="grid-column: 1 / -1; text-align: center; padding: 32px; background: var(--color-bg); border-radius: var(--radius-md); border: 1px dashed var(--color-border);">
                         <p style="font-size: 13px; color: var(--color-text-muted); margin-bottom: 12px;">Bạn chưa lưu địa chỉ giao nhận nào.</p>
-                        <button type="button" class="btn-primary" onclick="openAddAddressModal()" style="padding: 8px 18px; font-size: 13px; border-radius: var(--radius-sm); border: none; cursor: pointer;">
+                        <button type="button" class="btn-primary" onclick="openAddAddressModal()" style="padding: 8px 18px; font-size: 13px; border-radius: var(--radius-sm); cursor: pointer;">
                             + Thêm Địa Chỉ Đầu Tiên
                         </button>
                     </div>
@@ -1423,14 +1573,14 @@
 
 
         /* ==========================================================================
-           RÊVE CLUB LOYALTY POINTS LOGIC (TÍCH ĐIỂM & ĐỔI QUÀ)
+           RÊVE LOYALTY POINTS LOGIC (TÍCH ĐIỂM & ĐỔI QUÀ)
            ========================================================================== */
         function renderAccountLoyalty() {
             const user = (typeof getLoggedInUser === 'function' ? getLoggedInUser() : null) || (typeof getCurrentUser === 'function' ? getCurrentUser() : null) || currentUser;
             if (!user) {
                 const loyaltyPanel = document.getElementById('panelLoyalty');
                 if (loyaltyPanel) {
-                    loyaltyPanel.innerHTML = '<div class="account-empty-state"><p>Vui lòng đăng nhập để xem thông tin điểm tích lũy Rêve Club.</p></div>';
+                    loyaltyPanel.innerHTML = '<div class="account-empty-state"><p>Vui lòng đăng nhập để xem thông tin Điểm Rêve & Đổi Quà.</p></div>';
                 }
                 return;
             }
@@ -1448,7 +1598,7 @@
 
             if (balanceEl) balanceEl.textContent = currentPoints;
             if (lifetimeEl) lifetimeEl.textContent = lifetimePoints;
-            if (sidebarBadge) sidebarBadge.textContent = currentPoints + ' đ';
+            if (sidebarBadge) sidebarBadge.textContent = currentPoints + ' điểm';
 
             // 1. Render danh mục quà đổi điểm
             const giftsGrid = document.getElementById('loyaltyGiftsGrid');
@@ -1548,11 +1698,13 @@
                 return;
             }
 
+            const code = res.redeemCode || (res.redemption && res.redemption.redemptionCode);
             if (typeof showToast === 'function') {
-                showToast(`Đổi thành công! Mã nhận quà của bạn là: ${res.redemption.redemptionCode}`, "success");
+                showToast(`Đổi quà thành công! Mã nhận quà của bạn: ${code}`, "success");
             }
 
             renderAccountLoyalty();
+            renderUserSidebarInfo();
         }
 
     </script>

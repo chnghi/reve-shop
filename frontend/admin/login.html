@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <base href="/">
     <title>Đăng Nhập Quản Trị - Rêve Café & Tea</title>
-    <link rel="icon" type="image/png" href="Reve_logo.png">
+    <link rel="icon" type="image/png" href="/assets/Reve_logo.png">
 
     <!-- Font chữ Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -149,52 +149,6 @@
             border-color: var(--color-primary-dark);
         }
 
-        .demo-accounts-box {
-            margin-top: 24px;
-            padding-top: 20px;
-            border-top: 1px dashed var(--color-border);
-        }
-
-        .demo-title {
-            font-size: 12px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            color: var(--color-text-muted);
-            margin-bottom: 10px;
-            text-align: center;
-        }
-
-        .demo-buttons-grid {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-
-        .btn-demo-pill {
-            background-color: #F8F5F0;
-            border: 1px solid var(--color-border);
-            border-radius: var(--radius-sm);
-            padding: 8px 12px;
-            font-size: 12px;
-            color: var(--color-text);
-            cursor: pointer;
-            text-align: left;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            transition: all 0.15s ease;
-        }
-
-        .btn-demo-pill:hover {
-            border-color: var(--color-primary);
-            background-color: var(--color-primary-light);
-            color: var(--color-primary);
-        }
-
-        .btn-demo-pill strong {
-            font-weight: 600;
-        }
 
         .back-to-store-link {
             display: block;
@@ -222,6 +176,12 @@
             align-items: center;
             gap: 8px;
         }
+
+        #adminPassword { padding-right: 70px; }
+        .password-toggle { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; color: var(--color-primary); font: inherit; font-size: 12px; font-weight: 600; padding: 4px; cursor: pointer; }
+        .password-toggle:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: 3px; }
+        .btn-submit:disabled { opacity: .7; cursor: wait; }
+        @media (max-width: 480px) { body { padding: 16px; } .login-card { padding: 28px 22px; } }
     </style>
 </head>
 
@@ -231,7 +191,7 @@
         <div class="brand-header">
             <img src="/assets/Reve_logo.png" alt="Rêve Logo" class="brand-logo">
             <h1 class="brand-title">RÊVE CAFÉ & TEA</h1>
-            <p class="brand-subtitle">Cổng Đăng Nhập Quản Trị Hệ Thống</p>
+            <p class="brand-subtitle">Đăng nhập hệ thống quản trị</p>
         </div>
 
         <div id="loginErrorBanner" class="error-banner">
@@ -239,12 +199,12 @@
             <span id="loginErrorText">Tài khoản hoặc mật khẩu không chính xác.</span>
         </div>
 
-        <form id="adminLoginForm">
+        <form id="adminLoginForm" method="post">
             <div class="form-group">
                 <label class="form-label" for="adminUsername">Tên đăng nhập:</label>
                 <div class="input-wrap">
                     <i class="fa-solid fa-user"></i>
-                    <input type="text" id="adminUsername" class="form-input" placeholder="Nhập tên đăng nhập" required autofocus>
+                    <input type="text" id="adminUsername" autocomplete="username" autocapitalize="none" spellcheck="false" class="form-input" placeholder="Nhập tên đăng nhập" required autofocus>
                 </div>
             </div>
 
@@ -252,34 +212,17 @@
                 <label class="form-label" for="adminPassword">Mật khẩu:</label>
                 <div class="input-wrap">
                     <i class="fa-solid fa-lock"></i>
-                    <input type="password" id="adminPassword" class="form-input" placeholder="Nhập mật khẩu quản trị" required>
+                    <input type="password" id="adminPassword" autocomplete="current-password" class="form-input" placeholder="Nhập mật khẩu quản trị" required>
+                    <button type="button" id="toggleAdminPassword" class="password-toggle" aria-label="Hiện mật khẩu" aria-controls="adminPassword" aria-pressed="false"><span>Hiện</span></button>
                 </div>
             </div>
 
             <button type="submit" class="btn-submit" id="btnLoginSubmit">
                 <i class="fa-solid fa-right-to-bracket"></i>
-                <span>Đăng Nhập Quản Trị</span>
+                <span>Đăng nhập</span>
             </button>
         </form>
 
-        <!-- Tài khoản mẫu để đăng nhập nhanh demo -->
-        <div class="demo-accounts-box">
-            <div class="demo-title">Tài khoản thử nghiệm đồ án</div>
-            <div class="demo-buttons-grid">
-                <button type="button" class="btn-demo-pill" onclick="fillCredentials('admin', 'reve123456')">
-                    <span><strong>Super Admin:</strong> admin</span>
-                    <span style="color: var(--color-primary); font-size: 11px;">Chọn nhanh &rarr;</span>
-                </button>
-                <button type="button" class="btn-demo-pill" onclick="fillCredentials('donhang', 'reve123456')">
-                    <span><strong>Quản lý đơn hàng:</strong> donhang</span>
-                    <span style="color: var(--color-primary); font-size: 11px;">Chọn nhanh &rarr;</span>
-                </button>
-                <button type="button" class="btn-demo-pill" onclick="fillCredentials('kho', 'reve123456')">
-                    <span><strong>Quản lý kho:</strong> kho</span>
-                    <span style="color: var(--color-primary); font-size: 11px;">Chọn nhanh &rarr;</span>
-                </button>
-            </div>
-        </div>
 
         <a href="/" class="back-to-store-link">
             <i class="fa-solid fa-arrow-left"></i> Quay lại website khách hàng
@@ -290,42 +233,8 @@
     <script src="/js/utils/formatters.js"></script>
     <script src="/js/data/products.js"></script>
     <script src="/admin/admin-api.js"></script>
-    <script>
-        // Check if already logged in
-        if (ReveAdminAPI.getCurrentAdmin()) {
-            window.location.href = '/admin/';
-        }
-
-        function fillCredentials(user, pass) {
-            document.getElementById('adminUsername').value = user;
-            document.getElementById('adminPassword').value = pass;
-            document.getElementById('adminLoginForm').dispatchEvent(new Event('submit'));
-        }
-
-        document.getElementById('adminLoginForm').addEventListener('submit', async function (e) {
-            e.preventDefault();
-            const errBanner = document.getElementById('loginErrorBanner');
-            const errText = document.getElementById('loginErrorText');
-            const submitBtn = document.getElementById('btnLoginSubmit');
-
-            errBanner.style.display = 'none';
-            submitBtn.disabled = true;
-            submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Đang xác thực...</span>';
-
-            const u = document.getElementById('adminUsername').value;
-            const p = document.getElementById('adminPassword').value;
-
-            try {
-                await ReveAdminAPI.login(u, p);
-                window.location.href = '/admin/';
-            } catch (err) {
-                errBanner.style.display = 'flex';
-                errText.textContent = err.message || 'Đăng nhập không thành công.';
-                submitBtn.disabled = false;
-                submitBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> <span>Đăng Nhập Quản Trị</span>';
-            }
-        });
-    </script>
+    <script src="/admin/admin-access.js"></script>
+    <script src="/admin/admin-login.js"></script>
 </body>
 
 </html>

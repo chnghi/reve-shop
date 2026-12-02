@@ -347,6 +347,187 @@ ul, ol {
     transform: scale(1.04);
 }
 
+/* ==========================================================================
+   Dropdown Gợi Ý Tìm Kiếm (Search Autocomplete Dropdown)
+   ========================================================================== */
+.search-autocomplete-dropdown {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    right: 0;
+    width: 100%;
+    background-color: var(--color-surface-card, #FFFFFF);
+    border: 1px solid var(--color-border, #E8D8C8);
+    border-radius: var(--radius-md, 12px);
+    box-shadow: 0 12px 32px rgba(50, 35, 31, 0.12);
+    z-index: 1050;
+    overflow: hidden;
+    display: none;
+    animation: searchDropdownFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes searchDropdownFadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.search-autocomplete-dropdown.active {
+    display: block;
+}
+
+.search-autocomplete-list {
+    list-style: none;
+    margin: 0;
+    padding: 4px 0;
+    max-height: 420px;
+    overflow-y: auto;
+}
+
+.search-autocomplete-list::-webkit-scrollbar {
+    width: 6px;
+}
+
+.search-autocomplete-list::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.search-autocomplete-list::-webkit-scrollbar-thumb {
+    background: var(--color-border, #E8D8C8);
+    border-radius: 10px;
+}
+
+.search-autocomplete-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    text-decoration: none;
+    color: inherit;
+    cursor: pointer;
+    transition: background-color var(--transition-fast);
+    border-bottom: 1px solid var(--color-border-light, #F3EAE1);
+}
+
+.search-autocomplete-item:last-child {
+    border-bottom: none;
+}
+
+.search-autocomplete-item:hover,
+.search-autocomplete-item.is-focused {
+    background-color: var(--color-primary-light, #F7EAEB);
+}
+
+.search-autocomplete-thumb {
+    width: 60px;
+    height: 60px;
+    object-fit: cover;
+    border-radius: var(--radius-sm, 6px);
+    background-color: var(--color-bg, #FFF8F0);
+    border: 1px solid var(--color-border-light, #F3EAE1);
+    flex-shrink: 0;
+}
+
+.search-autocomplete-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.search-autocomplete-name {
+    font-family: var(--font-heading);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-text, #32231F);
+    line-height: 1.35;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: color var(--transition-fast);
+}
+
+.search-autocomplete-item:hover .search-autocomplete-name,
+.search-autocomplete-item.is-focused .search-autocomplete-name {
+    color: var(--color-primary, #8C292E);
+}
+
+.search-autocomplete-cat {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--color-text-muted, #6E5D57);
+    line-height: 1.2;
+}
+
+.search-autocomplete-price {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--color-primary, #8C292E);
+    margin-top: 1px;
+}
+
+/* Footer Xem tất cả kết quả */
+.search-autocomplete-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 11px 16px;
+    background-color: var(--color-bg, #FFF8F0);
+    border-top: 1px solid var(--color-border, #E8D8C8);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-primary, #8C292E);
+    cursor: pointer;
+    transition: background-color var(--transition-fast), color var(--transition-fast);
+    user-select: none;
+}
+
+.search-autocomplete-footer:hover,
+.search-autocomplete-footer.is-focused {
+    background-color: var(--color-primary-light, #F7EAEB);
+    color: var(--color-primary-dark, #6C1E22);
+}
+
+.search-autocomplete-footer span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.search-autocomplete-footer svg {
+    flex-shrink: 0;
+    margin-left: 8px;
+    transition: transform var(--transition-fast);
+}
+
+.search-autocomplete-footer:hover svg,
+.search-autocomplete-footer.is-focused svg {
+    transform: translateX(3px);
+}
+
+/* Trạng thái không có kết quả */
+.search-autocomplete-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 22px 16px;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--color-text-muted, #6E5D57);
+    text-align: center;
+}
+
+.search-autocomplete-empty svg {
+    color: var(--color-text-light, #9B8C86);
+}
+
 /* Các nút chức năng bên phải header (Đồng bộ theo thiết kế ảnh mẫu) */
 .header-actions {
     display: flex;
@@ -628,7 +809,7 @@ ul, ol {
 
 .order-layout-grid {
     display: grid;
-    grid-template-columns: 260px 1fr;
+    grid-template-columns: 260px minmax(0, 1fr);
     gap: 28px;
     align-items: start;
 }
@@ -873,6 +1054,8 @@ ul, ol {
     display: flex;
     flex-direction: column;
     gap: 32px;
+    min-width: 0;
+    width: 100%;
 }
 
 /* Banner slider nổi bật */
@@ -1741,8 +1924,9 @@ ul, ol {
 /* Lưới sản phẩm: 4 cột trên desktop */
 .product-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 20px;
+    width: 100%;
 }
 
 /* Card sản phẩm */
@@ -2651,7 +2835,7 @@ ul, ol {
     border-color: var(--color-primary);
 }
 
-/* Ô nhập ghi chú cho quán */
+/* Ô nhập ghi chú cho cửa hàng */
 .modal-note-input {
     width: 100%;
     padding: 8px 12px;
@@ -4632,12 +4816,38 @@ ul, ol {
     border-radius: var(--radius-full);
     font-size: 11px;
     font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    animation: none !important;
 }
 
+.order-status-badge::before,
+.order-status-badge::after,
+.order-status-badge *::before,
+.order-status-badge *::after {
+    display: none !important;
+    content: none !important;
+    animation: none !important;
+}
+
+.order-status-badge.status-pending,
 .order-status-badge.status-processing {
-    background-color: #FFF3E0;
-    color: #E65100;
-    border: 1px solid #FFE0B2;
+    background-color: #FFF8E1;
+    color: #B78103;
+    border: 1px solid #FFE082;
+}
+
+.order-status-badge.status-confirmed {
+    background-color: #E1F5FE;
+    color: #0288D1;
+    border: 1px solid #B3E5FC;
+}
+
+.order-status-badge.status-preparing {
+    background-color: #EDE7F6;
+    color: #673AB7;
+    border: 1px solid #D1C4E9;
 }
 
 .order-status-badge.status-shipping {
@@ -4650,6 +4860,12 @@ ul, ol {
     background-color: #E8F5E9;
     color: #2E7D32;
     border: 1px solid #C8E6C9;
+}
+
+.order-status-badge.status-cancelled {
+    background-color: #FFEBEE;
+    color: #C62828;
+    border: 1px solid #FFCDD2;
 }
 
 .order-card-body {
@@ -4797,6 +5013,37 @@ ul, ol {
 .btn-outline-primary:hover {
     background-color: var(--color-primary);
     color: var(--color-white);
+}
+
+.btn-primary {
+    background-color: var(--color-primary);
+    color: var(--color-white) !important;
+    border: 1.5px solid var(--color-primary);
+    border-radius: var(--radius-sm);
+    font-family: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: all var(--transition-fast);
+    text-decoration: none;
+    line-height: 1.3;
+    box-shadow: 0 2px 6px rgba(140, 41, 46, 0.2);
+}
+
+.btn-primary:hover {
+    background-color: var(--color-primary-dark);
+    border-color: var(--color-primary-dark);
+    color: var(--color-white) !important;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(140, 41, 46, 0.3);
+}
+
+.btn-primary:active {
+    transform: translateY(0);
+    box-shadow: 0 1px 3px rgba(140, 41, 46, 0.2);
 }
 
 .address-notice-box {
@@ -4972,6 +5219,64 @@ ul, ol {
     margin-bottom: 3px;
     color: var(--color-text);
     line-height: 1.55;
+}
+
+/* Định dạng Rich Text Editor (FE-05B.5) cho phần mô tả khách hàng */
+.modal-full-description h2 {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--color-primary);
+    margin: 10px 0 6px 0;
+    line-height: 1.35;
+}
+
+.modal-full-description h3 {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--color-text);
+    margin: 8px 0 4px 0;
+    line-height: 1.4;
+}
+
+.modal-full-description p {
+    margin: 0 0 8px 0;
+    line-height: 1.65;
+}
+
+.modal-full-description p:last-child {
+    margin-bottom: 0;
+}
+
+.modal-full-description blockquote {
+    border-left: 3px solid var(--color-primary);
+    padding: 6px 12px;
+    margin: 8px 0;
+    background-color: rgba(140, 41, 46, 0.04);
+    color: #5A3E2B;
+    font-style: italic;
+    border-radius: 0 4px 4px 0;
+}
+
+.modal-full-description hr {
+    border: none;
+    border-top: 1px dashed var(--color-border);
+    margin: 10px 0;
+}
+
+.modal-full-description ul,
+.modal-full-description ol {
+    margin: 6px 0 8px 0;
+    padding-left: 20px;
+}
+
+.modal-full-description li {
+    margin-bottom: 3px;
+    line-height: 1.55;
+}
+
+.modal-full-description a {
+    color: var(--color-primary);
+    text-decoration: underline;
 }
 
 /* ==========================================================================
@@ -5290,7 +5595,7 @@ ul, ol {
 
 .commitments-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     gap: 24px;
 }
 
@@ -6139,9 +6444,123 @@ ul, ol {
     text-align: center;
 }
 
+.timer-box.timer-days {
+    min-width: auto;
+    padding: 2px 8px;
+    font-family: var(--font-body, inherit);
+    font-size: 12px;
+    font-weight: 600;
+}
+
 .timer-colon {
     color: #73171d;
     font-weight: 700;
+}
+
+/* Stock Status Indicators: Còn hàng / Hết hàng */
+.card-meta-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.card-stock-status,
+.combo-stock-status {
+    display: inline-flex;
+    align-items: center;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1;
+}
+
+.stock-dot {
+    display: none !important;
+}
+
+.stock-text.in-stock {
+    color: #28a745;
+    text-shadow: none !important;
+}
+
+.stock-text.out-of-stock {
+    color: #dc3545;
+    text-shadow: none !important;
+}
+
+/* Quick View Stock Status (Định dạng tương tự card: chữ thuần, không viền, không nền, không hiệu ứng sáng) */
+.quickview-stock-badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+}
+
+.quickview-stock-badge.in-stock {
+    background: transparent !important;
+    color: #28a745 !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+.quickview-stock-badge.out-of-stock {
+    background: transparent !important;
+    color: #dc3545 !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+/* Out of Stock Card State */
+.product-card.is-out-of-stock .card-img {
+    opacity: 0.75;
+}
+
+.card-add-circle-btn.disabled,
+.card-add-circle-btn[disabled] {
+    opacity: 0.45;
+    cursor: not-allowed;
+    background: #f1f3f5 !important;
+    color: #adb5bd !important;
+    border-color: #dee2e6 !important;
+    pointer-events: none;
+}
+
+.modal-add-cart-btn.disabled,
+.modal-add-cart-btn[disabled],
+.btn-add-combo.disabled,
+.btn-add-combo[disabled],
+.btn-confirm-combo.disabled,
+.btn-confirm-combo[disabled] {
+    opacity: 0.55 !important;
+    cursor: not-allowed !important;
+    background: #adb5bd !important;
+    border-color: #adb5bd !important;
+    pointer-events: none !important;
+}
+
+.combo-card.is-out-of-stock {
+    border-color: #f1d7d9;
+    background: #fdfbfb;
+}
+
+.combo-card.is-out-of-stock .combo-item-thumb {
+    opacity: 0.65;
+}
+
+.combo-card-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
 }
 
 /* Product Card Flash Sale Highlights */
@@ -6191,8 +6610,9 @@ ul, ol {
 
 .combos-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 20px;
+    width: 100%;
 }
 
 .combo-card {
@@ -6205,6 +6625,7 @@ ul, ol {
     justify-content: space-between;
     box-shadow: 0 2px 8px rgba(0,0,0,0.03);
     transition: transform 0.2s ease, box-shadow 0.2s ease;
+    min-width: 0;
 }
 
 .combo-card:hover {
@@ -6267,6 +6688,7 @@ ul, ol {
     align-items: center;
     gap: 8px;
     flex: 1;
+    min-width: 0;
 }
 
 .combo-item-thumb {
@@ -6276,11 +6698,14 @@ ul, ol {
     object-fit: cover;
     background: #fff;
     border: 1px solid #ebd9c2;
+    flex-shrink: 0;
 }
 
 .combo-item-info {
     display: flex;
     flex-direction: column;
+    min-width: 0;
+    flex: 1;
 }
 
 .combo-item-name {
@@ -6288,6 +6713,9 @@ ul, ol {
     font-weight: 600;
     color: #333;
     line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .combo-item-price {
@@ -6300,6 +6728,7 @@ ul, ol {
     font-weight: 700;
     color: #73171d;
     padding: 0 2px;
+    flex-shrink: 0;
 }
 
 .combo-card-footer {
@@ -6314,18 +6743,37 @@ ul, ol {
 .combo-price-group {
     display: flex;
     flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.combo-prices-row {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    flex-wrap: wrap;
 }
 
 .combo-main-price {
     font-size: 18px;
     font-weight: 700;
     color: #73171d;
+    line-height: 1.2;
 }
 
 .combo-original-price {
     font-size: 12px;
     color: #999;
     text-decoration: line-through;
+    line-height: 1.2;
+}
+
+.combo-card-footer .combo-saving-badge {
+    align-self: flex-start;
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    line-height: 1.3;
 }
 
 .btn-add-combo {
@@ -6654,9 +7102,11 @@ ul, ol {
 
 .winter-showcase-wrapper {
     display: grid;
-    grid-template-columns: 260px 1fr;
+    grid-template-columns: 240px minmax(0, 1fr);
     gap: 16px;
     align-items: stretch;
+    min-width: 0;
+    width: 100%;
 }
 
 /* Khối giới thiệu bên trái */
@@ -6751,9 +7201,11 @@ ul, ol {
 /* Khối 4 ô visual bên phải */
 .winter-showcase-gallery {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 14px;
     align-items: stretch;
+    min-width: 0;
+    width: 100%;
 }
 
 .winter-visual-card {
@@ -6767,6 +7219,7 @@ ul, ol {
     cursor: pointer;
     transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s ease, border-color 0.3s ease;
     outline: none;
+    min-width: 0;
 }
 
 .winter-visual-card:hover,
@@ -7172,6 +7625,27 @@ ul, ol {
     color: #FFFFFF;
 }
 
+.combo-note-block {
+    margin-bottom: 8px;
+}
+
+.combo-note-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 6px;
+}
+
+.combo-note-counter {
+    font-size: 11.5px;
+    color: var(--color-text-muted, #888);
+    font-weight: 500;
+}
+
+.combo-modal-note-input {
+    min-height: 54px;
+}
+
 .combo-modal-footer {
     display: flex;
     align-items: center;
@@ -7291,4 +7765,331 @@ ul, ol {
 
 .poster-fullwidth-link:hover .poster-fullwidth-img {
     filter: brightness(1.02);
+}
+
+/* ==========================================================================
+   Hệ Thống Trang Chính Sách (Policy Pages Layout & Styles)
+   ========================================================================== */
+.policy-page-main {
+    background-color: var(--color-bg, #FFF8F0);
+    padding: 28px 0 64px;
+    min-height: calc(100vh - 380px);
+}
+
+.policy-breadcrumb-wrap {
+    margin-bottom: 20px;
+}
+
+.policy-header-section {
+    margin-bottom: 24px;
+}
+
+.policy-title {
+    font-family: var(--font-heading);
+    font-size: 30px;
+    font-weight: 800;
+    color: var(--color-primary, #8C292E);
+    line-height: 1.25;
+    margin-bottom: 8px;
+}
+
+.policy-meta {
+    font-size: 13.5px;
+    color: var(--color-text-muted, #6E5D57);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+}
+
+.policy-meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.policy-disclaimer-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    background-color: #FFF9E6;
+    border: 1px solid #FFE69C;
+    border-radius: var(--radius-md, 12px);
+    padding: 14px 18px;
+    margin-bottom: 28px;
+    color: #7A5300;
+    font-size: 13.5px;
+    line-height: 1.55;
+    box-shadow: 0 2px 8px rgba(122, 83, 0, 0.05);
+}
+
+.policy-disclaimer-alert svg {
+    flex-shrink: 0;
+    color: #C67D00;
+    margin-top: 2px;
+}
+
+.policy-disclaimer-alert strong {
+    color: #5C3E00;
+}
+
+.policy-layout-grid {
+    display: grid;
+    grid-template-columns: 290px 1fr;
+    gap: 32px;
+    align-items: start;
+}
+
+.policy-sidebar {
+    position: sticky;
+    top: 92px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.policy-nav-card,
+.policy-toc-card,
+.policy-help-card {
+    background-color: var(--color-white, #FFFFFF);
+    border: 1px solid var(--color-border, #E8D8C8);
+    border-radius: var(--radius-md, 12px);
+    padding: 20px;
+    box-shadow: var(--shadow-sm);
+}
+
+.policy-card-title {
+    font-family: var(--font-heading);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--color-primary, #8C292E);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--color-border-light, #F3EAE1);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.policy-nav-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.policy-nav-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-radius: var(--radius-sm, 6px);
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--color-text, #32231F);
+    text-decoration: none;
+    transition: all var(--transition-fast);
+}
+
+.policy-nav-link:hover {
+    background-color: var(--color-primary-light, #F7EAEB);
+    color: var(--color-primary, #8C292E);
+    transform: translateX(2px);
+}
+
+.policy-nav-link.active {
+    background-color: var(--color-primary, #8C292E);
+    color: var(--color-white, #FFFFFF);
+    font-weight: 700;
+    box-shadow: 0 4px 12px rgba(140, 41, 46, 0.22);
+}
+
+.policy-nav-link.active:hover {
+    transform: none;
+}
+
+.policy-toc-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 280px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.policy-toc-list::-webkit-scrollbar {
+    width: 4px;
+}
+.policy-toc-list::-webkit-scrollbar-thumb {
+    background: var(--color-border);
+    border-radius: 4px;
+}
+
+.policy-toc-link {
+    font-size: 13px;
+    color: var(--color-text-muted, #6E5D57);
+    text-decoration: none;
+    display: block;
+    line-height: 1.4;
+    padding: 4px 6px;
+    border-radius: 4px;
+    transition: all var(--transition-fast);
+}
+
+.policy-toc-link:hover {
+    color: var(--color-primary, #8C292E);
+    background-color: var(--color-primary-light, #F7EAEB);
+}
+
+.policy-help-card {
+    background-color: var(--color-secondary-light, #FBF4ED);
+    border: 1px dashed var(--color-secondary, #C88C57);
+}
+
+.policy-help-card .policy-card-title {
+    color: var(--color-secondary-dark, #A66E3C);
+    border-bottom-color: rgba(200, 140, 87, 0.2);
+}
+
+.policy-help-text {
+    font-size: 13px;
+    color: var(--color-text-muted);
+    line-height: 1.5;
+    margin-bottom: 12px;
+}
+
+.policy-help-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--color-text);
+    margin-bottom: 8px;
+}
+
+.policy-help-item strong {
+    color: var(--color-primary);
+}
+
+.policy-content-card {
+    background-color: var(--color-white, #FFFFFF);
+    border: 1px solid var(--color-border, #E8D8C8);
+    border-radius: var(--radius-md, 16px);
+    padding: 36px 42px;
+    box-shadow: var(--shadow-sm);
+    color: var(--color-text, #32231F);
+    font-size: 15px;
+    line-height: 1.75;
+}
+
+.policy-section {
+    margin-bottom: 36px;
+    padding-bottom: 32px;
+    border-bottom: 1px solid var(--color-border-light, #F3EAE1);
+}
+
+.policy-section:last-child {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: none;
+}
+
+.policy-section-heading {
+    font-family: var(--font-heading);
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--color-primary, #8C292E);
+    line-height: 1.35;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.policy-section-subhead {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--color-text, #32231F);
+    margin: 20px 0 10px;
+}
+
+.policy-content-card p {
+    margin-bottom: 12px;
+}
+
+.policy-content-card ul,
+.policy-content-card ol {
+    margin: 10px 0 16px 24px;
+}
+
+.policy-content-card li {
+    margin-bottom: 8px;
+}
+
+.policy-highlight-box {
+    background-color: var(--color-primary-light, #F7EAEB);
+    border-left: 4px solid var(--color-primary, #8C292E);
+    border-radius: 0 var(--radius-sm, 6px) var(--radius-sm, 6px) 0;
+    padding: 14px 18px;
+    margin: 16px 0;
+    font-size: 14px;
+    color: var(--color-text, #32231F);
+}
+
+.policy-highlight-box strong {
+    color: var(--color-primary, #8C292E);
+}
+
+.policy-badge-tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    font-size: 11px;
+    font-weight: 700;
+    background-color: var(--color-primary-light, #F7EAEB);
+    color: var(--color-primary, #8C292E);
+    margin-left: 8px;
+    vertical-align: middle;
+}
+
+.policy-table-wrap {
+    overflow-x: auto;
+    margin: 18px 0;
+}
+
+.policy-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.policy-table th,
+.policy-table td {
+    padding: 10px 14px;
+    border: 1px solid var(--color-border, #E8D8C8);
+    text-align: left;
+}
+
+.policy-table th {
+    background-color: var(--color-bg, #FFF8F0);
+    color: var(--color-primary, #8C292E);
+    font-weight: 700;
+}
+
+@media (max-width: 991px) {
+    .policy-layout-grid {
+        grid-template-columns: 1fr;
+    }
+    .policy-sidebar {
+        position: static;
+    }
+    .policy-content-card {
+        padding: 24px 20px;
+    }
+    .policy-title {
+        font-size: 24px;
+    }
 }

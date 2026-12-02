@@ -1484,7 +1484,25 @@ function formatCurrency(amount) {
 
 function getProductById(id) {
     const numId = Number(id);
-    return PRODUCTS.find(item => item.id === numId) || null;
+    let prod = PRODUCTS.find(item => item.id === numId) || null;
+    if (prod && typeof localStorage !== 'undefined') {
+        try {
+            const adminData = localStorage.getItem('reve_admin_products');
+            if (adminData) {
+                const list = JSON.parse(adminData);
+                const found = list.find(p => Number(p.id) === numId);
+                if (found) {
+                    prod = {
+                        ...prod,
+                        name: found.name || prod.name,
+                        price: found.basePrice || prod.price,
+                        status: found.status || prod.status
+                    };
+                }
+            }
+        } catch (e) {}
+    }
+    return prod;
 }
 
 function getProductBySlug(slug) {
@@ -1532,9 +1550,10 @@ function getWinterCollectionProducts() {
 function searchProducts(keyword) {
     if (!keyword) return PRODUCTS;
     const cleanKey = keyword.trim().toLowerCase();
+    const getPlainDesc = (d) => (d ? (typeof window !== 'undefined' && typeof window.stripHtml === 'function' ? window.stripHtml(d) : d.replace(/<[^>]*>/g, '')) : '');
     return PRODUCTS.filter(item =>
         item.name.toLowerCase().includes(cleanKey) ||
-        (item.description && item.description.toLowerCase().includes(cleanKey)) ||
+        getPlainDesc(item.description).toLowerCase().includes(cleanKey) ||
         (item.categoryName && item.categoryName.toLowerCase().includes(cleanKey)) ||
         (item.category && item.category.toLowerCase().includes(cleanKey))
     );
@@ -1546,6 +1565,7 @@ function searchProducts(keyword) {
  */
 function filterAndSortProducts(criteria = {}) {
     let items = [...PRODUCTS];
+    const getPlainDesc = (d) => (d ? (typeof window !== 'undefined' && typeof window.stripHtml === 'function' ? window.stripHtml(d) : d.replace(/<[^>]*>/g, '')) : '');
 
     // Lọc theo danh mục
     if (criteria.category && criteria.category !== "all") {
@@ -1560,7 +1580,7 @@ function filterAndSortProducts(criteria = {}) {
         const q = criteria.keyword.trim().toLowerCase();
         items = items.filter(p =>
             p.name.toLowerCase().includes(q) ||
-            (p.description && p.description.toLowerCase().includes(q)) ||
+            getPlainDesc(p.description).toLowerCase().includes(q) ||
             (p.categoryName && p.categoryName.toLowerCase().includes(q))
         );
     }
@@ -1640,6 +1660,79 @@ function getProductOptionsConfig(product) {
     return { isDrink, hasSize, hasSugar, hasIce, hasTopping, isAccessory, isPackaged, isCake, hasCapacity, hasColor };
 }
 
+// Truy vấn thông tin tồn kho và trạng thái bán của sản phẩm
+// Ưu tiên đọc từ reve_admin_products trong localStorage nếu có, fallback PRODUCTS
+function getProductStockInfo(productOrId) {
+    let id = (typeof productOrId === 'object' && productOrId !== null) ? productOrId.id : productOrId;
+    if (id === undefined || id === null) {
+        return { id: null, status: 'ACTIVE', stock: 20, isAvailable: true };
+    }
+    id = Number(id);
+
+    // 1. Kiểm tra tồn kho Admin trong localStorage ('reve_admin_products')
+    try {
+        if (typeof localStorage !== 'undefined') {
+            const adminData = localStorage.getItem('reve_admin_products');
+            if (adminData) {
+                const list = JSON.parse(adminData);
+                if (Array.isArray(list)) {
+                    const found = list.find(p => Number(p.id) === id);
+                    if (found) {
+                        const isInactive = found.status === 'INACTIVE' || found.status === 'DRAFT';
+                        const isOutOfStock = found.status === 'OUT_OF_STOCK' || (typeof found.stockQuantity === 'number' && found.stockQuantity <= 0);
+                        const stock = typeof found.stockQuantity === 'number' ? Math.max(0, found.stockQuantity) : (isOutOfStock ? 0 : 20);
+                        return {
+                            id: id,
+                            status: isInactive ? 'INACTIVE' : (isOutOfStock ? 'OUT_OF_STOCK' : 'ACTIVE'),
+                            stock: stock,
+                            isAvailable: !isInactive && !isOutOfStock && stock > 0
+                        };
+                    }
+                }
+            }
+        }
+    } catch (e) {
+        console.warn('Lỗi đọc tồn kho admin:', e);
+    }
+
+    // 2. Tra cứu trong PRODUCTS
+    const prodList = (typeof PRODUCTS !== 'undefined' && Array.isArray(PRODUCTS)) ? PRODUCTS : [];
+    const prod = prodList.find(p => Number(p.id) === id) || ((typeof productOrId === 'object' && productOrId !== null) ? productOrId : null);
+
+    if (prod) {
+        // Kiểm tra biến thể có tồn kho (phụ kiện...)
+        if (prod.variants && Array.isArray(prod.variants) && prod.variants.length > 0) {
+            const totalVariantStock = prod.variants.reduce((sum, v) => sum + (typeof v.stock === 'number' ? Math.max(0, v.stock) : 20), 0);
+            const allOutOfStock = prod.variants.every(v => typeof v.stock === 'number' && v.stock <= 0);
+            if (allOutOfStock || totalVariantStock <= 0) {
+                return { id: id, status: 'OUT_OF_STOCK', stock: 0, isAvailable: false };
+            }
+            return { id: id, status: 'ACTIVE', stock: totalVariantStock, isAvailable: true };
+        }
+
+        if (prod.status === 'INACTIVE') {
+            return { id: id, status: 'INACTIVE', stock: 0, isAvailable: false };
+        }
+        if (prod.status === 'OUT_OF_STOCK' || (typeof prod.stock === 'number' && prod.stock <= 0)) {
+            return { id: id, status: 'OUT_OF_STOCK', stock: 0, isAvailable: false };
+        }
+
+        // Quy tắc seed mặc định của admin (idx % 11 === 0)
+        const idx = prodList.findIndex(p => Number(p.id) === id);
+        if (idx >= 0 && idx % 11 === 0) {
+            return { id: id, status: 'OUT_OF_STOCK', stock: 0, isAvailable: false };
+        }
+        const defaultStock = idx >= 0 ? (20 + (idx * 7) % 60) : 20;
+        return { id: id, status: 'ACTIVE', stock: defaultStock, isAvailable: true };
+    }
+
+    return { id: id, status: 'ACTIVE', stock: 20, isAvailable: true };
+}
+
+if (typeof window !== 'undefined') {
+    window.getProductStockInfo = getProductStockInfo;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
         PRODUCT_BRAND_LABEL,
@@ -1661,6 +1754,7 @@ if (typeof module !== 'undefined' && module.exports) {
         searchProducts,
         filterAndSortProducts,
         buildSpringBootQueryParams,
-        getProductOptionsConfig
+        getProductOptionsConfig,
+        getProductStockInfo
     };
 }

@@ -42,7 +42,8 @@ function renderCartPage() {
         const maxQty = typeof getItemMaxQuantity === 'function' ? getItemMaxQuantity(item.productId, item.variantId) : 20;
         const optionsList = [];
         if (item.isCombo) {
-            optionsList.push(item.comboDesc || 'Combo 2 món tiết kiệm');
+            const cDesc = item.comboDesc || (item.note && item.note.startsWith('Gồm:') ? item.note : 'Combo 2 món tiết kiệm');
+            optionsList.push(cDesc);
         }
         if (item.temp) optionsList.push(item.temp);
         if (item.capacity) {
@@ -74,9 +75,10 @@ function renderCartPage() {
             toppingsHtml = `<div class="cart-cell-toppings">Topping: ${toppingStrs.join(', ')}</div>`;
         }
 
+        const displayNote = (item.isCombo && item.note && item.note.startsWith('Gồm:')) ? '' : (item.note || item.customerNote || '');
         let noteHtml = '';
-        if (item.note && item.note.trim()) {
-            noteHtml = `<div class="cart-cell-note">"${escapeHtml(item.note)}"</div>`;
+        if (displayNote && displayNote.trim()) {
+            noteHtml = `<div class="cart-cell-note">"${escapeHtml(displayNote.trim())}"</div>`;
         }
 
         const escName = escapeHtml(item.name);
@@ -104,7 +106,7 @@ function renderCartPage() {
                 <div class="cart-line-total">${typeof formatCurrency === 'function' ? formatCurrency(item.unitPrice * item.quantity) : (item.unitPrice * item.quantity) + ' đ'}</div>
 
                 <div class="cart-cell-actions">
-                    ${!item.isCombo ? `<button type="button" class="cart-action-icon-btn btn-edit-item" onclick="openEditCartItem('${item.id}')" title="Chỉnh sửa" aria-label="Chỉnh sửa"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg></button>` : ''}
+                    <button type="button" class="cart-action-icon-btn btn-edit-item" onclick="openEditCartItem('${item.id}')" title="Chỉnh sửa" aria-label="Chỉnh sửa"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg></button>
                     <button type="button" class="cart-action-icon-btn btn-delete-item" onclick="removeItemFromCart('${item.id}')" title="Xóa" aria-label="Xóa">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
                     </button>

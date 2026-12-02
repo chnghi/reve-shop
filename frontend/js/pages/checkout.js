@@ -85,7 +85,8 @@ function renderCheckoutItemsPreview() {
     listEl.innerHTML = cart.map(item => {
         const options = [];
         if (item.isCombo) {
-            options.push(item.comboDesc || 'Combo 2 món tiết kiệm');
+            const cDesc = item.comboDesc || (item.note && item.note.startsWith('Gồm:') ? item.note : 'Combo 2 món tiết kiệm');
+            options.push(cDesc);
         }
         if (item.temp) options.push(item.temp);
         if (item.capacity) {
@@ -113,6 +114,8 @@ function renderCheckoutItemsPreview() {
             toppingsStr = item.toppings.map(t => `${t.name}${t.portions > 1 ? ` × ${t.portions}` : ''}`).join(', ');
         }
 
+        const displayNote = (item.isCombo && item.note && item.note.startsWith('Gồm:')) ? '' : (item.note || item.customerNote || '');
+
         return `
             <div class="checkout-item-preview">
                 <img src="${item.image}" alt="${escapeHtml(item.name)}" class="checkout-item-thumb" onerror="this.src='/assets/Reve_logo.png'">
@@ -120,6 +123,7 @@ function renderCheckoutItemsPreview() {
                     <div class="checkout-item-name">${escapeHtml(item.name)} <span style="color: var(--color-text-muted); font-weight: normal;">× ${item.quantity}</span></div>
                     ${optStr ? `<div class="checkout-item-sub">${optStr}</div>` : ''}
                     ${toppingsStr ? `<div class="checkout-item-toppings">+ Topping: ${escapeHtml(toppingsStr)}</div>` : ''}
+                    ${displayNote && displayNote.trim() ? `<div class="checkout-item-note" style="font-size:11px; color:var(--color-text-muted); font-style:italic; margin-top:2px;">"${escapeHtml(displayNote.trim())}"</div>` : ''}
                 </div>
                 <div class="checkout-item-price">${formatCurrency(item.unitPrice * item.quantity)}</div>
             </div>
@@ -317,33 +321,117 @@ function handlePlaceOrder(e) {
     const cart = getCart();
     const subtotal = getCartTotal();
     const finalShippingFee = checkoutState.shippingFee; // 15.000đ
-    const finalTotal = Math.max(0, subtotal + finalShippingFee - checkoutState.discountAmount);
+
+    // Phân biệt giảm giá tiền hàng và giảm phí vận chuyển (FE-05A)
+    let voucherDiscount = 0;
+    let shippingDiscount = 0;
+    if (checkoutState.appliedVoucher) {
+        const v = checkoutState.appliedVoucher;
+        if (v.type === 'shipping') {
+            // Voucher vận chuyển không được giảm vượt quá phí giao hàng thực tế
+            shippingDiscount = Math.min(finalShippingFee, v.discountAmount || 15000);
+        } else if (v.type === 'percent' || v.type === 'percentage') {
+            const pct = v.discountPercent || v.value || 0;
+            voucherDiscount = Math.round(subtotal * (pct / 100));
+            if (v.maxDiscount && voucherDiscount > v.maxDiscount) {
+                voucherDiscount = v.maxDiscount;
+            }
+        } else if (v.type === 'fixed') {
+            voucherDiscount = v.discountAmount || v.value || 0;
+        }
+    }
+    voucherDiscount = Math.min(subtotal, voucherDiscount);
+    const totalDiscount = voucherDiscount + shippingDiscount;
+    const finalTotal = Math.max(0, (subtotal - voucherDiscount) + Math.max(0, finalShippingFee - shippingDiscount));
+
+    // Chuẩn hóa phương thức thanh toán & trạng thái thanh toán (FE-05A)
+    const isCOD = checkoutState.paymentMethod === 'COD' || String(checkoutState.paymentMethod).toUpperCase().includes('COD');
+    const normalizedPaymentMethod = isCOD ? 'Thanh toán khi nhận hàng (COD)' : 'Chuyển khoản VietQR';
+    const initialPaymentStatus = isCOD ? 'Chưa thanh toán' : 'Chờ xác nhận thanh toán';
+
+    // Định danh khách hàng ổn định (FE-05A)
+    const customerId = currentUser ? (currentUser.id || currentUser.userId || (currentUser.email ? 'USR-' + currentUser.email.split('@')[0].toLowerCase().replace(/[^a-z0-9]/g, '') : null)) : null;
+
+    // Snapshot chi tiết sản phẩm tại thời điểm đặt hàng (FE-05A)
+    const snapshotItems = (cart || []).map(item => {
+        const qty = item.quantity || 1;
+        const uPrice = Number(item.unitPrice || item.price || 0);
+        return {
+            id: item.id || `item-${Date.now()}-${Math.floor(Math.random()*1000)}`,
+            productId: item.productId,
+            name: item.name,
+            image: item.image,
+            category: item.category,
+            isDrink: item.isDrink !== false && item.category !== 'banh-ngot' && item.category !== 'phu-kien-reve' && item.category !== 'ca-phe-dong-goi' && item.category !== 'bot-matcha',
+            isCombo: Boolean(item.isCombo),
+            comboDesc: item.comboDesc || null,
+            size: item.size || null,
+            sizeName: item.sizeName || null,
+            sugar: item.sugar || null,
+            ice: item.ice || null,
+            temp: item.temp || null,
+            capacity: item.capacity || null,
+            color: item.color || null,
+            toppings: Array.isArray(item.toppings) ? item.toppings.map(t => ({
+                id: t.id || null,
+                name: t.name || t.id,
+                price: Number(t.price || 0),
+                portions: t.portions || 1
+            })) : [],
+            note: item.note || item.customerNote || null,
+            quantity: qty,
+            unitPrice: uPrice,
+            totalPrice: uPrice * qty
+        };
+    });
 
     // Tạo mã đơn hàng
     const orderCode = 'REV-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + Math.floor(1000 + Math.random() * 9000);
 
-    // Dữ liệu đơn hàng
+    // Dữ liệu đơn hàng hoàn chỉnh (FE-05A)
     const orderPayload = {
         orderCode: orderCode,
+        customerId: customerId,
         customerName: name,
         customerPhone: phone,
-        customerEmail: email,
+        customerEmail: email || (currentUser ? currentUser.email : null),
         shippingAddress: address,
         orderNote: note,
-        paymentMethod: checkoutState.paymentMethod,
+        paymentMethod: normalizedPaymentMethod,
+        paymentStatus: initialPaymentStatus,
         voucherCode: checkoutState.appliedVoucher ? checkoutState.appliedVoucher.code : null,
-        items: cart,
+        items: snapshotItems,
         subtotal: subtotal,
-        discountAmount: checkoutState.discountAmount,
+        discountAmount: totalDiscount,
+        voucherDiscount: voucherDiscount,
+        shippingDiscount: shippingDiscount,
         shippingFee: finalShippingFee,
         totalPayment: finalTotal,
-        status: 'Đang xử lý',
-        statusClass: 'status-processing',
+        status: 'Chờ xác nhận',
+        statusClass: 'badge-pending',
         pointsAwarded: false,
-        createdAt: new Date().toISOString()
+        createdAt: new Date().toISOString(),
+        timeline: [
+            {
+                time: new Date().toISOString(),
+                action: 'Khách hàng đặt hàng thành công trên website',
+                user: name,
+                role: 'Khách hàng',
+                note: 'Khởi tạo đơn hàng mới'
+            }
+        ],
+        auditLogs: [
+            {
+                orderCode: orderCode,
+                fromStatus: null,
+                toStatus: 'Chờ xác nhận',
+                performedBy: name,
+                role: 'Khách hàng',
+                timestamp: new Date().toISOString(),
+                note: 'Khởi tạo đơn hàng'
+            }
+        ]
     };
-
-    console.log('Đơn hàng mới tạo:', orderPayload);
 
     // Lưu đơn hàng vào localStorage
     try {
@@ -381,7 +469,7 @@ function showOrderSuccessModal(order) {
     if (phoneEl) phoneEl.textContent = order.customerPhone;
     if (addressEl) addressEl.textContent = order.shippingAddress;
     if (totalEl) totalEl.textContent = formatCurrency(order.totalPayment);
-    if (paymentEl) paymentEl.textContent = order.paymentMethod === 'COD' ? 'Thanh toán khi nhận hàng (COD)' : 'Quét mã QR Ngân Hàng (VietQR)';
+    if (paymentEl) paymentEl.textContent = order.paymentMethod;
 
     modal.classList.add('active');
     overlay.classList.add('active');

@@ -27,7 +27,7 @@ document.addEventListener("DOMContentLoaded", () => {
     renderWinterCollection();
     initFlashSale();
     if (typeof renderComboGroupTabs === "function") renderComboGroupTabs();
-    renderCombos("featured");
+    renderCombos();
 
     initCatalogFilterBar();
     syncCatalogStateFromUrl();
@@ -40,6 +40,9 @@ document.addEventListener("DOMContentLoaded", () => {
     initMobileMenu();
     initCouponCopy();
     checkAuthHeader();
+    if (typeof updateCartBadge === 'function') {
+        updateCartBadge();
+    }
     initRouter();
     updateNavActive(window.location.pathname);
     if (window.lucide && typeof window.lucide.createIcons === 'function') {
@@ -270,15 +273,27 @@ function createProductCardHTML(product) {
     const regularPrice = product.price || 0;
     const displayName = typeof tProductName === 'function' ? tProductName(product.slug, product.name) : product.name;
 
+    const stockInfo = (typeof getProductStockInfo === 'function')
+        ? getProductStockInfo(product.id)
+        : { isAvailable: true, stock: 20, status: 'ACTIVE' };
+    const isOutOfStock = !stockInfo.isAvailable;
+    const isInactive = stockInfo.status === 'INACTIVE';
+    const stockStatusText = isInactive ? 'Ngừng bán' : (isOutOfStock ? 'Hết hàng' : 'Còn hàng');
+
     return `
-        <article class="product-card ${isFlash ? 'product-card-flash' : ''}" data-id="${product.id}" data-category="${product.category}">
+        <article class="product-card ${isFlash ? 'product-card-flash' : ''} ${isOutOfStock ? 'is-out-of-stock' : ''}" data-id="${product.id}" data-category="${product.category}">
             <div class="card-image-box" onclick="navigateToProduct('${product.slug}')" style="cursor: pointer;">
                 <img src="${product.image}" alt="${displayName}" class="card-img" loading="lazy">
                 ${isFlash ? `<span class="card-flash-ribbon">-${fsItem.discountPercent}%</span>` : ''}
             </div>
 
             <div class="card-body">
-                <span class="card-category-tag">${PRODUCT_CARD_LABEL}</span>
+                <div class="card-meta-row">
+                    <span class="card-category-tag">${PRODUCT_CARD_LABEL}</span>
+                    <div class="card-stock-status">
+                        <span class="stock-text ${isOutOfStock ? 'out-of-stock' : 'in-stock'}">${stockStatusText}</span>
+                    </div>
+                </div>
                 <h3 class="card-title" title="${displayName}" onclick="navigateToProduct('${product.slug}')">${displayName}</h3>
 
                 <div class="card-footer ${isFlash ? 'card-footer-flash' : ''}">
@@ -291,9 +306,15 @@ function createProductCardHTML(product) {
                         <span class="card-price">${formatCurrency(displayPrice)}</span>
                     `}
 
-                    <button type="button" class="card-add-circle-btn" onclick="navigateToProduct('${product.slug}', event)" title="Tùy chỉnh và thêm vào giỏ" aria-label="Tùy chỉnh ${displayName}">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                    </button>
+                    ${isOutOfStock ? `
+                        <button type="button" class="card-add-circle-btn disabled" disabled onclick="event.stopPropagation();" title="Sản phẩm tạm hết hàng" aria-label="Tạm hết hàng">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                        </button>
+                    ` : `
+                        <button type="button" class="card-add-circle-btn" onclick="navigateToProduct('${product.slug}', event)" title="Tùy chỉnh và thêm vào giỏ" aria-label="Tùy chỉnh ${displayName}">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                        </button>
+                    `}
                 </div>
             </div>
         </article>
@@ -332,8 +353,15 @@ function createWinterShowcaseCardHTML(product) {
     const displayName = typeof tProductName === 'function' ? tProductName(product.slug, product.name) : product.name;
     const quickViewText = isEn ? "Quick View" : "Xem chi tiết";
 
+    const stockInfo = (typeof getProductStockInfo === 'function')
+        ? getProductStockInfo(product.id)
+        : { isAvailable: true, stock: 20, status: 'ACTIVE' };
+    const isOutOfStock = !stockInfo.isAvailable;
+    const isInactive = stockInfo.status === 'INACTIVE';
+    const stockStatusText = isInactive ? 'Ngừng bán' : (isOutOfStock ? 'Hết hàng' : 'Còn hàng');
+
     return `
-        <article class="winter-visual-card" data-id="${product.id}" onclick="navigateToProduct('${product.slug}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();navigateToProduct('${product.slug}');}" role="button" tabindex="0" aria-label="${displayName}">
+        <article class="winter-visual-card ${isOutOfStock ? 'is-out-of-stock' : ''}" data-id="${product.id}" onclick="navigateToProduct('${product.slug}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();navigateToProduct('${product.slug}');}" role="button" tabindex="0" aria-label="${displayName}">
             <div class="winter-card-media">
                 <img src="${showcaseImg}" alt="${displayName}" class="winter-card-img" loading="lazy">
                 <span class="winter-card-tag">WINTER 2026</span>
@@ -346,7 +374,12 @@ function createWinterShowcaseCardHTML(product) {
             </div>
             <div class="winter-card-info">
                 <h3 class="winter-card-title" title="${displayName}">${displayName}</h3>
-                <span class="winter-card-price">${formatCurrency(product.price || 0)}</span>
+                <div class="winter-card-price-row" style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                    <span class="winter-card-price">${formatCurrency(product.price || 0)}</span>
+                    <div class="card-stock-status">
+                        <span class="stock-text ${isOutOfStock ? 'out-of-stock' : 'in-stock'}">${stockStatusText}</span>
+                    </div>
+                </div>
             </div>
         </article>
     `;
@@ -476,8 +509,216 @@ function initSearch() {
 
     if (!searchInput || !searchBtn) return;
 
-    function doSearch() {
-        const query = searchInput.value.trim();
+    const searchWrap = searchInput.closest(".header-search-wrap") || searchInput.parentElement;
+    if (!searchWrap) return;
+
+    // Khởi tạo container dropdown gợi ý nếu chưa có
+    let dropdown = searchWrap.querySelector(".search-autocomplete-dropdown");
+    if (!dropdown) {
+        dropdown = document.createElement("div");
+        dropdown.className = "search-autocomplete-dropdown";
+        dropdown.id = "searchAutocompleteDropdown";
+        dropdown.setAttribute("role", "listbox");
+        dropdown.setAttribute("aria-label", "Gợi ý tìm kiếm sản phẩm");
+        searchWrap.appendChild(dropdown);
+    }
+
+    // Tránh việc nhấp chuột vào dropdown làm input mất focus trước khi bắt sự kiện click
+    dropdown.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+    });
+
+    let currentResults = [];
+    let activeIndex = -1;
+    let currentKeyword = "";
+
+    function removeAccents(str) {
+        if (!str) return "";
+        if (typeof removeVietnameseTones === "function") {
+            return removeVietnameseTones(str);
+        }
+        return String(str)
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/đ/g, "d")
+            .replace(/Đ/g, "D")
+            .toLowerCase()
+            .trim();
+    }
+
+    function searchProductsForAutocomplete(keyword) {
+        if (!keyword || !keyword.trim()) return [];
+        const rawQ = keyword.trim();
+        const qNorm = removeAccents(rawQ);
+        if (!qNorm) return [];
+
+        const list = typeof PRODUCTS !== "undefined" ? PRODUCTS : (window.PRODUCTS || []);
+        const matches = [];
+
+        for (const p of list) {
+            // Loại trừ sản phẩm đã bị vô hiệu hóa nếu có
+            if (p.status === "INACTIVE" || p.status === "DISABLED" || p.isActive === false) continue;
+
+            const nameNorm = removeAccents(p.name);
+            const catNameNorm = removeAccents(p.categoryName || "");
+            const slugNorm = removeAccents(p.slug || "");
+            const descNorm = removeAccents(p.description || "");
+
+            let score = 999;
+
+            // Phân tầng ưu tiên kết quả
+            if (nameNorm === qNorm) {
+                score = 10; // Khớp chính xác tên
+            } else if (nameNorm.startsWith(qNorm)) {
+                score = 20; // Tên bắt đầu bằng từ khóa
+            } else if (nameNorm.split(/\s+/).some(w => w.startsWith(qNorm))) {
+                score = 30; // Từ trong tên bắt đầu bằng từ khóa
+            } else if (nameNorm.includes(qNorm)) {
+                score = 40; // Tên chứa từ khóa
+            } else if (catNameNorm === qNorm) {
+                score = 50; // Trùng tên danh mục
+            } else if (catNameNorm.startsWith(qNorm)) {
+                score = 60; // Danh mục bắt đầu bằng từ khóa
+            } else if (catNameNorm.includes(qNorm)) {
+                score = 70; // Danh mục chứa từ khóa
+            } else if (slugNorm.includes(qNorm)) {
+                score = 80; // Slug chứa từ khóa
+            } else if (descNorm.includes(qNorm)) {
+                score = 90; // Mô tả chứa từ khóa
+            }
+
+            if (score < 999) {
+                matches.push({ product: p, score });
+            }
+        }
+
+        matches.sort((a, b) => {
+            if (a.score !== b.score) return a.score - b.score;
+            return a.product.name.localeCompare(b.product.name, "vi");
+        });
+
+        return matches.slice(0, 6).map(m => m.product);
+    }
+
+    function closeAutocomplete() {
+        dropdown.classList.remove("active");
+        dropdown.innerHTML = "";
+        currentResults = [];
+        activeIndex = -1;
+        currentKeyword = "";
+    }
+
+    function selectProduct(product) {
+        closeAutocomplete();
+        const isMenuPage = !!document.getElementById("mainProductGrid");
+        if (isMenuPage) {
+            if (typeof openQuickView === "function") {
+                openQuickView(product.id, true);
+            } else {
+                window.location.href = `/san-pham/${product.slug}/`;
+            }
+        } else {
+            // Chuyển đến thực đơn và mở Quick View qua URL thân thiện /san-pham/:slug/
+            window.location.href = `/san-pham/${product.slug}/`;
+        }
+    }
+
+    function updateActiveIndex(newIndex) {
+        const allOptions = dropdown.querySelectorAll(".search-autocomplete-item, .search-autocomplete-footer");
+        allOptions.forEach(opt => opt.classList.remove("is-focused"));
+
+        activeIndex = newIndex;
+        if (activeIndex >= 0 && activeIndex < allOptions.length) {
+            const target = allOptions[activeIndex];
+            target.classList.add("is-focused");
+            target.scrollIntoView({ block: "nearest" });
+        }
+    }
+
+    function renderAutocomplete(results, rawKeyword) {
+        currentResults = results;
+        currentKeyword = rawKeyword;
+        activeIndex = -1;
+
+        if (!rawKeyword || !rawKeyword.trim()) {
+            closeAutocomplete();
+            return;
+        }
+
+        if (!results || results.length === 0) {
+            dropdown.innerHTML = `
+                <div class="search-autocomplete-empty">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+                    <span>Không tìm thấy sản phẩm phù hợp</span>
+                </div>
+            `;
+            dropdown.classList.add("active");
+            return;
+        }
+
+        const itemsHtml = results.map((prod, idx) => {
+            const imgSrc = prod.image ? (prod.image.startsWith("/") ? prod.image : "/" + prod.image) : "/assets/Reve_logo.png";
+            const formattedPrice = typeof formatCurrency === "function" ? formatCurrency(prod.price) : `${(prod.price || 0).toLocaleString("vi-VN")} ₫`;
+            const catName = prod.categoryName || "";
+
+            return `
+                <a href="/san-pham/${escapeHTML(prod.slug)}/" class="search-autocomplete-item" role="option" data-index="${idx}" id="searchOpt_${idx}">
+                    <img src="${imgSrc}" alt="${escapeHTML(prod.name)}" class="search-autocomplete-thumb" loading="lazy">
+                    <div class="search-autocomplete-info">
+                        <span class="search-autocomplete-name">${escapeHTML(prod.name)}</span>
+                        <span class="search-autocomplete-cat">${escapeHTML(catName)}</span>
+                        <span class="search-autocomplete-price">${formattedPrice}</span>
+                    </div>
+                </a>
+            `;
+        }).join("");
+
+        const footerIndex = results.length;
+        const footerHtml = `
+            <div class="search-autocomplete-footer" role="option" data-index="${footerIndex}" id="searchOpt_${footerIndex}">
+                <span>Xem tất cả kết quả cho <strong>"${escapeHTML(rawKeyword)}"</strong></span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </div>
+        `;
+
+        dropdown.innerHTML = `
+            <div class="search-autocomplete-list" role="group">
+                ${itemsHtml}
+            </div>
+            ${footerHtml}
+        `;
+        dropdown.classList.add("active");
+
+        const itemEls = dropdown.querySelectorAll(".search-autocomplete-item");
+        itemEls.forEach(el => {
+            el.addEventListener("click", (e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || (e.button !== undefined && e.button !== 0)) return;
+                e.preventDefault();
+                const idx = parseInt(el.getAttribute("data-index"), 10);
+                if (!isNaN(idx) && results[idx]) {
+                    selectProduct(results[idx]);
+                }
+            });
+            el.addEventListener("mouseenter", () => {
+                updateActiveIndex(parseInt(el.getAttribute("data-index"), 10));
+            });
+        });
+
+        const footerEl = dropdown.querySelector(".search-autocomplete-footer");
+        if (footerEl) {
+            footerEl.addEventListener("click", () => {
+                closeAutocomplete();
+                doSearch(rawKeyword);
+            });
+            footerEl.addEventListener("mouseenter", () => {
+                updateActiveIndex(footerIndex);
+            });
+        }
+    }
+
+    function doSearch(keywordOverride) {
+        const query = (keywordOverride !== undefined ? keywordOverride : searchInput.value).trim();
+        closeAutocomplete();
         const container = document.getElementById("mainProductGrid");
 
         if (!container) {
@@ -501,9 +742,95 @@ function initSearch() {
         selectCategory(catalogFilterState.category, true);
     }
 
-    searchBtn.addEventListener("click", doSearch);
-    searchInput.addEventListener("keypress", (e) => {
-        if (e.key === "Enter") doSearch();
+    function handleInputNow() {
+        const raw = searchInput.value;
+        if (!raw || !raw.trim()) {
+            closeAutocomplete();
+            return;
+        }
+        const results = searchProductsForAutocomplete(raw);
+        renderAutocomplete(results, raw.trim());
+    }
+
+    const debouncedInput = typeof debounce === "function"
+        ? debounce(handleInputNow, 180)
+        : handleInputNow;
+
+    searchInput.addEventListener("input", () => {
+        if (!searchInput.value.trim()) {
+            closeAutocomplete();
+        } else {
+            debouncedInput();
+        }
+    });
+
+    searchInput.addEventListener("focus", () => {
+        if (searchInput.value.trim() && !dropdown.classList.contains("active")) {
+            handleInputNow();
+        }
+    });
+
+    searchInput.addEventListener("keydown", (e) => {
+        const isDropdownOpen = dropdown.classList.contains("active");
+
+        if (e.key === "Escape") {
+            if (isDropdownOpen) {
+                e.preventDefault();
+                closeAutocomplete();
+            }
+            return;
+        }
+
+        if (e.key === "ArrowDown") {
+            if (!isDropdownOpen) {
+                if (searchInput.value.trim()) {
+                    handleInputNow();
+                }
+                return;
+            }
+            e.preventDefault();
+            const total = currentResults.length + 1; // các sản phẩm + mục footer
+            let nextIndex = activeIndex + 1;
+            if (nextIndex >= total) nextIndex = 0;
+            updateActiveIndex(nextIndex);
+            return;
+        }
+
+        if (e.key === "ArrowUp") {
+            if (!isDropdownOpen) return;
+            e.preventDefault();
+            const total = currentResults.length + 1;
+            let nextIndex = activeIndex - 1;
+            if (nextIndex < 0) nextIndex = total - 1;
+            updateActiveIndex(nextIndex);
+            return;
+        }
+
+        if (e.key === "Enter") {
+            if (isDropdownOpen && activeIndex >= 0) {
+                e.preventDefault();
+                if (activeIndex < currentResults.length) {
+                    selectProduct(currentResults[activeIndex]);
+                } else if (activeIndex === currentResults.length) {
+                    closeAutocomplete();
+                    doSearch(currentKeyword);
+                }
+                return;
+            }
+            closeAutocomplete();
+            doSearch();
+        }
+    });
+
+    document.addEventListener("click", (e) => {
+        if (!searchWrap.contains(e.target)) {
+            closeAutocomplete();
+        }
+    });
+
+    searchBtn.addEventListener("click", () => {
+        closeAutocomplete();
+        doSearch();
     });
 }
 
@@ -901,7 +1228,7 @@ function initRouter() {
         if (!href || href.startsWith("#") || href.startsWith("javascript:") || href.startsWith("http") || href.startsWith("mailto:") || href.startsWith("tel:")) return;
 
         // Các route trang riêng biệt: chuyển trang bình thường
-        if (href.startsWith("/gio-hang") || href.startsWith("/thanh-toan") || href.startsWith("/dang-nhap") || href.startsWith("/dang-ky") || href.startsWith("/tai-khoan") || href.startsWith("/gioi-thieu") || href.startsWith("/lien-he")) {
+        if (href.startsWith("/gio-hang") || href.startsWith("/thanh-toan") || href.startsWith("/dang-nhap") || href.startsWith("/dang-ky") || href.startsWith("/tai-khoan") || href.startsWith("/gioi-thieu") || href.startsWith("/lien-he") || href.startsWith("/chinh-sach-") || href.startsWith("/dieu-khoan-")) {
             return; // Trình duyệt tải trang mới
         }
 
@@ -1178,30 +1505,67 @@ function renderFlashSaleProducts() {
 
 let flashSaleInterval = null;
 function startFlashSaleCountdown() {
-    if (flashSaleInterval) clearInterval(flashSaleInterval);
+    if (flashSaleInterval) {
+        clearInterval(flashSaleInterval);
+        flashSaleInterval = null;
+    }
+
+    const timerEl = document.getElementById("flashSaleTimer");
+    if (!timerEl && !document.getElementById("timerHours")) return;
 
     function update() {
         if (typeof getFlashSaleRemainingSeconds !== 'function') return;
         const remaining = getFlashSaleRemainingSeconds();
         if (remaining <= 0) {
-            clearInterval(flashSaleInterval);
+            if (flashSaleInterval) {
+                clearInterval(flashSaleInterval);
+                flashSaleInterval = null;
+            }
+            if (typeof FLASH_SALE_CONFIG !== 'undefined') {
+                FLASH_SALE_CONFIG.enabled = false;
+            }
             const sec = document.getElementById("flashSaleSection");
             if (sec) sec.style.display = "none";
-            renderMainProducts(activeCategory);
+            // Làm mới lại sản phẩm để xóa giá Flash Sale đã hết hạn
+            if (typeof renderMainProducts === 'function' && typeof activeCategory !== 'undefined') {
+                renderMainProducts(activeCategory);
+            }
             return;
         }
 
-        const hours = Math.floor(remaining / 3600);
+        const days = Math.floor(remaining / 86400);
+        const hours = Math.floor((remaining % 86400) / 3600);
         const minutes = Math.floor((remaining % 3600) / 60);
         const seconds = remaining % 60;
 
-        const hEl = document.getElementById("timerHours");
-        const mEl = document.getElementById("timerMinutes");
-        const sEl = document.getElementById("timerSeconds");
-
-        if (hEl) hEl.textContent = String(hours).padStart(2, "0");
-        if (mEl) mEl.textContent = String(minutes).padStart(2, "0");
-        if (sEl) sEl.textContent = String(seconds).padStart(2, "0");
+        if (timerEl) {
+            if (days > 0) {
+                timerEl.innerHTML = `
+                    <span class="timer-box timer-days" id="timerDays">${days} ngày</span>
+                    <span class="timer-colon">:</span>
+                    <span class="timer-box" id="timerHours">${String(hours).padStart(2, "0")}</span>
+                    <span class="timer-colon">:</span>
+                    <span class="timer-box" id="timerMinutes">${String(minutes).padStart(2, "0")}</span>
+                    <span class="timer-colon">:</span>
+                    <span class="timer-box" id="timerSeconds">${String(seconds).padStart(2, "0")}</span>
+                `;
+            } else {
+                timerEl.innerHTML = `
+                    <span class="timer-box" id="timerHours">${String(hours).padStart(2, "0")}</span>
+                    <span class="timer-colon">:</span>
+                    <span class="timer-box" id="timerMinutes">${String(minutes).padStart(2, "0")}</span>
+                    <span class="timer-colon">:</span>
+                    <span class="timer-box" id="timerSeconds">${String(seconds).padStart(2, "0")}</span>
+                `;
+            }
+        } else {
+            const hEl = document.getElementById("timerHours");
+            const mEl = document.getElementById("timerMinutes");
+            const sEl = document.getElementById("timerSeconds");
+            if (hEl) hEl.textContent = String(hours).padStart(2, "0");
+            if (mEl) mEl.textContent = String(minutes).padStart(2, "0");
+            if (sEl) sEl.textContent = String(seconds).padStart(2, "0");
+        }
     }
 
     update();
@@ -1210,91 +1574,64 @@ function startFlashSaleCountdown() {
 
 
 /* ==========================================================================
-   Khu vực 5: COMBO RÊVE TIẾT KIỆM (Phân loại theo nhu cầu khách hàng)
-   Không thêm đường, Năng động, Eat Clean, Tiết kiệm, Bữa sáng, Trà chiều...
+   Khu vực 5: COMBO RÊVE TIẾT KIỆM (Combo đồ uống + bánh ngọt)
+   Tinh giản giao diện: Hiển thị toàn bộ combo active, bỏ badge & tags phân nhóm
    ========================================================================== */
 
-let currentActiveComboGroup = 'featured';
+let currentActiveComboGroup = 'all';
 let activeModalCombo = null;
+let editingComboCartItemId = null;
 let selectedModalSugar = '100%';
 let selectedModalIce = '100%';
 
 function renderComboGroupTabs() {
+    // Tinh giản: không hiển thị bộ lọc nhóm trên storefront theo Yêu cầu 4
     const tabsContainer = document.getElementById("comboGroupsFilter");
-    if (!tabsContainer) return;
-
-    const groups = (typeof getComboGroups === 'function') ? getComboGroups() : (window.COMBO_GROUPS || []);
-    const lang = (typeof getLanguage === 'function') ? getLanguage() : 'vi';
-
-    tabsContainer.innerHTML = groups.map(g => {
-        const isActive = g.id === currentActiveComboGroup ? 'active' : '';
-        const name = lang === 'en' ? (g.nameEn || g.name) : g.name;
-        return `
-            <button type="button" class="combo-group-pill ${isActive}" data-group="${g.id}" onclick="selectComboGroup('${g.id}')">
-                <span>${name}</span>
-            </button>
-        `;
-    }).join("");
+    if (tabsContainer) {
+        tabsContainer.innerHTML = "";
+        const wrap = tabsContainer.closest(".combo-groups-filter-wrap");
+        if (wrap) wrap.style.display = "none";
+    }
 }
 
 function selectComboGroup(groupId) {
-    currentActiveComboGroup = groupId;
-
-    // Update active class on pills
-    const pills = document.querySelectorAll("#comboGroupsFilter .combo-group-pill");
-    pills.forEach(p => {
-        if (p.getAttribute('data-group') === groupId) {
-            p.classList.add('active');
-        } else {
-            p.classList.remove('active');
-        }
-    });
-
-    renderCombos(groupId);
+    renderCombos();
 }
 
-function renderCombos(groupCode = currentActiveComboGroup) {
+function renderCombos() {
     const container = document.getElementById("combosGrid");
     if (!container) return;
 
-    currentActiveComboGroup = groupCode;
-    const combos = (typeof getCombosByGroup === 'function') ? getCombosByGroup(groupCode, true) : (window.COMBOS_CONFIG || []);
+    // Hiển thị toàn bộ combo active theo thứ tự mảng ban đầu
+    const allCombos = (typeof getStoredCombos === 'function') 
+        ? getStoredCombos() 
+        : (window.COMBOS_CONFIG || window.DEFAULT_COMBOS || []);
+    const combos = allCombos.filter(c => c.isActive !== false);
     const lang = (typeof getLanguage === 'function') ? getLanguage() : 'vi';
 
     if (!combos || combos.length === 0) {
         container.innerHTML = `
             <div class="combos-empty-state" style="grid-column: 1 / -1; text-align: center; padding: 40px 20px; background: #fff; border-radius: 12px; border: 1px dashed #e0d5c3;">
-                <p style="color: #666; font-size: 14px; margin-bottom: 12px;">Chưa có combo nào trong nhóm này.</p>
-                <button type="button" class="btn-primary-sm" onclick="selectComboGroup('all')" style="padding: 6px 16px; border-radius: 20px; background: #8C292E; color: #fff; border: none; cursor: pointer;">
-                    Xem tất cả combo
-                </button>
+                <p style="color: #666; font-size: 14px; margin-bottom: 12px;">Hiện chưa có combo ưu đãi nào đang hoạt động.</p>
             </div>
         `;
         return;
     }
 
-    const groupNames = {
-        'khong-them-duong': 'Không thêm đường',
-        'nang-dong': 'Năng động',
-        'eat-clean': 'Eat Clean',
-        'tiet-kiem': 'Tiết kiệm',
-        'bua-sang': 'Bữa sáng',
-        'tra-chieu': 'Trà chiều',
-        'matcha-lovers': 'Matcha Lovers',
-        'doi-ban': 'Đôi bạn',
-        'gia-dinh': 'Gia đình / Nhóm'
-    };
-
     container.innerHTML = combos.map(combo => {
         const title = (lang === 'en' && combo.nameEn) ? combo.nameEn : combo.name;
         const desc = (lang === 'en' && combo.descEn) ? combo.descEn : combo.desc;
-        const badgeText = (lang === 'en' && combo.badgeEn) ? combo.badgeEn : combo.badge;
 
-        // Nhãn tag các nhóm khách hàng
-        const groupTagsHtml = (combo.groups || []).filter(g => g !== 'all' && g !== 'featured').slice(0, 3).map(g => {
-            const gName = groupNames[g] || g;
-            return `<span class="combo-group-tag">${gName}</span>`;
-        }).join('');
+        // Kiểm tra tồn kho của từng món thành phần trong combo
+        const isComboOutOfStock = (combo.items || []).some(item => {
+            const s = (typeof getProductStockInfo === 'function') 
+                ? getProductStockInfo(item.productId) 
+                : { isAvailable: true };
+            return !s.isAvailable;
+        });
+
+        // Tính toán chính xác số tiền tiết kiệm: regularTotal - comboPrice
+        const savedAmount = Math.max(0, (combo.regularTotal || 0) - (combo.comboPrice || 0));
 
         const itemsHtml = (combo.items || []).map(item => {
             const sizeStr = item.size && item.size !== 'standard' ? ` (${item.size})` : '';
@@ -1310,14 +1647,14 @@ function renderCombos(groupCode = currentActiveComboGroup) {
         }).join('<div class="combo-plus-symbol">+</div>');
 
         return `
-            <div class="combo-card" data-combo-id="${combo.id}">
-                <div class="combo-card-top-row">
-                    <span class="combo-badge">${badgeText || 'COMBO RÊVE'}</span>
-                    <span class="combo-saving-badge">Tiết kiệm ${formatCurrency(combo.savedAmount)}</span>
+            <div class="combo-card ${isComboOutOfStock ? 'is-out-of-stock' : ''}" data-combo-id="${combo.id}">
+                <div class="combo-card-header">
+                    <h3 class="combo-title">${title}</h3>
+                    <div class="combo-stock-status">
+                        <span class="stock-text ${isComboOutOfStock ? 'out-of-stock' : 'in-stock'}">${isComboOutOfStock ? 'Hết hàng' : 'Còn hàng'}</span>
+                    </div>
                 </div>
 
-                <h3 class="combo-title">${title}</h3>
-                <div class="combo-groups-tags-row">${groupTagsHtml}</div>
                 <p class="combo-desc">${desc}</p>
 
                 <div class="combo-items-row">
@@ -1326,13 +1663,22 @@ function renderCombos(groupCode = currentActiveComboGroup) {
 
                 <div class="combo-card-footer">
                     <div class="combo-price-group">
-                        <span class="combo-main-price">${formatCurrency(combo.comboPrice)}</span>
-                        <span class="combo-original-price">${formatCurrency(combo.regularTotal)}</span>
+                        <div class="combo-prices-row">
+                            <span class="combo-main-price">${formatCurrency(combo.comboPrice)}</span>
+                            <span class="combo-original-price">${formatCurrency(combo.regularTotal)}</span>
+                        </div>
+                        ${savedAmount > 0 ? `<span class="combo-saving-badge">Tiết kiệm ${formatCurrency(savedAmount)}</span>` : ''}
                     </div>
-                    <button type="button" class="btn-add-combo" onclick="openComboCustomizerModal('${combo.id}')" aria-label="Tùy chọn và thêm ${title} vào giỏ">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                        <span>Chọn combo</span>
-                    </button>
+                    ${isComboOutOfStock ? `
+                        <button type="button" class="btn-add-combo disabled" disabled title="Thành phần trong combo tạm hết hàng" aria-label="Tạm hết hàng">
+                            <span>Tạm hết hàng</span>
+                        </button>
+                    ` : `
+                        <button type="button" class="btn-add-combo" onclick="openComboCustomizerModal('${combo.id}')" aria-label="Tùy chọn và thêm ${title} vào giỏ">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                            <span>Chọn combo</span>
+                        </button>
+                    `}
                 </div>
             </div>
         `;
@@ -1340,35 +1686,136 @@ function renderCombos(groupCode = currentActiveComboGroup) {
 }
 
 /* ==========================================================================
-   POPUP TÙY CHỌN CẤU HÌNH COMBO TRƯỚC KHI THÊM VÀO GIỎ
-   Hỗ trợ chọn mức đường (0% mặc định cho nhóm Không thêm đường) & đá
+   POPUP TÙY CHỌN CẤU HÌNH COMBO TRƯỚC KHI THÊM / CẬP NHẬT TRONG GIỎ
+   Hỗ trợ chọn mức đường & đá khách quan, khôi phục cấu hình khi chỉnh sửa
    ========================================================================== */
 
-function openComboCustomizerModal(comboId) {
-    const list = (typeof getStoredCombos === 'function') ? getStoredCombos() : (window.COMBOS_CONFIG || []);
+function ensureComboModalInDOM() {
+    if (document.getElementById("comboCustomizerModal")) return;
+    const modalDiv = document.createElement("div");
+    modalDiv.id = "comboCustomizerModal";
+    modalDiv.className = "combo-modal";
+    modalDiv.setAttribute("role", "dialog");
+    modalDiv.setAttribute("aria-modal", "true");
+    modalDiv.setAttribute("aria-labelledby", "comboModalTitle");
+    modalDiv.style.display = "none";
+    modalDiv.innerHTML = `
+        <div class="modal-backdrop-custom" onclick="closeComboCustomizerModal()"></div>
+        <div class="combo-modal-card">
+            <button type="button" class="modal-close-btn" onclick="closeComboCustomizerModal()" aria-label="Đóng cửa sổ">✕</button>
+            <div class="combo-modal-header">
+                <div class="combo-modal-thumbs">
+                    <img id="comboModalImg1" src="" alt="Món 1" class="combo-thumb-main">
+                    <img id="comboModalImg2" src="" alt="Món 2" class="combo-thumb-sub">
+                </div>
+                <div class="combo-modal-meta">
+                    <h3 id="comboModalTitle" class="combo-modal-title">Tên Combo</h3>
+                    <p id="comboModalDesc" class="combo-modal-desc"></p>
+                </div>
+            </div>
+
+            <div class="combo-modal-body">
+                <div class="combo-items-summary" id="comboModalItemsSummary"></div>
+
+                <div class="combo-options-grid">
+                    <div class="combo-option-block" id="comboSugarBlock">
+                        <label class="combo-option-label">
+                            <span>MỨC ĐƯỜNG ĐỒ UỐNG:</span>
+                            <span class="combo-sugar-note" id="comboSugarNote"></span>
+                        </label>
+                        <div class="combo-pill-options" id="comboSugarOptions">
+                            <button type="button" class="combo-pill-opt" data-sugar="0%" onclick="selectComboSugar(this, '0%')">0% (Không đường)</button>
+                            <button type="button" class="combo-pill-opt" data-sugar="30%" onclick="selectComboSugar(this, '30%')">30%</button>
+                            <button type="button" class="combo-pill-opt" data-sugar="50%" onclick="selectComboSugar(this, '50%')">50%</button>
+                            <button type="button" class="combo-pill-opt" data-sugar="70%" onclick="selectComboSugar(this, '70%')">70%</button>
+                            <button type="button" class="combo-pill-opt active" data-sugar="100%" onclick="selectComboSugar(this, '100%')">100% (Tiêu chuẩn)</button>
+                        </div>
+                    </div>
+
+                    <div class="combo-option-block" id="comboIceBlock">
+                        <label class="combo-option-label">
+                            <span>MỨC ĐÁ ĐỒ UỐNG:</span>
+                        </label>
+                        <div class="combo-pill-options" id="comboIceOptions">
+                            <button type="button" class="combo-pill-opt" data-ice="0%" onclick="selectComboIce(this, '0%')">Không đá</button>
+                            <button type="button" class="combo-pill-opt" data-ice="50%" onclick="selectComboIce(this, '50%')">50% đá</button>
+                            <button type="button" class="combo-pill-opt active" data-ice="100%" onclick="selectComboIce(this, '100%')">100% (Đá chung)</button>
+                        </div>
+                    </div>
+
+                    <!-- Ghi chú cho cửa hàng -->
+                    <div class="combo-option-block combo-note-block" id="comboNoteBlock">
+                        <div class="combo-note-header">
+                            <label class="combo-option-label" for="comboModalNote" style="margin-bottom: 0;">
+                                <span>GHI CHÚ CHO CỬA HÀNG</span>
+                            </label>
+                            <span class="combo-note-counter" id="comboNoteCounter">0/200</span>
+                        </div>
+                        <textarea id="comboModalNote" class="modal-note-input combo-modal-note-input" rows="2" maxlength="200" placeholder="Ví dụ: Đóng gói riêng từng ly, không lấy ống hút..." oninput="handleComboNoteInput(this)"></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <div class="combo-modal-footer">
+                <div class="combo-modal-pricing">
+                    <span class="combo-modal-sale" id="comboModalSalePrice">0 đ</span>
+                    <span class="combo-modal-regular" id="comboModalRegularPrice">0 đ</span>
+                    <span class="combo-modal-savings" id="comboModalSavingsBadge">Tiết kiệm 0 đ</span>
+                </div>
+                <button type="button" id="btnConfirmAddCombo" class="btn-confirm-combo" onclick="confirmAddComboFromModal()">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    <span>Thêm Combo Vào Giỏ</span>
+                </button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(modalDiv);
+}
+
+function openComboCustomizerModal(comboId, editCartItem = null) {
+    ensureComboModalInDOM();
+
+    const list = (typeof getStoredCombos === 'function') 
+        ? getStoredCombos() 
+        : (window.COMBOS_CONFIG || window.DEFAULT_COMBOS || []);
     const combo = list.find(c => c.id === comboId || c.code === comboId);
     if (!combo) return;
 
     activeModalCombo = combo;
+    editingComboCartItemId = editCartItem ? editCartItem.id : null;
 
     const modal = document.getElementById("comboCustomizerModal");
     if (!modal) {
-        // Fallback: nếu không có modal trên trang, thêm trực tiếp
         if (typeof addComboToCart === 'function') addComboToCart(comboId);
         return;
     }
 
-    const isNoSugar = Array.isArray(combo.groups) && combo.groups.includes('khong-them-duong');
+    // Ẩn badge phân nhóm nếu có
+    const badgeEl = document.getElementById("comboModalBadge");
+    if (badgeEl) badgeEl.style.display = "none";
+    const groupsRowEl = document.getElementById("comboModalGroupsRow");
+    if (groupsRowEl) groupsRowEl.style.display = "none";
 
-    document.getElementById("comboModalTitle").textContent = combo.name;
-    document.getElementById("comboModalDesc").textContent = combo.desc;
-    document.getElementById("comboModalBadge").textContent = combo.badge || 'COMBO RÊVE';
-    document.getElementById("comboModalImg1").src = combo.image;
-    document.getElementById("comboModalImg2").src = combo.subImage || (combo.items[1]?.image || combo.image);
+    const titleEl = document.getElementById("comboModalTitle");
+    if (titleEl) titleEl.textContent = combo.name;
+    const descEl = document.getElementById("comboModalDesc");
+    if (descEl) descEl.textContent = combo.desc;
 
-    document.getElementById("comboModalSalePrice").textContent = formatCurrency(combo.comboPrice);
-    document.getElementById("comboModalRegularPrice").textContent = formatCurrency(combo.regularTotal);
-    document.getElementById("comboModalSavingsBadge").textContent = `Tiết kiệm ${formatCurrency(combo.savedAmount)}`;
+    const img1 = document.getElementById("comboModalImg1");
+    if (img1) img1.src = combo.image;
+    const img2 = document.getElementById("comboModalImg2");
+    if (img2) img2.src = combo.subImage || (combo.items[1]?.image || combo.image);
+
+    const saleEl = document.getElementById("comboModalSalePrice");
+    if (saleEl) saleEl.textContent = formatCurrency(combo.comboPrice);
+    const regEl = document.getElementById("comboModalRegularPrice");
+    if (regEl) regEl.textContent = formatCurrency(combo.regularTotal);
+
+    const savedAmount = Math.max(0, (combo.regularTotal || 0) - (combo.comboPrice || 0));
+    const savingsEl = document.getElementById("comboModalSavingsBadge");
+    if (savingsEl) {
+        savingsEl.textContent = `Tiết kiệm ${formatCurrency(savedAmount)}`;
+    }
 
     // Món thành phần
     const summaryEl = document.getElementById("comboModalItemsSummary");
@@ -1387,40 +1834,97 @@ function openComboCustomizerModal(comboId) {
         }).join('');
     }
 
-    // Thiết lập mặc định đường: 0% nếu nhóm Không thêm đường, ngược lại 100%
-    const sugarNote = document.getElementById("comboSugarNote");
-    if (isNoSugar) {
-        selectedModalSugar = "0%";
-        if (sugarNote) sugarNote.textContent = "(Đã chọn 0% đường - Phù hợp lối sống lành mạnh)";
+    // Kiểm tra tồn kho của tất cả thành phần
+    const isComboOutOfStock = (combo.items || []).some(item => {
+        const s = (typeof getProductStockInfo === 'function') 
+            ? getProductStockInfo(item.productId) 
+            : { isAvailable: true };
+        return !s.isAvailable;
+    });
+
+    // Cấu hình đường: khôi phục cấu hình nếu đang chỉnh sửa, hoặc lấy defaultSugar của đồ uống
+    if (editCartItem && editCartItem.customOptions?.sugar !== undefined) {
+        selectedModalSugar = String(editCartItem.customOptions.sugar);
     } else {
-        selectedModalSugar = "100%";
-        if (sugarNote) sugarNote.textContent = "";
+        const drinkItem = combo.items.find(i => typeof isComboItemDrink === 'function' ? isComboItemDrink(i) : true);
+        selectedModalSugar = drinkItem?.defaultSugar ?? "100%";
     }
 
-    // Cập nhật active class nút đường
+    // Cấu hình đá: khôi phục cấu hình nếu đang chỉnh sửa, hoặc mặc định 100%
+    if (editCartItem && editCartItem.customOptions?.ice !== undefined) {
+        selectedModalIce = String(editCartItem.customOptions.ice);
+    } else {
+        const drinkItem = combo.items.find(i => typeof isComboItemDrink === 'function' ? isComboItemDrink(i) : true);
+        selectedModalIce = drinkItem?.defaultIce ?? "100%";
+    }
+
+    // Cập nhật giao diện nút chọn đường
     document.querySelectorAll("#comboSugarOptions .combo-pill-opt").forEach(btn => {
         const sugar = btn.getAttribute("data-sugar");
-        if (sugar === selectedModalSugar) {
-            btn.classList.add("active");
-        } else {
-            btn.classList.remove("active");
-        }
+        btn.classList.toggle("active", sugar === selectedModalSugar);
     });
+    const sugarNote = document.getElementById("comboSugarNote");
+    if (sugarNote) {
+        sugarNote.textContent = `(Đã chọn ${selectedModalSugar} đường)`;
+    }
 
-    // Mặc định đá 100%
-    selectedModalIce = "100%";
+    // Cập nhật giao diện nút chọn đá
     document.querySelectorAll("#comboIceOptions .combo-pill-opt").forEach(btn => {
         const ice = btn.getAttribute("data-ice");
-        if (ice === selectedModalIce) {
-            btn.classList.add("active");
-        } else {
-            btn.classList.remove("active");
-        }
+        btn.classList.toggle("active", ice === selectedModalIce);
     });
+
+    // Cấu hình ghi chú: khôi phục cấu hình nếu đang chỉnh sửa, hoặc reset rỗng
+    let existingNote = "";
+    if (editCartItem) {
+        if (editCartItem.customerNote) {
+            existingNote = editCartItem.customerNote;
+        } else if (editCartItem.customOptions?.note) {
+            existingNote = editCartItem.customOptions.note;
+        } else if (editCartItem.note && !editCartItem.note.startsWith("Gồm:")) {
+            existingNote = editCartItem.note;
+        }
+    }
+    const noteInput = document.getElementById("comboModalNote");
+    if (noteInput) {
+        noteInput.value = existingNote;
+    }
+    const noteCounter = document.getElementById("comboNoteCounter");
+    if (noteCounter) {
+        noteCounter.textContent = `${existingNote.length}/200`;
+    }
+
+    // Cập nhật nút submit (Thêm mới hay Cập nhật)
+    const confirmBtn = document.getElementById("btnConfirmAddCombo");
+    if (confirmBtn) {
+        const spanText = confirmBtn.querySelector("span");
+        if (isComboOutOfStock) {
+            confirmBtn.disabled = true;
+            confirmBtn.classList.add("disabled");
+            if (spanText) spanText.textContent = "Thành phần tạm hết hàng";
+        } else {
+            confirmBtn.disabled = false;
+            confirmBtn.classList.remove("disabled");
+            if (spanText) {
+                spanText.textContent = editCartItem ? "Cập nhật Combo" : "Thêm Combo Vào Giỏ";
+            }
+        }
+    }
 
     modal.style.display = "flex";
     modal.classList.add("active");
     document.body.style.overflow = "hidden";
+}
+
+function handleComboNoteInput(el) {
+    if (!el) return;
+    if (el.value.length > 200) {
+        el.value = el.value.slice(0, 200);
+    }
+    const counter = document.getElementById("comboNoteCounter");
+    if (counter) {
+        counter.textContent = `${el.value.length}/200`;
+    }
 }
 
 function closeComboCustomizerModal() {
@@ -1429,31 +1933,138 @@ function closeComboCustomizerModal() {
         modal.style.display = "none";
         modal.classList.remove("active");
     }
+    const noteInput = document.getElementById("comboModalNote");
+    if (noteInput) noteInput.value = "";
+    const noteCounter = document.getElementById("comboNoteCounter");
+    if (noteCounter) noteCounter.textContent = "0/200";
     document.body.style.overflow = "";
     activeModalCombo = null;
+    editingComboCartItemId = null;
 }
 
 function selectComboSugar(btn, sugar) {
     selectedModalSugar = sugar;
-    document.querySelectorAll("#comboSugarOptions .combo-pill-opt").forEach(b => b.classList.remove("active"));
-    btn.classList.add("active");
+    document.querySelectorAll("#comboSugarOptions .combo-pill-opt").forEach(b => {
+        b.classList.toggle("active", b === btn || b.getAttribute("data-sugar") === sugar);
+    });
+    const sugarNote = document.getElementById("comboSugarNote");
+    if (sugarNote) {
+        sugarNote.textContent = `(Đã chọn ${sugar} đường)`;
+    }
 }
 
 function selectComboIce(btn, ice) {
     selectedModalIce = ice;
-    document.querySelectorAll("#comboIceOptions .combo-pill-opt").forEach(b => b.classList.remove("active"));
-    btn.classList.add("active");
+    document.querySelectorAll("#comboIceOptions .combo-pill-opt").forEach(b => {
+        b.classList.toggle("active", b === btn || b.getAttribute("data-ice") === ice);
+    });
 }
 
 function confirmAddComboFromModal() {
     if (!activeModalCombo) return;
+
+    // Kiểm tra tồn kho thành phần
+    if (typeof getProductStockInfo === 'function') {
+        for (const it of activeModalCombo.items) {
+            const stockInfo = getProductStockInfo(it.productId);
+            if (!stockInfo.isAvailable || stockInfo.stock <= 0) {
+                if (typeof showToast === 'function') {
+                    showToast(`Món "${it.name}" trong combo tạm hết hàng.`, "error");
+                }
+                return;
+            }
+        }
+    }
+
+    const sugarVal = selectedModalSugar ?? "100%";
+    const iceVal = selectedModalIce ?? "100%";
+    const noteVal = (document.getElementById("comboModalNote")?.value || "").trim().slice(0, 200);
+
+    if (editingComboCartItemId) {
+        let cart = typeof getCart === 'function' ? getCart() : [];
+        const editIndex = cart.findIndex(i => i.id === editingComboCartItemId);
+        if (editIndex > -1) {
+            // Xây dựng mô tả các món và mức đường/đá (chỉ áp dụng đường/đá cho đồ uống)
+            const itemsDesc = activeModalCombo.items.map(i => {
+                let optStr = [];
+                if (i.size && i.size !== 'standard') optStr.push(`Size ${i.size}`);
+                if (typeof isComboItemDrink === 'function' ? isComboItemDrink(i) : true) {
+                    if (sugarVal) optStr.push(`${sugarVal} đường`);
+                    if (iceVal) optStr.push(`${iceVal} đá`);
+                }
+                return optStr.length ? `${i.name} (${optStr.join(', ')})` : i.name;
+            }).join(" + ");
+
+            // Kiểm tra xem trong giỏ đã có combo khác cùng cấu hình đường/đá VÀ cùng ghi chú chưa
+            const duplicateIndex = cart.findIndex((c, idx) => {
+                if (idx === editIndex) return false;
+                if (!c.isCombo || (c.comboId !== activeModalCombo.id && c.productId !== activeModalCombo.id)) return false;
+                const cSugar = c.customOptions?.sugar ?? "100%";
+                const cIce = c.customOptions?.ice ?? "100%";
+                const cNote = (c.customerNote !== undefined ? c.customerNote : (c.note && !c.note.startsWith("Gồm:") ? c.note : (c.customOptions?.note || ""))).trim();
+                return cSugar === sugarVal && cIce === iceVal && cNote === noteVal;
+            });
+
+            if (duplicateIndex > -1) {
+                // Gộp dòng nếu sửa thành cùng cấu hình và cùng ghi chú
+                const curQty = cart[duplicateIndex].quantity || 1;
+                const editQty = cart[editIndex].quantity || 1;
+                const mergedQty = Math.min(10, curQty + editQty);
+                cart[duplicateIndex].quantity = mergedQty;
+                cart[duplicateIndex].totalPrice = cart[duplicateIndex].unitPrice * mergedQty;
+                cart.splice(editIndex, 1);
+                if (typeof saveCart === 'function') saveCart(cart);
+                if (typeof showToast === 'function') {
+                    showToast("Đã gộp combo vào dòng có cùng tùy chọn trong giỏ hàng!", "success");
+                }
+            } else {
+                // Cập nhật cấu hình trên chính dòng đang sửa (hỗ trợ sửa hoặc xóa ghi chú)
+                cart[editIndex].customOptions = {
+                    sugar: sugarVal,
+                    ice: iceVal,
+                    note: noteVal
+                };
+                cart[editIndex].comboDesc = `Gồm: ${itemsDesc}`;
+                cart[editIndex].note = noteVal;
+                cart[editIndex].customerNote = noteVal;
+                cart[editIndex].totalPrice = cart[editIndex].unitPrice * (cart[editIndex].quantity || 1);
+                if (typeof saveCart === 'function') saveCart(cart);
+                if (typeof showToast === 'function') {
+                    showToast(`Đã cập nhật tùy chọn cho "${activeModalCombo.name}"!`, "success");
+                }
+            }
+
+            closeComboCustomizerModal();
+            if (typeof editOriginWasDrawer !== 'undefined' && editOriginWasDrawer && typeof openMiniCart === 'function') {
+                openMiniCart();
+            }
+            if (typeof renderCartPage === 'function') {
+                renderCartPage();
+            }
+            return;
+        }
+    }
+
+    // Thêm mới combo vào giỏ
     if (typeof addComboToCart === 'function') {
         addComboToCart(activeModalCombo.id, {
-            sugar: selectedModalSugar,
-            ice: selectedModalIce
+            sugar: sugarVal,
+            ice: iceVal,
+            note: noteVal,
+            customerNote: noteVal
         });
     }
     closeComboCustomizerModal();
+}
+
+if (typeof window !== 'undefined') {
+    window.openComboCustomizerModal = openComboCustomizerModal;
+    window.closeComboCustomizerModal = closeComboCustomizerModal;
+    window.selectComboSugar = selectComboSugar;
+    window.selectComboIce = selectComboIce;
+    window.handleComboNoteInput = handleComboNoteInput;
+    window.confirmAddComboFromModal = confirmAddComboFromModal;
+    window.renderCombos = renderCombos;
 }
 
 /* ==========================================================================

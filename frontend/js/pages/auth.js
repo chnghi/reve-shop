@@ -54,28 +54,23 @@ function updateGlobalAuthUI() {
 
     accountWraps.forEach(accountWrap => {
         if (user && user.name) {
-            // Đã đăng nhập: bấm vào mở trang tài khoản
+            // Đã đăng nhập: bấm vào chuyển trực tiếp đến trang /tai-khoan/
             accountWrap.href = '/tai-khoan/';
             accountWrap.onclick = null;
-            accountWrap.title = `Tài khoản: ${user.name} - Bấm để quản lý hoặc đăng xuất`;
+            accountWrap.title = `Tài khoản: ${user.name} - Quản lý tài khoản của tôi`;
             accountWrap.innerHTML = `
                 <div class="action-icon-circle" style="background-color: var(--color-primary-light);">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--color-primary);"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                 </div>
                 <div class="account-text-wrap">
                     <span class="account-label" data-i18n="header_account">Tài khoản</span>
-                    <span class="account-val" style="color: var(--color-primary); font-weight: 700; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                        Đăng xuất
+                    <span class="account-val" style="color: var(--color-primary); font-weight: 700; max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                        Tài khoản của tôi
                     </span>
                 </div>
             `;
-            // Bấm vào đăng xuất hoặc mở modal / trang tài khoản
-            accountWrap.onclick = (e) => {
-                if (confirm(`Bạn đang đăng nhập là ${user.name}. Bạn có muốn đăng xuất không?`)) {
-                    e.preventDefault();
-                    logoutUser();
-                }
-            };
+            // Không gán confirm đăng xuất tại header; đăng xuất chỉ thực hiện qua modal trong /tai-khoan/
+            accountWrap.onclick = null;
         } else {
             // Chưa đăng nhập: bấm vào chuyển sang trang đăng nhập
             accountWrap.href = '/dang-nhap/';
@@ -99,7 +94,8 @@ function updateGlobalAuthUI() {
  */
 function logoutUser() {
     sessionStorage.removeItem(AUTH_STORAGE_KEY);
-    window.location.reload();
+    localStorage.removeItem(AUTH_STORAGE_KEY);
+    window.location.href = '/';
 }
 
 /**
@@ -190,9 +186,13 @@ async function handleLoginSubmit(e) {
             userName = 'Khách ' + email.slice(-4);
         }
 
+        const cleanEmail = email.includes('@') ? email.trim().toLowerCase() : `${email.trim()}@reve.vn`;
+        const stableId = 'USR-' + (email.includes('@') ? email.split('@')[0].toLowerCase().replace(/[^a-z0-9]/g, '') : email.replace(/[^0-9]/g, ''));
         const userSession = {
+            id: stableId,
+            userId: stableId,
             name: userName,
-            email: email.includes('@') ? email : `${email}@reve.vn`,
+            email: cleanEmail,
             phone: !email.includes('@') ? email : '0901234567',
             loggedInAt: new Date().toISOString()
         };
@@ -301,9 +301,13 @@ async function handleRegisterSubmit(e) {
             submitBtn.innerHTML = originalText;
         }
 
+        const cleanEmail = email.trim().toLowerCase();
+        const stableId = 'USR-' + (email.split('@')[0].toLowerCase().replace(/[^a-z0-9]/g, ''));
         const newUserSession = {
+            id: stableId,
+            userId: stableId,
             name: name,
-            email: email,
+            email: cleanEmail,
             phone: phone,
             loggedInAt: new Date().toISOString()
         };

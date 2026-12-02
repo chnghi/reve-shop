@@ -492,6 +492,26 @@ function calculateVoucherDiscount(voucher, cartTotal, shippingFee = 15000) {
     return Math.min(discount, cartTotal + shippingFee);
 }
 
+// Kiểm tra một món trong combo có phải đồ uống không (để áp dụng đường/đá)
+function isComboItemDrink(item) {
+    if (!item) return false;
+    if (typeof item.isDrink === 'boolean') return item.isDrink;
+    if (typeof PRODUCTS !== 'undefined' && Array.isArray(PRODUCTS)) {
+        const prod = PRODUCTS.find(p => p.id === item.productId || String(p.id) === String(item.productId));
+        if (prod) {
+            if (prod.category === 'banh-ngot' || prod.category === 'phu-kien-reve' || prod.category === 'ca-phe-dong-goi' || prod.category === 'bot-matcha') {
+                return false;
+            }
+            return prod.isDrink !== false;
+        }
+    }
+    const nameLower = (item.name || '').toLowerCase();
+    if (nameLower.includes('bánh') || nameLower.includes('cake') || nameLower.includes('croissant') || nameLower.includes('tiramisu')) {
+        return false;
+    }
+    return true;
+}
+
 /**
  * Thêm combo vào giỏ hàng
  */
@@ -503,21 +523,54 @@ function addComboToCart(comboId, customOptions = null) {
         return;
     }
 
-    const isNoSugarGroup = Array.isArray(combo.groups) && combo.groups.includes('khong-them-duong');
+    // Kiểm tra trạng thái kinh doanh của combo (FE-05C)
+    if (combo.isActive === false) {
+        if (typeof showToast === 'function') {
+            showToast(`Combo "${combo.name}" hiện đang tạm ngừng kinh doanh.`, "error");
+        }
+        return;
+    }
 
-    // Xây dựng mô tả các món và mức đường/đá
+    // Kiểm tra tồn kho của tất cả thành phần trong combo
+    if (typeof getProductStockInfo === 'function') {
+        for (const it of combo.items) {
+            const stockInfo = getProductStockInfo(it.productId);
+            if (!stockInfo.isAvailable || stockInfo.stock <= 0) {
+                if (typeof showToast === 'function') {
+                    showToast(`Không thể chọn combo vì món "${it.name}" tạm hết hàng.`, "error");
+                }
+                return;
+            }
+        }
+    }
+
+    const sugarVal = customOptions?.sugar ?? "100%";
+    const iceVal = customOptions?.ice ?? "100%";
+    const noteVal = (customOptions?.note ?? customOptions?.customerNote ?? "").trim().slice(0, 200);
+
+    // Xây dựng mô tả các món và mức đường/đá (chỉ áp dụng đường/đá cho đồ uống)
     const itemsDesc = combo.items.map(i => {
         let optStr = [];
         if (i.size && i.size !== 'standard') optStr.push(`Size ${i.size}`);
-        const sugar = customOptions?.sugar || i.defaultSugar || (isNoSugarGroup ? "0% đường" : "");
-        if (sugar) optStr.push(sugar);
+        if (isComboItemDrink(i)) {
+            if (sugarVal) optStr.push(`${sugarVal} đường`);
+            if (iceVal) optStr.push(`${iceVal} đá`);
+        }
         return optStr.length ? `${i.name} (${optStr.join(', ')})` : i.name;
     }).join(" + ");
 
     const cart = typeof getCart === 'function' ? getCart() : [];
     const maxQty = 10;
 
-    const existingIndex = cart.findIndex(i => i.isCombo && i.comboId === combo.id && !customOptions);
+    // So khớp combo cùng loại VÀ cùng tùy chọn đường/đá VÀ cùng ghi chú
+    const existingIndex = cart.findIndex(i => {
+        if (!i.isCombo || (i.comboId !== combo.id && i.productId !== combo.id)) return false;
+        const iSugar = i.customOptions?.sugar ?? "100%";
+        const iIce = i.customOptions?.ice ?? "100%";
+        const iNote = (i.customerNote !== undefined ? i.customerNote : (i.note && !i.note.startsWith("Gồm:") ? i.note : (i.customOptions?.note || ""))).trim();
+        return iSugar === sugarVal && iIce === iceVal && iNote === noteVal;
+    });
+
     if (existingIndex > -1) {
         const currentQty = cart[existingIndex].quantity || 1;
         if (currentQty >= maxQty) {
@@ -540,13 +593,19 @@ function addComboToCart(comboId, customOptions = null) {
         productId: combo.items[0]?.productId || 999, // fallback
         name: combo.name,
         image: combo.image,
-        note: `Gồm: ${itemsDesc}`,
+        comboDesc: `Gồm: ${itemsDesc}`,
+        note: noteVal,
+        customerNote: noteVal,
         unitPrice: combo.comboPrice,
         regularPrice: combo.regularTotal,
         quantity: 1,
         totalPrice: combo.comboPrice,
         comboItems: combo.items,
-        customOptions: customOptions || {}
+        customOptions: {
+            sugar: sugarVal,
+            ice: iceVal,
+            note: noteVal
+        }
     };
 
     cart.push(comboCartItem);
@@ -572,6 +631,7 @@ if (typeof window !== 'undefined') {
     window.getProductEffectivePrice = getProductEffectivePrice;
     window.getVoucherByCode = getVoucherByCode;
     window.calculateVoucherDiscount = calculateVoucherDiscount;
+    window.isComboItemDrink = isComboItemDrink;
     window.addComboToCart = addComboToCart;
 }
 
@@ -592,6 +652,7 @@ if (typeof module !== 'undefined' && module.exports) {
         getProductEffectivePrice,
         getVoucherByCode,
         calculateVoucherDiscount,
+        isComboItemDrink,
         addComboToCart
     };
 }

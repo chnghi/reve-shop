@@ -94,7 +94,7 @@ var ReveI18n = (function() {
             lbl_sugar: "ĐƯỜNG",
             lbl_ice: "ĐÁ",
             lbl_toppings: "TOPPING THÊM",
-            lbl_note: "GHI CHÚ CHO QUÁN",
+            lbl_note: "GHI CHÚ CHO CỬA HÀNG",
             placeholder_note: "Ví dụ: Ít đường, ít đá, đóng gói mang đi...",
             lbl_quantity: "Số lượng",
             lbl_total: "Tổng cộng:",
@@ -693,7 +693,7 @@ var ReveI18n = (function() {
             renderComboGroupTabs();
         }
         if (typeof renderCombos === 'function' && document.getElementById("combosGrid")) {
-            renderCombos(typeof currentActiveComboGroup !== 'undefined' ? currentActiveComboGroup : 'featured');
+            renderCombos();
         }
 
         // Cập nhật modal Quick View nếu đang mở

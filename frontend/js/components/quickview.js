@@ -164,14 +164,22 @@ function openEditCartItem(cartItemId) {
     const item = cart.find(i => i.id === cartItemId);
     if (!item) return;
 
-    const product = typeof getProductById === 'function' ? getProductById(item.productId) : null;
-    if (!product) return;
-
     const drawer = document.getElementById("miniCartDrawer");
     editOriginWasDrawer = Boolean(drawer && drawer.classList.contains("active"));
     if (editOriginWasDrawer && typeof closeMiniCart === 'function') {
         closeMiniCart();
     }
+
+    // Nếu là combo, mở popup tùy chỉnh combo để chỉnh sửa
+    if (item.isCombo) {
+        if (typeof openComboCustomizerModal === 'function') {
+            openComboCustomizerModal(item.comboId, item);
+        }
+        return;
+    }
+
+    const product = typeof getProductById === 'function' ? getProductById(item.productId) : null;
+    if (!product) return;
 
     openQuickView(product.id, false, item);
 }
@@ -181,7 +189,11 @@ function openEditCartItem(cartItemId) {
    ========================================================================== */
 function getProductShortDescription(desc) {
     if (!desc) return '';
-    const lines = desc.split('\n').map(l => l.trim()).filter(Boolean);
+    // Loại bỏ thẻ HTML trước khi trích xuất dòng tóm tắt (FE-05B.5)
+    const plain = typeof window.stripHtml === 'function'
+        ? window.stripHtml(desc)
+        : desc.replace(/<[^>]*>/g, '').trim();
+    const lines = plain.split('\n').map(l => l.trim()).filter(Boolean);
     for (let line of lines) {
         if (line.includes(' – ') || line.includes(' - ') || line === 'Thông Tin Bao Bì' || line === 'Dấu Ấn Sản Phẩm' || line.includes(':')) {
             continue;
@@ -193,6 +205,16 @@ function getProductShortDescription(desc) {
 
 function formatProductDescriptionHTML(desc) {
     if (!desc) return '';
+
+    // Nếu là nội dung HTML từ bộ soạn thảo Rich Text Editor (FE-05B.5)
+    if (typeof window.isHtmlString === 'function' && window.isHtmlString(desc)) {
+        if (typeof window.sanitizeProductHtml === 'function') {
+            return window.sanitizeProductHtml(desc);
+        }
+        return desc;
+    }
+
+    // Tương thích ngược: Phân tích mô tả văn bản thuần cũ theo cấu trúc dòng
     const lines = desc.split('\n').map(l => l.trim());
     let html = '';
     let inList = false;
@@ -243,14 +265,14 @@ function getNoteConfigByProduct(product) {
 
     if (!product) {
         return {
-            title: 'GHI CHÚ CHO QUÁN',
+            title: 'GHI CHÚ CHO CỬA HÀNG',
             placeholder: 'Ví dụ: Ít đường, ít đá, đóng gói mang đi...'
         };
     }
     const cat = product.category;
     if (cat === 'ca-phe' || cat === 'tra') {
         return {
-            title: 'GHI CHÚ CHO QUÁN',
+            title: 'GHI CHÚ CHO CỬA HÀNG',
             placeholder: 'Ví dụ: Ít đường, ít đá, đóng gói mang đi...'
         };
     } else if (cat === 'banh-ngot') {
@@ -343,6 +365,20 @@ function openQuickView(productIdentifier, pushState = true, cartItemToEdit = nul
     // Chỉ hiện tag danh mục, không hiện nhãn quy cách ở đây
     if (metaBadgeEl) {
         const metaParts = [];
+
+        // Hiển thị trạng thái tồn kho (Còn hàng / Hết hàng)
+        const stockInfo = (typeof getProductStockInfo === 'function')
+            ? getProductStockInfo(product.id)
+            : { isAvailable: true, stock: 20, status: 'ACTIVE' };
+        const isOutOfStock = !stockInfo.isAvailable;
+        const isInactive = stockInfo.status === 'INACTIVE';
+
+        metaParts.push(`
+            <span class="quickview-stock-badge ${isOutOfStock ? 'out-of-stock' : 'in-stock'}">
+                <span>${isInactive ? 'Ngừng kinh doanh' : (isOutOfStock ? 'Hết hàng' : 'Còn hàng')}</span>
+            </span>
+        `);
+
         const fsItem = typeof getFlashSaleItem === 'function' ? getFlashSaleItem(product.id) : null;
         if (fsItem) {
             metaParts.push(`<span class="flash-sale-modal-badge" style="display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:700; color:#fff; background:var(--color-primary); padding:3px 10px; border-radius:var(--radius-full);"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg> Flash Sale -${fsItem.discountPercent}%</span>`);
@@ -356,9 +392,50 @@ function openQuickView(productIdentifier, pushState = true, cartItemToEdit = nul
 
     // Reset các trường chọn
     const qtyInput = document.getElementById("modalQtyInput");
-    const initialQty = cartItemToEdit ? (cartItemToEdit.quantity || 1) : 1;
-    if (qtyInput) qtyInput.value = initialQty;
-    updateModalQtyControls(initialQty);
+    const decBtn = document.getElementById("modalQtyDecrease");
+    const incBtn = document.getElementById("modalQtyIncrease");
+    const submitBtn = document.getElementById("modalAddToCartBtn");
+
+    const stockInfo = (typeof getProductStockInfo === 'function')
+        ? getProductStockInfo(product.id)
+        : { isAvailable: true, stock: 20, status: 'ACTIVE' };
+    const isOutOfStock = !stockInfo.isAvailable;
+    const isInactive = stockInfo.status === 'INACTIVE';
+
+    if (isOutOfStock) {
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.classList.add("disabled");
+        }
+        if (addBtnText) {
+            addBtnText.textContent = isInactive ? "Ngừng kinh doanh" : "Tạm hết hàng";
+        }
+        if (qtyInput) {
+            qtyInput.value = 0;
+            qtyInput.disabled = true;
+        }
+        if (decBtn) {
+            decBtn.classList.add("disabled");
+            decBtn.disabled = true;
+        }
+        if (incBtn) {
+            incBtn.classList.add("disabled");
+            incBtn.disabled = true;
+        }
+    } else {
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.classList.remove("disabled");
+        }
+        if (qtyInput) {
+            qtyInput.disabled = false;
+        }
+        if (decBtn) decBtn.disabled = false;
+        if (incBtn) incBtn.disabled = false;
+        const initialQty = cartItemToEdit ? (cartItemToEdit.quantity || 1) : 1;
+        if (qtyInput) qtyInput.value = initialQty;
+        updateModalQtyControls(initialQty);
+    }
 
     // Tiêu đề và placeholder ghi chú theo từng nhóm món
     const noteConfig = getNoteConfigByProduct(product);
@@ -396,12 +473,17 @@ function openQuickView(productIdentifier, pushState = true, cartItemToEdit = nul
             if (product.variants && product.variants.length > 0) {
                 const selectedCapacity = cartItemToEdit ? cartItemToEdit.capacity : product.variants[0].capacity;
                 capacityContainer.innerHTML = product.variants.map((v, idx) => {
-                    const isChecked = v.capacity === selectedCapacity || (idx === 0 && !selectedCapacity);
+                    const vStock = (typeof v.stock === 'number') ? v.stock : 20;
+                    const vOutOfStock = vStock <= 0;
+                    const isChecked = !vOutOfStock && (v.capacity === selectedCapacity || (idx === 0 && !selectedCapacity));
+                    const disabledAttr = vOutOfStock ? 'disabled="disabled"' : '';
+                    const disabledClass = vOutOfStock ? 'is-disabled' : '';
+                    const stockLabel = vOutOfStock ? ' (Hết hàng)' : '';
                     return `
-                        <label class="modal-spec-pill" for="modalCap_${v.id}">
-                            <input type="radio" id="modalCap_${v.id}" name="modal_capacity" value="${v.capacity}" data-variant-id="${v.id}" data-price="${v.price}" data-stock="${v.stock}" ${isChecked ? "checked" : ""}>
+                        <label class="modal-spec-pill ${disabledClass}" for="modalCap_${v.id}">
+                            <input type="radio" id="modalCap_${v.id}" name="modal_capacity" value="${v.capacity}" data-variant-id="${v.id}" data-price="${v.price}" data-stock="${vStock}" ${isChecked ? "checked" : ""} ${disabledAttr}>
                             <span class="pill-spec-body">
-                                <span class="spec-name">${escapeHTML(v.capacity)}</span>
+                                <span class="spec-name">${escapeHTML(v.capacity)}${stockLabel}</span>
                                 <span class="spec-sep">·</span>
                                 <span class="spec-price">${formatCurrency(v.price)}</span>
                             </span>
@@ -428,12 +510,17 @@ function openQuickView(productIdentifier, pushState = true, cartItemToEdit = nul
             if (config.hasColor && product.variants && product.variants.length > 0) {
                 const selectedColor = cartItemToEdit ? cartItemToEdit.color : product.variants[0].color;
                 colorContainer.innerHTML = product.variants.map((v, idx) => {
-                    const isChecked = v.color === selectedColor || (idx === 0 && !selectedColor);
+                    const vStock = (typeof v.stock === 'number') ? v.stock : 20;
+                    const vOutOfStock = vStock <= 0;
+                    const isChecked = !vOutOfStock && (v.color === selectedColor || (idx === 0 && !selectedColor));
+                    const disabledAttr = vOutOfStock ? 'disabled="disabled"' : '';
+                    const disabledClass = vOutOfStock ? 'is-disabled' : '';
+                    const stockLabel = vOutOfStock ? ' (Hết hàng)' : '';
                     return `
-                        <label class="modal-spec-pill" for="modalColor_${v.id}">
-                            <input type="radio" id="modalColor_${v.id}" name="modal_color" value="${v.color}" data-variant-id="${v.id}" data-price="${v.price}" data-stock="${v.stock}" ${isChecked ? "checked" : ""}>
+                        <label class="modal-spec-pill ${disabledClass}" for="modalColor_${v.id}">
+                            <input type="radio" id="modalColor_${v.id}" name="modal_color" value="${v.color}" data-variant-id="${v.id}" data-price="${v.price}" data-stock="${vStock}" ${isChecked ? "checked" : ""} ${disabledAttr}>
                             <span class="pill-spec-body">
-                                <span class="spec-name">${escapeHTML(v.color)}</span>
+                                <span class="spec-name">${escapeHTML(v.color)}${stockLabel}</span>
                                 <span class="spec-sep">·</span>
                                 <span class="spec-price">${formatCurrency(v.price)}</span>
                             </span>
@@ -471,12 +558,17 @@ function openQuickView(productIdentifier, pushState = true, cartItemToEdit = nul
             if (product.variants && product.variants.length > 0) {
                 const selectedCapacity = cartItemToEdit ? cartItemToEdit.capacity : product.variants[0].capacity;
                 capacityContainer.innerHTML = product.variants.map((v, idx) => {
-                    const isChecked = v.capacity === selectedCapacity || (idx === 0 && !selectedCapacity);
+                    const vStock = (typeof v.stock === 'number') ? v.stock : 20;
+                    const vOutOfStock = vStock <= 0;
+                    const isChecked = !vOutOfStock && (v.capacity === selectedCapacity || (idx === 0 && !selectedCapacity));
+                    const disabledAttr = vOutOfStock ? 'disabled="disabled"' : '';
+                    const disabledClass = vOutOfStock ? 'is-disabled' : '';
+                    const stockLabel = vOutOfStock ? ' (Hết hàng)' : '';
                     return `
-                        <label class="modal-spec-pill" for="modalCap_${v.id}">
-                            <input type="radio" id="modalCap_${v.id}" name="modal_capacity" value="${v.capacity}" data-variant-id="${v.id}" data-price="${v.price}" data-stock="${v.stock}" ${isChecked ? "checked" : ""}>
+                        <label class="modal-spec-pill ${disabledClass}" for="modalCap_${v.id}">
+                            <input type="radio" id="modalCap_${v.id}" name="modal_capacity" value="${v.capacity}" data-variant-id="${v.id}" data-price="${v.price}" data-stock="${vStock}" ${isChecked ? "checked" : ""} ${disabledAttr}>
                             <span class="pill-spec-body">
-                                <span class="spec-name">${escapeHTML(v.capacity)}</span>
+                                <span class="spec-name">${escapeHTML(v.capacity)}${stockLabel}</span>
                                 <span class="spec-sep">·</span>
                                 <span class="spec-price">${formatCurrency(v.price)}</span>
                             </span>
@@ -659,7 +751,17 @@ function openQuickView(productIdentifier, pushState = true, cartItemToEdit = nul
         if (toppingContainer) {
             modalToppingPortions = {};
             const allowedIds = Array.isArray(product.allowedToppings) ? product.allowedToppings : [];
-            const toppingsToRender = COMMON_TOPPINGS.filter(t => allowedIds.includes(t.id));
+            let sourceToppings = COMMON_TOPPINGS;
+            try {
+                if (typeof localStorage !== 'undefined') {
+                    const stored = localStorage.getItem('reve_admin_toppings');
+                    if (stored) {
+                        const parsed = JSON.parse(stored);
+                        if (Array.isArray(parsed) && parsed.length > 0) sourceToppings = parsed;
+                    }
+                }
+            } catch (e) {}
+            const toppingsToRender = sourceToppings.filter(t => allowedIds.includes(t.id) && t.status !== 'INACTIVE');
 
             if (config.hasTopping && toppingsToRender.length > 0) {
                 toppingsToRender.forEach(topping => {
@@ -893,10 +995,43 @@ function recalculateModalPrice() {
     if (modalTotalDisplay) {
         modalTotalDisplay.textContent = formatCurrency(totalPrice);
     }
+
+    // Cập nhật trạng thái nút thêm theo tồn kho
+    const stockInfo = (typeof getProductStockInfo === 'function')
+        ? getProductStockInfo(currentModalProduct.id)
+        : { isAvailable: true, stock: 20, status: 'ACTIVE' };
+    const selectedVariant = (config.isAccessory || config.isPackaged) ? getSelectedModalVariant() : null;
+    const isVariantOut = Boolean(selectedVariant && typeof selectedVariant.stock === 'number' && selectedVariant.stock <= 0);
+    const isTotalOut = !stockInfo.isAvailable || stockInfo.stock <= 0 || isVariantOut;
+
+    const submitBtn = document.getElementById("modalAddToCartBtn");
+    const addBtnText = document.getElementById("modalAddBtnText");
+    if (submitBtn) {
+        if (isTotalOut) {
+            submitBtn.disabled = true;
+            submitBtn.classList.add("disabled");
+            if (addBtnText) addBtnText.textContent = stockInfo.status === 'INACTIVE' ? "Ngừng kinh doanh" : "Tạm hết hàng";
+        } else {
+            submitBtn.disabled = false;
+            submitBtn.classList.remove("disabled");
+            if (addBtnText) addBtnText.textContent = editingCartItemId ? "Cập nhật giỏ hàng" : "Thêm vào giỏ hàng";
+        }
+    }
 }
 
 function handleModalAddToCart() {
     if (!currentModalProduct) return;
+
+    // Kiểm tra tồn kho trước khi thêm hoặc cập nhật
+    const stockInfo = (typeof getProductStockInfo === 'function')
+        ? getProductStockInfo(currentModalProduct.id)
+        : { isAvailable: true, stock: 20, status: 'ACTIVE' };
+    if (!stockInfo.isAvailable || stockInfo.stock <= 0) {
+        if (typeof showToast === 'function') {
+            showToast(stockInfo.status === 'INACTIVE' ? "Sản phẩm đã ngừng kinh doanh." : "Sản phẩm hiện đang tạm hết hàng.", "error");
+        }
+        return;
+    }
 
     const config = typeof getProductOptionsConfig === "function"
         ? getProductOptionsConfig(currentModalProduct)
@@ -912,6 +1047,12 @@ function handleModalAddToCart() {
     // Xử lý thêm vào giỏ cho Phụ kiện & Hàng đóng gói
     if (config.isAccessory || config.isPackaged) {
         const variant = getSelectedModalVariant() || (currentModalProduct.variants ? currentModalProduct.variants[0] : null);
+        if (variant && typeof variant.stock === 'number' && variant.stock <= 0) {
+            if (typeof showToast === 'function') {
+                showToast("Quy cách đã chọn tạm hết hàng.", "error");
+            }
+            return;
+        }
         const unitPrice = variant ? Number(variant.price) : Number(currentModalProduct.price);
         const capacityVal = variant ? variant.capacity : (currentModalProduct.specification || null);
         const colorVal = variant ? variant.color : null;
