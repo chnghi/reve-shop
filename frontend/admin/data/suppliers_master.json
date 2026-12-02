@@ -3,94 +3,402 @@
     "id": 1,
     "code": "SUP-COFFEE-01",
     "name": "Công ty Cổ phần Cà phê Cao nguyên Cầu Đất",
-    "short_name": "Cà Phê Cầu Đất",
     "contact_name": "Đầu mối demo 1",
     "phone": "",
     "email": "supplier1@example.com",
     "address": "",
-    "tax_id": "5801234567",
-    "category": "Cà phê hạt & Rang xay",
-    "payment_terms": "Công nợ 30 ngày (Net 30)",
-    "credit_limit": 500000000,
-    "otif_rate": 98.5,
-    "defect_rate": 0.0,
-    "certs": "HACCP, ISO 22000, VietGAP",
-    "contract_date": "2024-01-15",
     "is_active": true,
-    "note": "Đối tác cung ứng cà phê hạt chủ lực cho toàn chuỗi Rêve từ ngày đầu thành lập.",
+    "created_at": "2026-11-26T02:07:02.880402+07:00",
+    "updated_at": "2026-11-26T02:07:02.880402+07:00",
     "items_supplied": [
-      {
-        "material_code": "RAW-COF-ROB",
-        "material_name": "Cà phê hạt Robusta Honey (kg)",
-        "packaging_spec": "Bao 25kg (Bảo quản van một chiều)",
-        "purchase_unit": "Bao",
-        "conversion_factor": 25,
-        "base_unit": "kg",
-        "current_price": 3625000,
-        "equivalent_price_per_base": 145000,
-        "effective_date": "2026-01-01",
-        "last_purchase_price": 145000,
-        "supply_status": "Đang cung ứng",
-        "price_history": [
-          {
-            "effective_date": "2025-01-01",
-            "unit_price": 138000,
-            "note": "Hợp đồng nguyên tắc niên độ 2025"
-          },
-          {
-            "effective_date": "2026-01-01",
-            "unit_price": 145000,
-            "note": "Điều chỉnh theo biến động giá cà phê nhân xô thế giới"
-          }
-        ]
-      },
       {
         "material_code": "RAW-COF-ARA",
         "material_name": "Cà phê hạt Arabica Cầu Đất (kg)",
-        "packaging_spec": "Bao 20kg (Hút chân không màng nhôm)",
-        "purchase_unit": "Bao",
-        "conversion_factor": 20,
-        "base_unit": "kg",
-        "current_price": 4400000,
-        "equivalent_price_per_base": 220000,
-        "effective_date": "2026-01-01",
-        "last_purchase_price": 220000,
-        "supply_status": "Đang cung ứng",
+        "base_unit": "g",
+        "purchase_unit": "unit",
+        "conversion_factor": 1.0,
+        "packaging_spec": "unit = 1.0000 g",
+        "current_price": 280.0,
+        "equivalent_price_per_base": 280.0,
+        "effective_date": "2026-11-25",
         "price_history": [
           {
-            "effective_date": "2025-01-01",
-            "unit_price": 210000,
-            "note": "Hợp đồng cung ứng niên độ 2025"
-          },
-          {
-            "effective_date": "2026-01-01",
-            "unit_price": 220000,
-            "note": "Arabica Cầu Đất chế biến ướt cao cấp"
+            "effective_date": "2026-11-25",
+            "unit_price": 280.0
           }
         ]
       },
       {
-        "material_code": "RAW-COF-TRD",
-        "material_name": "Cà phê bột Phin Truyền Thống (kg)",
-        "packaging_spec": "Thùng 20 túi 1kg",
-        "purchase_unit": "Thùng",
-        "conversion_factor": 20,
-        "base_unit": "kg",
-        "current_price": 3200000,
-        "equivalent_price_per_base": 160000,
-        "effective_date": "2026-01-01",
-        "last_purchase_price": 160000,
-        "supply_status": "Đang cung ứng",
+        "material_code": "RAW-COF-ROB",
+        "material_name": "Cà phê hạt Robusta Buôn Ma Thuột (kg)",
+        "base_unit": "g",
+        "purchase_unit": "unit",
+        "conversion_factor": 1.0,
+        "packaging_spec": "unit = 1.0000 g",
+        "current_price": 180.0,
+        "equivalent_price_per_base": 180.0,
+        "effective_date": "2026-11-25",
         "price_history": [
           {
-            "effective_date": "2025-01-01",
-            "unit_price": 155000,
-            "note": "Đơn giá hợp đồng 2025"
-          },
+            "effective_date": "2026-11-25",
+            "unit_price": 180.0
+          }
+        ]
+      },
+      {
+        "material_code": "RAW-TEA-GRN",
+        "material_name": "Trà Xanh Cổ Thụ Hà Giang (kg)",
+        "base_unit": "g",
+        "purchase_unit": "unit",
+        "conversion_factor": 1.0,
+        "packaging_spec": "unit = 1.0000 g",
+        "current_price": 450.0,
+        "equivalent_price_per_base": 450.0,
+        "effective_date": "2026-11-25",
+        "price_history": [
           {
-            "effective_date": "2026-01-01",
-            "unit_price": 160000,
-            "note": "Tối ưu tỷ lệ blend Arabica/Robusta"
+            "effective_date": "2026-11-25",
+            "unit_price": 450.0
+          }
+        ]
+      },
+      {
+        "material_code": "RAW-TEA-OOL",
+        "material_name": "Trà Ô Long Bảo Lộc (kg)",
+        "base_unit": "g",
+        "purchase_unit": "unit",
+        "conversion_factor": 1.0,
+        "packaging_spec": "unit = 1.0000 g",
+        "current_price": 380.0,
+        "equivalent_price_per_base": 380.0,
+        "effective_date": "2026-11-25",
+        "price_history": [
+          {
+            "effective_date": "2026-11-25",
+            "unit_price": 380.0
+          }
+        ]
+      },
+      {
+        "material_code": "RAW-DAI-MILK",
+        "material_name": "Sữa tươi thanh trùng Dalat Milk (lit)",
+        "base_unit": "ml",
+        "purchase_unit": "unit",
+        "conversion_factor": 1.0,
+        "packaging_spec": "unit = 1.0000 ml",
+        "current_price": 38.0,
+        "equivalent_price_per_base": 38.0,
+        "effective_date": "2026-11-25",
+        "price_history": [
+          {
+            "effective_date": "2026-11-25",
+            "unit_price": 38.0
+          }
+        ]
+      },
+      {
+        "material_code": "RAW-DAI-COND",
+        "material_name": "Sữa đặc có đường (lon 380g)",
+        "base_unit": "g",
+        "purchase_unit": "unit",
+        "conversion_factor": 1.0,
+        "packaging_spec": "unit = 1.0000 g",
+        "current_price": 58.0,
+        "equivalent_price_per_base": 58.0,
+        "effective_date": "2026-11-25",
+        "price_history": [
+          {
+            "effective_date": "2026-11-25",
+            "unit_price": 58.0
+          }
+        ]
+      },
+      {
+        "material_code": "RAW-SYR-PCH",
+        "material_name": "Siro Đào Monin (chai 700ml)",
+        "base_unit": "ml",
+        "purchase_unit": "unit",
+        "conversion_factor": 1.0,
+        "packaging_spec": "unit = 1.0000 ml",
+        "current_price": 280.0,
+        "equivalent_price_per_base": 280.0,
+        "effective_date": "2026-11-25",
+        "price_history": [
+          {
+            "effective_date": "2026-11-25",
+            "unit_price": 280.0
+          }
+        ]
+      },
+      {
+        "material_code": "RAW-SYR-LIC",
+        "material_name": "Siro Vải Monin (chai 700ml)",
+        "base_unit": "ml",
+        "purchase_unit": "unit",
+        "conversion_factor": 1.0,
+        "packaging_spec": "unit = 1.0000 ml",
+        "current_price": 280.0,
+        "equivalent_price_per_base": 280.0,
+        "effective_date": "2026-11-25",
+        "price_history": [
+          {
+            "effective_date": "2026-11-25",
+            "unit_price": 280.0
+          }
+        ]
+      },
+      {
+        "material_code": "RAW-TOP-BOBA",
+        "material_name": "Trân châu đen hoàng kim (kg)",
+        "base_unit": "g",
+        "purchase_unit": "unit",
+        "conversion_factor": 1.0,
+        "packaging_spec": "unit = 1.0000 g",
+        "current_price": 65.0,
+        "equivalent_price_per_base": 65.0,
+        "effective_date": "2026-11-25",
+        "price_history": [
+          {
+            "effective_date": "2026-11-25",
+            "unit_price": 65.0
+          }
+        ]
+      },
+      {
+        "material_code": "RAW-TOP-JELL",
+        "material_name": "Thạch củ năng / Nha đam (kg)",
+        "base_unit": "g",
+        "purchase_unit": "unit",
+        "conversion_factor": 1.0,
+        "packaging_spec": "unit = 1.0000 g",
+        "current_price": 75.0,
+        "equivalent_price_per_base": 75.0,
+        "effective_date": "2026-11-25",
+        "price_history": [
+          {
+            "effective_date": "2026-11-25",
+            "unit_price": 75.0
+          }
+        ]
+      },
+      {
+        "material_code": "PKG-CUP-16OZ",
+        "material_name": "Ly nhựa PP Rêve 16oz (cái)",
+        "base_unit": "cai",
+        "purchase_unit": "unit",
+        "conversion_factor": 1.0,
+        "packaging_spec": "unit = 1.0000 cai",
+        "current_price": 850.0,
+        "equivalent_price_per_base": 850.0,
+        "effective_date": "2026-11-25",
+        "price_history": [
+          {
+            "effective_date": "2026-11-25",
+            "unit_price": 850.0
+          }
+        ]
+      },
+      {
+        "material_code": "PKG-CUP-22OZ",
+        "material_name": "Ly nhựa PP Rêve 22oz (cái)",
+        "base_unit": "cai",
+        "purchase_unit": "unit",
+        "conversion_factor": 1.0,
+        "packaging_spec": "unit = 1.0000 cai",
+        "current_price": 980.0,
+        "equivalent_price_per_base": 980.0,
+        "effective_date": "2026-11-25",
+        "price_history": [
+          {
+            "effective_date": "2026-11-25",
+            "unit_price": 980.0
+          }
+        ]
+      },
+      {
+        "material_code": "PKG-CUP-HOT",
+        "material_name": "Ly giấy giữ nhiệt Rêve 12oz (cái)",
+        "base_unit": "cai",
+        "purchase_unit": "unit",
+        "conversion_factor": 1.0,
+        "packaging_spec": "unit = 1.0000 cai",
+        "current_price": 1150.0,
+        "equivalent_price_per_base": 1150.0,
+        "effective_date": "2026-11-25",
+        "price_history": [
+          {
+            "effective_date": "2026-11-25",
+            "unit_price": 1150.0
+          }
+        ]
+      },
+      {
+        "material_code": "PKG-STRAW",
+        "material_name": "Ống hút bã mía sinh học (cái)",
+        "base_unit": "cai",
+        "purchase_unit": "unit",
+        "conversion_factor": 1.0,
+        "packaging_spec": "unit = 1.0000 cai",
+        "current_price": 220.0,
+        "equivalent_price_per_base": 220.0,
+        "effective_date": "2026-11-25",
+        "price_history": [
+          {
+            "effective_date": "2026-11-25",
+            "unit_price": 220.0
+          }
+        ]
+      },
+      {
+        "material_code": "PKG-LID",
+        "material_name": "Nắp ly chịu nhiệt Rêve (cái)",
+        "base_unit": "cai",
+        "purchase_unit": "unit",
+        "conversion_factor": 1.0,
+        "packaging_spec": "unit = 1.0000 cai",
+        "current_price": 320.0,
+        "equivalent_price_per_base": 320.0,
+        "effective_date": "2026-11-25",
+        "price_history": [
+          {
+            "effective_date": "2026-11-25",
+            "unit_price": 320.0
+          }
+        ]
+      },
+      {
+        "material_code": "BAK-CROISSANT",
+        "material_name": "Bánh Sừng Bò Nướng Bơ Pháp (cái)",
+        "base_unit": "cai",
+        "purchase_unit": "unit",
+        "conversion_factor": 1.0,
+        "packaging_spec": "unit = 1.0000 cai",
+        "current_price": 14000.0,
+        "equivalent_price_per_base": 14000.0,
+        "effective_date": "2026-11-25",
+        "price_history": [
+          {
+            "effective_date": "2026-11-25",
+            "unit_price": 14000.0
+          }
+        ]
+      },
+      {
+        "material_code": "BAK-TART",
+        "material_name": "Bánh Tart Trứng Nướng Phô Mai (cái)",
+        "base_unit": "cai",
+        "purchase_unit": "unit",
+        "conversion_factor": 1.0,
+        "packaging_spec": "unit = 1.0000 cai",
+        "current_price": 12000.0,
+        "equivalent_price_per_base": 12000.0,
+        "effective_date": "2026-11-25",
+        "price_history": [
+          {
+            "effective_date": "2026-11-25",
+            "unit_price": 12000.0
+          }
+        ]
+      },
+      {
+        "material_code": "ACC-INOX-CRM",
+        "material_name": "Bình Rêve Inox 500ml Kem Ngà",
+        "base_unit": "cai",
+        "purchase_unit": "unit",
+        "conversion_factor": 1.0,
+        "packaging_spec": "unit = 1.0000 cai",
+        "current_price": 110000.0,
+        "equivalent_price_per_base": 110000.0,
+        "effective_date": "2026-11-25",
+        "price_history": [
+          {
+            "effective_date": "2026-11-25",
+            "unit_price": 110000.0
+          }
+        ]
+      },
+      {
+        "material_code": "ACC-INOX-RED",
+        "material_name": "Bình Rêve Inox 500ml Đỏ Đô",
+        "base_unit": "cai",
+        "purchase_unit": "unit",
+        "conversion_factor": 1.0,
+        "packaging_spec": "unit = 1.0000 cai",
+        "current_price": 115000.0,
+        "equivalent_price_per_base": 115000.0,
+        "effective_date": "2026-11-25",
+        "price_history": [
+          {
+            "effective_date": "2026-11-25",
+            "unit_price": 115000.0
+          }
+        ]
+      },
+      {
+        "material_code": "ACC-THERM-RED",
+        "material_name": "Bình Rêve Giữ Nhiệt Cao Cấp 600ml",
+        "base_unit": "cai",
+        "purchase_unit": "unit",
+        "conversion_factor": 1.0,
+        "packaging_spec": "unit = 1.0000 cai",
+        "current_price": 140000.0,
+        "equivalent_price_per_base": 140000.0,
+        "effective_date": "2026-11-25",
+        "price_history": [
+          {
+            "effective_date": "2026-11-25",
+            "unit_price": 140000.0
+          }
+        ]
+      },
+      {
+        "material_code": "ACC-MUG-WHT",
+        "material_name": "Ly Sứ Men Mờ Rêve Winter 400ml",
+        "base_unit": "cai",
+        "purchase_unit": "unit",
+        "conversion_factor": 1.0,
+        "packaging_spec": "unit = 1.0000 cai",
+        "current_price": 105000.0,
+        "equivalent_price_per_base": 105000.0,
+        "effective_date": "2026-11-25",
+        "price_history": [
+          {
+            "effective_date": "2026-11-25",
+            "unit_price": 105000.0
+          }
+        ]
+      },
+      {
+        "material_code": "ACC-TOTE-NAT",
+        "material_name": "Túi Canvas Rêve Signature Mộc",
+        "base_unit": "cai",
+        "purchase_unit": "unit",
+        "conversion_factor": 1.0,
+        "packaging_spec": "unit = 1.0000 cai",
+        "current_price": 55000.0,
+        "equivalent_price_per_base": 55000.0,
+        "effective_date": "2026-11-25",
+        "price_history": [
+          {
+            "effective_date": "2026-11-25",
+            "unit_price": 55000.0
+          }
+        ]
+      },
+      {
+        "material_code": "PKG-BEANS-250G",
+        "material_name": "Cà phê hạt Arabica Cầu Đất túi 250g",
+        "base_unit": "goi",
+        "purchase_unit": "unit",
+        "conversion_factor": 1.0,
+        "packaging_spec": "unit = 1.0000 goi",
+        "current_price": 78000.0,
+        "equivalent_price_per_base": 78000.0,
+        "effective_date": "2026-11-25",
+        "price_history": [
+          {
+            "effective_date": "2026-11-25",
+            "unit_price": 78000.0
           }
         ]
       }
@@ -98,477 +406,41 @@
   },
   {
     "id": 2,
-    "code": "SUP-TEA-02",
-    "name": "Công ty Cổ phần Chè Shan Tuyết Cổ Thụ Hà Giang",
-    "short_name": "Trà Shan Tuyết Hà Giang",
+    "code": "SUP-TEA-01",
+    "name": "Hợp tác xã Chè Shan Tuyết Hà Giang",
     "contact_name": "Đầu mối demo 2",
     "phone": "",
     "email": "supplier2@example.com",
     "address": "",
-    "tax_id": "5100987654",
-    "category": "Trà đặc sản & Matcha",
-    "payment_terms": "Chuyển khoản T/T 15 ngày",
-    "credit_limit": 300000000,
-    "otif_rate": 97.8,
-    "defect_rate": 0.0,
-    "certs": "Hữu cơ USDA Organic, OCOP 5 Sao, VietGAP",
-    "contract_date": "2024-03-01",
     "is_active": true,
-    "note": "Cung ứng độc quyền trà búp mộc cổ thụ và bột Matcha hữu cơ vụ xuân cho Rêve.",
-    "items_supplied": [
-      {
-        "material_code": "RAW-TEA-OOL",
-        "material_name": "Trà Oolong Cao Sơn Thượng Hạng (kg)",
-        "packaging_spec": "Thùng 10kg (Túi thiếc hút chân không)",
-        "purchase_unit": "Thùng",
-        "conversion_factor": 10,
-        "base_unit": "kg",
-        "current_price": 3500000,
-        "equivalent_price_per_base": 350000,
-        "effective_date": "2026-01-01",
-        "last_purchase_price": 350000,
-        "supply_status": "Đang cung ứng",
-        "price_history": [
-          {
-            "effective_date": "2025-03-01",
-            "unit_price": 340000,
-            "note": "Hợp đồng thử nghiệm 2025"
-          },
-          {
-            "effective_date": "2026-01-01",
-            "unit_price": 350000,
-            "note": "Thu hoạch vụ xuân đạt chuẩn OCOP"
-          }
-        ]
-      },
-      {
-        "material_code": "RAW-TEA-JAS",
-        "material_name": "Trà Lài Tươi Thượng Hạng (kg)",
-        "packaging_spec": "Bao 10kg",
-        "purchase_unit": "Bao",
-        "conversion_factor": 10,
-        "base_unit": "kg",
-        "current_price": 2800000,
-        "equivalent_price_per_base": 280000,
-        "effective_date": "2026-01-01",
-        "last_purchase_price": 280000,
-        "supply_status": "Đang cung ứng",
-        "price_history": [
-          {
-            "effective_date": "2025-03-01",
-            "unit_price": 270000,
-            "note": "Đơn giá năm 2025"
-          },
-          {
-            "effective_date": "2026-01-01",
-            "unit_price": 280000,
-            "note": "Hoa lài ướp tươi tự nhiên"
-          }
-        ]
-      },
-      {
-        "material_code": "RAW-MATCHA-UJI",
-        "material_name": "Bột Matcha Shan Tuyết Nguyên Chất (kg)",
-        "packaging_spec": "Hộp thiếc 1kg (Thùng 10 hộp)",
-        "purchase_unit": "Thùng",
-        "conversion_factor": 10,
-        "base_unit": "kg",
-        "current_price": 8500000,
-        "equivalent_price_per_base": 850000,
-        "effective_date": "2026-01-01",
-        "last_purchase_price": 850000,
-        "supply_status": "Đang cung ứng",
-        "price_history": [
-          {
-            "effective_date": "2025-06-01",
-            "unit_price": 820000,
-            "note": "Mẻ thử nghiệm công nghệ nghiền cối đá"
-          },
-          {
-            "effective_date": "2026-01-01",
-            "unit_price": 850000,
-            "note": "Đạt chuẩn hữu cơ quốc tế"
-          }
-        ]
-      }
-    ]
+    "created_at": "2026-11-26T02:07:02.880402+07:00",
+    "updated_at": "2026-11-26T02:07:02.880402+07:00",
+    "items_supplied": []
   },
   {
     "id": 3,
-    "code": "SUP-MILK-03",
-    "name": "Công ty Cổ phần Sữa Dalat Milk",
-    "short_name": "Sữa Tươi Dalat Milk",
+    "code": "SUP-DAIRY-01",
+    "name": "Công ty TNHH Sữa Tươi Thanh Trùng Dalat Milk",
     "contact_name": "Đầu mối demo 3",
     "phone": "",
     "email": "supplier3@example.com",
     "address": "",
-    "tax_id": "5800456789",
-    "category": "Sữa tươi & Sữa đặc",
-    "payment_terms": "Gối đầu tuần (Weekly Settlement)",
-    "credit_limit": 400000000,
-    "otif_rate": 99.2,
-    "defect_rate": 0.0,
-    "certs": "HACCP, FSSC 22000, Halal",
-    "contract_date": "2024-02-10",
     "is_active": true,
-    "note": "Cung ứng sữa tươi thanh trùng vận chuyển lạnh hàng ngày cho 6 chi nhánh.",
-    "items_supplied": [
-      {
-        "material_code": "RAW-MLK-PAS",
-        "material_name": "Sữa tươi thanh trùng không đường (Lít)",
-        "packaging_spec": "Thùng 12 chai 950ml",
-        "purchase_unit": "Thùng",
-        "conversion_factor": 11.4,
-        "base_unit": "lít",
-        "current_price": 387600,
-        "equivalent_price_per_base": 34000,
-        "effective_date": "2026-01-01",
-        "last_purchase_price": 34000,
-        "supply_status": "Đang cung ứng",
-        "price_history": [
-          {
-            "effective_date": "2025-01-01",
-            "unit_price": 33000,
-            "note": "Hợp đồng sữa tươi năm 2025"
-          },
-          {
-            "effective_date": "2026-01-01",
-            "unit_price": 34000,
-            "note": "Hợp đồng chuỗi cung ứng lạnh 2-4 độ C"
-          }
-        ]
-      },
-      {
-        "material_code": "RAW-MLK-CND",
-        "material_name": "Sữa đặc có đường pha chế (kg)",
-        "packaging_spec": "Thùng 24 lon 380g",
-        "purchase_unit": "Thùng",
-        "conversion_factor": 9.12,
-        "base_unit": "kg",
-        "current_price": 501600,
-        "equivalent_price_per_base": 55000,
-        "effective_date": "2026-01-01",
-        "last_purchase_price": 55000,
-        "supply_status": "Đang cung ứng",
-        "price_history": [
-          {
-            "effective_date": "2025-01-01",
-            "unit_price": 52000,
-            "note": "Giá nhập 2025"
-          },
-          {
-            "effective_date": "2026-01-01",
-            "unit_price": 55000,
-            "note": "Đơn giá 2026"
-          }
-        ]
-      },
-      {
-        "material_code": "RAW-CRM-WHP",
-        "material_name": "Kem béo thực vật Whipping Cream (Hộp 1L)",
-        "packaging_spec": "Thùng 12 hộp 1L",
-        "purchase_unit": "Thùng",
-        "conversion_factor": 12,
-        "base_unit": "hộp",
-        "current_price": 816000,
-        "equivalent_price_per_base": 68000,
-        "effective_date": "2026-01-01",
-        "last_purchase_price": 68000,
-        "supply_status": "Đang cung ứng",
-        "price_history": [
-          {
-            "effective_date": "2025-01-01",
-            "unit_price": 65000,
-            "note": "Hợp đồng 2025"
-          },
-          {
-            "effective_date": "2026-01-01",
-            "unit_price": 68000,
-            "note": "Kem tươi tạo foam foam cheese"
-          }
-        ]
-      }
-    ]
+    "created_at": "2026-11-26T02:07:02.880402+07:00",
+    "updated_at": "2026-11-26T02:07:02.880402+07:00",
+    "items_supplied": []
   },
   {
     "id": 4,
-    "code": "SUP-PKG-04",
-    "name": "Công ty Cổ phần Sản xuất Bao Bì Xanh Việt Nam",
-    "short_name": "Bao Bì Xanh Sinh Học",
+    "code": "SUP-PACKAGING-01",
+    "name": "Công ty Bao bì Sinh học Thân thiện Môi trường Xanh",
     "contact_name": "Đầu mối demo 4",
     "phone": "",
     "email": "supplier4@example.com",
     "address": "",
-    "tax_id": "0312567890",
-    "category": "Bao bì & Ly nắp",
-    "payment_terms": "Công nợ 45 ngày (Net 45)",
-    "credit_limit": 350000000,
-    "otif_rate": 98.9,
-    "defect_rate": 0.0,
-    "certs": "ISO 9001:2015, TUV Rheinland Biodegradable, FDA",
-    "contract_date": "2024-01-20",
     "is_active": true,
-    "note": "Nhà máy sản xuất in ấn ly giấy, ly nhựa PP 2 lớp và ống hút sinh học in logo Rêve.",
-    "items_supplied": [
-      {
-        "material_code": "PKG-CUP-16OZ",
-        "material_name": "Ly nhựa PP Rêve 16oz (Size M)",
-        "packaging_spec": "Thùng 1000 cái (20 cây x 50 cái)",
-        "purchase_unit": "Thùng",
-        "conversion_factor": 1000,
-        "base_unit": "cái",
-        "current_price": 650000,
-        "equivalent_price_per_base": 650,
-        "effective_date": "2026-01-01",
-        "last_purchase_price": 650,
-        "supply_status": "Đang cung ứng",
-        "price_history": [
-          {
-            "effective_date": "2025-01-01",
-            "unit_price": 620,
-            "note": "Đơn hàng in ấn 500.000 cái"
-          },
-          {
-            "effective_date": "2026-01-01",
-            "unit_price": 650,
-            "note": "In 3 màu nhận diện thương hiệu Rêve mới"
-          }
-        ]
-      },
-      {
-        "material_code": "PKG-CUP-22OZ",
-        "material_name": "Ly nhựa PP Rêve 22oz (Size L)",
-        "packaging_spec": "Thùng 1000 cái (20 cây x 50 cái)",
-        "purchase_unit": "Thùng",
-        "conversion_factor": 1000,
-        "base_unit": "cái",
-        "current_price": 750000,
-        "equivalent_price_per_base": 750,
-        "effective_date": "2026-01-01",
-        "last_purchase_price": 750,
-        "supply_status": "Đang cung ứng",
-        "price_history": [
-          {
-            "effective_date": "2025-01-01",
-            "unit_price": 720,
-            "note": "Lô sản xuất 2025"
-          },
-          {
-            "effective_date": "2026-01-01",
-            "unit_price": 750,
-            "note": "Ly PP chịu nhiệt tráng màng mờ"
-          }
-        ]
-      },
-      {
-        "material_code": "PKG-LID-DOM",
-        "material_name": "Nắp cầu / Nắp tim phi 90mm (cái)",
-        "packaging_spec": "Thùng 1000 cái",
-        "purchase_unit": "Thùng",
-        "conversion_factor": 1000,
-        "base_unit": "cái",
-        "current_price": 320000,
-        "equivalent_price_per_base": 320,
-        "effective_date": "2026-01-01",
-        "last_purchase_price": 320,
-        "supply_status": "Đang cung ứng",
-        "price_history": [
-          {
-            "effective_date": "2025-01-01",
-            "unit_price": 300,
-            "note": "Giá 2025"
-          },
-          {
-            "effective_date": "2026-01-01",
-            "unit_price": 320,
-            "note": "Nắp tim nút gài đỏ cao cấp"
-          }
-        ]
-      },
-      {
-        "material_code": "PKG-STR-BIO",
-        "material_name": "Ống hút giấy sinh học bọc màng (cái)",
-        "packaging_spec": "Thùng 5000 cái",
-        "purchase_unit": "Thùng",
-        "conversion_factor": 5000,
-        "base_unit": "cái",
-        "current_price": 900000,
-        "equivalent_price_per_base": 180,
-        "effective_date": "2026-01-01",
-        "last_purchase_price": 180,
-        "supply_status": "Đang cung ứng",
-        "price_history": [
-          {
-            "effective_date": "2025-01-01",
-            "unit_price": 190,
-            "note": "Đơn hàng số lượng lớn"
-          },
-          {
-            "effective_date": "2026-01-01",
-            "unit_price": 180,
-            "note": "Chiết khấu tăng sản lượng 5%"
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "id": 5,
-    "code": "SUP-SYRUP-05",
-    "name": "Công ty TNHH Thương mại Thực phẩm Tân Nhất Hương",
-    "short_name": "Nguyên Liệu Tân Nhất Hương",
-    "contact_name": "Đầu mối demo 5",
-    "phone": "",
-    "email": "supplier5@example.com",
-    "address": "",
-    "tax_id": "0304567812",
-    "category": "Syrup, Mứt & Topping",
-    "payment_terms": "Công nợ 30 ngày (Net 30)",
-    "credit_limit": 450000000,
-    "otif_rate": 97.4,
-    "defect_rate": 0.0,
-    "certs": "HACCP, ISO 22000, Halal",
-    "contract_date": "2024-02-15",
-    "is_active": true,
-    "note": "Tổng đại lý phân phối syrup Monin/Torani, Puree trái cây tươi và hạt sen/thạch nấu topping.",
-    "items_supplied": [
-      {
-        "material_code": "RAW-SYR-VAN",
-        "material_name": "Syrup Vani Pháp Chai 700ml (chai)",
-        "packaging_spec": "Thùng 6 chai thủy tinh 700ml",
-        "purchase_unit": "Thùng",
-        "conversion_factor": 6,
-        "base_unit": "chai",
-        "current_price": 1170000,
-        "equivalent_price_per_base": 195000,
-        "effective_date": "2026-01-01",
-        "last_purchase_price": 195000,
-        "supply_status": "Đang cung ứng",
-        "price_history": [
-          {
-            "effective_date": "2025-01-01",
-            "unit_price": 188000,
-            "note": "Nhập khẩu nguyên chai từ Pháp"
-          },
-          {
-            "effective_date": "2026-01-01",
-            "unit_price": 195000,
-            "note": "Điều chỉnh theo tỷ giá EUR/VND"
-          }
-        ]
-      },
-      {
-        "material_code": "RAW-PUR-MNG",
-        "material_name": "Puree Xoài Cát Chu Tươi Chai 1L (chai)",
-        "packaging_spec": "Thùng 6 chai 1L",
-        "purchase_unit": "Thùng",
-        "conversion_factor": 6,
-        "base_unit": "chai",
-        "current_price": 1080000,
-        "equivalent_price_per_base": 180000,
-        "effective_date": "2026-01-01",
-        "last_purchase_price": 180000,
-        "supply_status": "Đang cung ứng",
-        "price_history": [
-          {
-            "effective_date": "2025-06-01",
-            "unit_price": 175000,
-            "note": "Trái cây vụ hè"
-          },
-          {
-            "effective_date": "2026-01-01",
-            "unit_price": 180000,
-            "note": "Bảo quản cấp đông công nghệ cao"
-          }
-        ]
-      },
-      {
-        "material_code": "RAW-TOP-BOBA",
-        "material_name": "Trân châu hoàng kim Rêve (kg)",
-        "packaging_spec": "Thùng 12 gói 1kg",
-        "purchase_unit": "Thùng",
-        "conversion_factor": 12,
-        "base_unit": "kg",
-        "current_price": 456000,
-        "equivalent_price_per_base": 38000,
-        "effective_date": "2026-01-01",
-        "last_purchase_price": 38000,
-        "supply_status": "Đang cung ứng",
-        "price_history": [
-          {
-            "effective_date": "2025-01-01",
-            "unit_price": 36000,
-            "note": "Hợp đồng 2025"
-          },
-          {
-            "effective_date": "2026-01-01",
-            "unit_price": 38000,
-            "note": "Độ dẻo dai giữ ấm 8 tiếng"
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "id": 6,
-    "code": "SUP-EQ-06",
-    "name": "Công ty TNHH Thiết bị Đồ uống Epicure Vina",
-    "short_name": "Epicure Vina Thiết Bị",
-    "contact_name": "Đầu mối demo 6",
-    "phone": "",
-    "email": "supplier6@example.com",
-    "address": "",
-    "tax_id": "0313456789",
-    "category": "Máy móc & Thiết bị",
-    "payment_terms": "Thanh toán theo tiến độ hợp đồng (30-50-20)",
-    "credit_limit": 600000000,
-    "otif_rate": 96.5,
-    "defect_rate": 0.0,
-    "certs": "CE, NSF, Đại diện độc quyền La Marzocco tại VN",
-    "contract_date": "2024-01-10",
-    "is_active": true,
-    "note": "Cung cấp máy pha, máy xay cà phê chuyên nghiệp và gói bảo trì định kỳ 3 tháng/lần cho 6 chi nhánh.",
-    "items_supplied": [
-      {
-        "material_code": "EQ-EXP-MARZ",
-        "material_name": "Máy pha cà phê chuyên nghiệp La Marzocco Linea PB 2 Group",
-        "packaging_spec": "Kiện gỗ xuất xưởng (Ý)",
-        "purchase_unit": "Máy",
-        "conversion_factor": 1,
-        "base_unit": "máy",
-        "current_price": 245000000,
-        "equivalent_price_per_base": 245000000,
-        "effective_date": "2024-01-10",
-        "last_purchase_price": 245000000,
-        "supply_status": "Đang cung ứng",
-        "price_history": [
-          {
-            "effective_date": "2024-01-10",
-            "unit_price": 245000000,
-            "note": "Hợp đồng trang bị 6 máy cho 6 chi nhánh"
-          }
-        ]
-      },
-      {
-        "material_code": "EQ-GRD-MAHL",
-        "material_name": "Máy xay cà phê tự động Mahlkonig E65S",
-        "packaging_spec": "Thùng Carton nguyên đai nguyên kiện (Đức)",
-        "purchase_unit": "Máy",
-        "conversion_factor": 1,
-        "base_unit": "máy",
-        "current_price": 42000000,
-        "equivalent_price_per_base": 42000000,
-        "effective_date": "2024-01-10",
-        "last_purchase_price": 42000000,
-        "supply_status": "Đang cung ứng",
-        "price_history": [
-          {
-            "effective_date": "2024-01-10",
-            "unit_price": 42000000,
-            "note": "Hợp đồng trang bị cho chi nhánh"
-          }
-        ]
-      }
-    ]
+    "created_at": "2026-11-26T02:07:02.880402+07:00",
+    "updated_at": "2026-11-26T02:07:02.880402+07:00",
+    "items_supplied": []
   }
 ]

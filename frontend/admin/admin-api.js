@@ -48,41 +48,93 @@
 
     let _biMasterMemoryCache = null;
 
-    // Cơ chế phiên bản dữ liệu đồng bộ FE-DATA-SYNC (chỉ làm mới cache JSON cũ, bảo toàn đơn hàng/giỏ hàng/tài khoản)
-    const FE_DATA_SYNC_VERSION = '20261202_fe_data_sync_v2';
+    // Refresh only the packaged supplier catalog and matching packaged purchase orders.
+    const FE_DATA_SYNC_VERSION = '20261202_supplier_catalog_v3';
     const DATA_VERSION_KEY = 'reve_admin_data_version_v2';
-    (function ensureSyncedDataCacheVersion() {
-        try {
-            if (typeof localStorage === 'undefined') return;
-            if (localStorage.getItem(DATA_VERSION_KEY) === FE_DATA_SYNC_VERSION) return;
-            const syncableKeys = [
-                STORAGE_KEYS.CUSTOMERS,
-                STORAGE_KEYS.VOUCHERS,
-                STORAGE_KEYS.FLASH_SALES,
-                STORAGE_KEYS.LOYALTY_GIFTS,
-                STORAGE_KEYS.LOYALTY_CONFIG,
-                STORAGE_KEYS.LOYALTY_TRANSACTIONS,
-                STORAGE_KEYS.SUPPLIERS,
-                STORAGE_KEYS.EMPLOYEES,
-                STORAGE_KEYS.WORK_SHIFTS,
-                STORAGE_KEYS.ATTENDANCE,
-                STORAGE_KEYS.PRICING_BOOKS,
-                STORAGE_KEYS.PRICING_MATRIX,
-                STORAGE_KEYS.PRICING_HISTORY,
-                STORAGE_KEYS.INVENTORY,
-                STORAGE_KEYS.INVENTORY_BRANCH,
-                STORAGE_KEYS.PURCHASE_ORDERS,
-                STORAGE_KEYS.STOCK_TRANSFERS,
-                STORAGE_KEYS.STOCK_AUDITS,
-                STORAGE_KEYS.INVENTORY_BATCHES,
-                STORAGE_KEYS.RECIPES,
-                STORAGE_KEYS.COSTS_MASTER,
-                STORAGE_KEYS.BI_REPORTS_MASTER
-            ];
-            syncableKeys.forEach(k => localStorage.removeItem(k));
-            localStorage.setItem(DATA_VERSION_KEY, FE_DATA_SYNC_VERSION);
-        } catch (_) { }
-    })();
+    const SUPPLIER_SYNC_BACKUP_KEY = 'reve_admin_supplier_sync_backup_v3';
+    const KNOWN_SUPPLIER_SNAPSHOTS = new Set(["018e4c6865d5c9353406dd02ac1ece05134d4fbcd009f972bb8ffa69fa71de00","4f857b733a83af5d2e84e02884a24313bc3f085bd0ff7cb865543fc3370aa1bb","442fa14dfdb0aa7688aba0f14b06765975b0f5bd7ae3fe3bf9c28de34648a81f","4e5437a6dcc5de96515f8ba0299fe8a402ac2e6981ac2a174971bbbc892035c1","005cbcd5d0e3deab1f4aae356cf69b9519b4dcdc9f698e1542ce1791ca483353","93ec3432a8182501b49f5cc3cfabfe437a1a78cf56bd5859b53a2801490921bd","1c50d9c6a004794d5a231e7acdf0a2d7d39fc5fb7c3eee2dc3818d150b1eb608","a4f6ea9ab102cbeeb484bc9cd9723cc4ebd453ce7866e15c885332f7221c80ea","8d2e4f5b0cc6ba71d3210612b67a6ebb90f576a0f0c4871b7af8ee706a00b169","2f230f2e7d6bbce02e50efd5f15ee3ea8acf73736001ee377be9e6c3a6ae1eec"]);
+    const KNOWN_PO_SNAPSHOTS = new Set(["0e529a0e4e9335e2e0225d54809a1e691c199c6c8fda627b6b0747b77a3fd5e5","5cc228bdd959cfad209ceb9cde773287bb7c6bce6bad5ffc922bb268b041e0ac","de01c66b289f461c01881af16072860aa00da9129bca3d8fa4de6aef2d59a226","f8f42f63fdfe4d1c48c2b285be99bbd45048a96ba7dab02bd143e90808d277db","c2bc5a20a5f86522388e4603d776375d34147174e9dff0892da7125822da36fa","a9b64ea3a69faff2e21a8f420107811a36ccea3534974298f869c3509a9faf53","3937a4c04155548d3124a9276449e36a45aa050038d8d6e5b3a369dccff18eb6","52dadc3485eddcbd15ae5d6743c4c62b66bfbe53c7af84fd84aca675143fb496","c55017dc28805ff21a531e8f3a6687f6ee1c4bb9fac394104e0e4064f08d078f","002f2b1e0d8c5b50b09206725a42c31756f314f04258a1387606a0b463de2415","2142bdd3100b76484efbfb8880d7aecfb7d0b7fe2f16fabde5e04de7c7f9baf0","4c96f78e920451faa92b01af097c62b6ca7e64c6294c78089f7bf41572f6e7bc","792f81a392bf41de502105f28bbf9f000e0080438f23685fc7a7f0bc3ac7cf1e","bd7d42f036216f30e607c52c837ff4d8500dbb9de7299944364c1b6613874e70","9843b796603913cd42ae641133a2f3f652f0f7e0c67a2cf8b665cd91babdcfee","dd54cd4053b7c6ee3aec2a22bdd463e339631c244c97913140e22450013b90da","f692227dd4fcf6282c403ae76bb916bb73db4a952f086354e175ad7a7343de89","98002b84b10c3ae7525c86cbe24d2ce23de8b5881d822da68cd3a7bff576cbfe","6143bafe60dc17d7f96a39e1cc48e7581a764e97a31dcc89efc43dddbcb2a390","841777bc3c31fe148c0463bca945cfcf12e9eb7d11a9c488440c00dd6252084b","99725ad7b29da4a7ec29999ca5453521b4211cb761e1fbfa1fb1f8ba9f666e65","89e2ca0b24bf03f74f891496033f106fbb7609926fea15381b6a54627440eabe","3dd0d69204509b85926b2000a5580c8292ec706a5775f83c3b3508ce476431e3","45c0f1a7fa6e07c9614be720191e3a713a24beb4c696a9a9b3211122ac2852fb","7957fca808c582453d4533ea1bd3fd139887b1988493859a62edb6da2c37feba","7f3012ea353e4e1fc93b635b4a6d417c7a4233dd8ddea1d1a6e5116c77ebedf8","7c632ad512ce19284564bb5a57f0beaab061e39e712de327e24e3f0e9a9b1b79","fb97d5c6ce37e6f51c3f62b4b0210f7c3aa0cc9392128f3dae2b3ff1d7844d3c","1c4d45c986cbdb077ebcb7c9d6b946ffef25ae74d419960a753c2e20f9f462db","980f89b70f7f4b0c5824b4a7f2def7904d9c0d886e32fcf814e7295ce2aad4cb","ac5bf0393776cea095190b108b7f9d0469eeac2279afea6659e919630fdd1c64","e8a2a7ec541cea103723876f67cec1fa13bbca0052cb0184c9a209bfb2d20354","32d79196678abb13335001675e5255ccc0f055aee2d6b6f4a69c95b2e273edac","a488b7672c8b4be92683c5edb4fe413614d0189dba98866a79554cc06fcedb9e","0499347c3a8bc219bfe7161fc21241bd11c8c37f90c5e0ae2713fd5e7599ab0c","38c61270d32b0d002731ce00f6c7ce2b88ccba277194f31a5f841a0e1d16d3c8","ae571a7b2a1e40e99b35b0522f1b652a9e97254f8922df0906d9a05b1d371c9e","5c87d073046ecc8d4e3368a0f794aff0a31db339f24c1160d9f872f5421bb182","d072722c0b7f1a55059c11f72035a3662ca31efdc151c26ebfe9d92dab1ba2c2","eb922a98a7b7841e1feeacfbc586badd3556522eafc91daa0ca3c446994d5c01","ab28475bc3a0fbbf1e00bcba48182a19eca8e73286b4b17fe6bfe24949180544","a355197721ef2b4025375546bc2bd18f65067c068ebebf129b5f4c0bb0fa24a8","2e46629179c73a1a5fb768f082421357d6742a5d55850ad7f8e854a8d35261b9","51d8ca5ab0af109853b72cf5f65e4157944920d572a9706fd749a7ea37d7106d","524bcda8286eb050bd68c3748afb9365d0d3f38329a61cfa1b8768ef8eb410bb","bca922b41c93fadb10fdb7c56e53bf846587f9ca624e5cc4fd05d75a25e75047","d38167ee5bba0aaf804e4b0024f2cdb14dac7a81c328439cdf704ca0b4af7c0a","9c28f126b81eee6ea4be3bc48149c8e061a8088843b569e28496b372403c3a33","a7ca5327b6ce9cf51738727162e5980e9afd58ce3765fbf83e978f744743429e","99a8f6fe5a6fbe3d98185b66b4985dc99999487f3a1204c763fdda724655d1b8","38d33089d0c21c1e5e198ee3090dc28f78887292d3183c9d5ea8cc0793e29fba","708def0931feed22ae1952dc5f3f530a0acef92507aaf7804ebb3728ee389c32","c44d47233d87507f9a0735a9dbcfbf6796bdc83fac525ed0b919a25b9d4ed2c8","e1ae7bd6f6a4ff0f66fedbcd167ee1bd83e5d225830accc042e6238a9c0af07b","7e74357e0ca668848728cea17165a2a64ecc405d86ea4ba0c2ab5962b6520440","aa3eedc9d30ea9af70aea9771c62289e7ff6028bf76e2a30acc5ee247a7b6a0e","d0c99a49293fe325e68c5aa070d65bc9261ebd168b0f5ebc39b2e81936e6a2cc","8877008316a947f420e614bfd946ec8d6e75609c83cf827f5acdcb0021cd1e57","42462903cf42c8976b7e02ed758f3d334560b6b1563506263b17479700cdc477","7351c5ab45972ebae73d62e29430ba29c9b8e7226881b991b7a855c0983f5994"]);
+    const KNOWN_CONTACT_VALUES = new Set(["fdcf66baac1cc6ab6c131a10ef47a7440bf3a66d722992d9f28158ad458cc871","dcb6e2adc4fb335166ece740c5f32b1c9ece349ad93d8deeafa77f9474e6dfa8","4d32b0688c3abb5817e1ae7f1037a78b62f4a6abf2992a118d8966c03019f4a3","cb0370439727036f395d81a64bfe8027767ee16e87f9a66bf074806e89aa5006","563177a5bcb26898b67ea09e1c15bd17389f3c4ef106d9e2b2322b7c0067d214","d175dd18882797b30a547f9d622cace677cde1cf2c66d72b6af5c8ff4811b790","eca57dbc09b3630530cca710631cc4328c5aa374625595f1233442a30c4e7f6d","517b3301aefe71daf3ad0bab19f49192ae80a78ee9bb941ca103b88ca884dea2","bfd985e74ee47b299bb6e483e961179aceef503d9b8546dffea3a74a7a0361df","09337cfbb4c1b6446b049e903b1e0b2059a47b86ecb3ae898fb00a460a9db56a","5998aa95b9343881fb85a1f9609553ec1a67adeb4bb61b4ead2c117c31400c08","93a532309836c650ff9bc4fee0e642c9143f7f1f9f156cc2d99456452a8504df","67f4c33012c4885b628b951bdd7186ab378e5d36625243b6707dd33f06edf748","3fb81beed40198895c4f1ee1e7a8e6aefa3ac08e3560b2c5022c45dc8d2adb67","1f00b82fecb058a3a27ee170ce0d354e55976e33c52359d01982f896dac1a845","e528a4dcf790a391c0449c31acaebda067dfec4044bd149066592e682f5a6d8a","2fac5a341e09fba6093402185f03541356b8aae43d3573bc06b7596bf487c46c","1de9e43dc0842bb524d018891add1254eb6c73961227bade04b8f83e8bbdf616","211f9bef13f7d7ed01f235748b09d440a1d114559443f604c0c19a1fe4236369","b4e7d92ed75846a556e2c16cef1620b4089f00c3f07feada7f0b6ff22e2cb83f","babe055c047f89aafd3ff54276916884bdea78e631c0ae238d86fcfbd671df78","11d1619bda684f7598c05d0024d116e05dd55cddf7f798ccb719a1daf55ff69e","dbf09601d12c154a01659f2c8f8bbdfde241b5de4c62d93d92d04493a928d73c","89c204547465aeba1b977f8dc830ccce94ec2460d35189747166e6ea96207671","2e08b31602faacc0a8ce5a378d1a004473316ad2a74954b06b285719cb662f49","52ad4f185a8e18b6c16371a08c7e67d50353dde8e3609ca2fbe41480891c2653","9b6ede69028708ae73174a67567ff136861ae4b08e6a70dfab648c7f18bff6e2","32786bd09425d86c0bfd102122d8abc88d0f50f305ab0eea5e0e28c8ccd67e07","c97a3c8ba18d606fe2d1aa1d69a7d75f227f5e1e5ba41c251783edc2339a3bef","048c0b0453b46c1709d2c164fb065298722c8d7bf5780e2d2409edbf87767365","67d2c2cc021a4e50f16019c3882f474b9dc8bf280e2439fbf1fe6fe0c1c1c81e","b17b1c00425dd68a04f5f903a914323071cb187de679a4ee39ca08770d198043","c0015528469e8a084f770a5a59d8ac76d2b0d6c3ecdf32e3f0de06b2a1ebc86d","a74ad2e547028dc16955fd86ea2d9490363436e582e39da13da6a16373a7a124","7b9963c2b8edba38012e6673e906f6346684a5812c0e0410de13d56d89ecb97c","0e6d63e3eebe95a3c78d4bc9fd09363bf01c707fdc34970a6ae1a8420b8c6a47"]);
+    const RETIRED_SUPPLIER_CODES = new Set(['SUP-SYRUP-05', 'SUP-EQ-06']);
+    const PREVIOUS_SUPPLIER_CODES = {1:'SUP-COFFEE-01',2:'SUP-TEA-02',3:'SUP-MILK-03',4:'SUP-PKG-04'};
+    let _supplierCacheSyncPromise = null;
+    function stableCacheJSON(value) {
+        return JSON.stringify(value, (_key,item) => item && typeof item === 'object' && !Array.isArray(item)
+            ? Object.keys(item).sort().reduce((out,key) => {out[key]=item[key];return out;}, {}) : item);
+    }
+    async function cacheSnapshotDigest(value) {
+        const bytes = new TextEncoder().encode(stableCacheJSON(value));
+        const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+        return [...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,'0')).join('');
+    }
+    async function ensureSyncedDataCacheVersion() {
+        if (localStorage.getItem(DATA_VERSION_KEY) === FE_DATA_SYNC_VERSION) return;
+        if (_supplierCacheSyncPromise) return _supplierCacheSyncPromise;
+        _supplierCacheSyncPromise = (async () => {
+            const [supplierResponse, inventoryResponse] = await Promise.all([
+                fetch('/admin/data/suppliers_master.json', {cache:'no-store'}),
+                fetch('/admin/data/inventory_master.json', {cache:'no-store'})
+            ]);
+            if (!supplierResponse.ok || !inventoryResponse.ok) throw new Error('Không tải được danh mục nhà cung cấp mới.');
+            const suppliers = await supplierResponse.json(), inventory = await inventoryResponse.json();
+            if (!Array.isArray(suppliers) || suppliers.length !== 4 || !Array.isArray(inventory.purchase_orders) ||
+                suppliers.some(s=>RETIRED_SUPPLIER_CODES.has(s.code))) throw new Error('Danh mục nhà cung cấp không hợp lệ.');
+            const before = {
+                suppliers:localStorage.getItem(STORAGE_KEYS.SUPPLIERS),
+                purchaseOrders:localStorage.getItem(STORAGE_KEYS.PURCHASE_ORDERS),
+                version:localStorage.getItem(DATA_VERSION_KEY)
+            };
+            const cachedSuppliers = before.suppliers === null ? [] : JSON.parse(before.suppliers);
+            const cachedOrders = before.purchaseOrders === null ? null : JSON.parse(before.purchaseOrders);
+            if (!Array.isArray(cachedSuppliers) || cachedOrders !== null && !Array.isArray(cachedOrders))
+                throw new Error('Cache cần được kiểm tra trước khi đồng bộ.');
+            const mergedSuppliers = [];
+            const contacts = ['contact_name','phone','email','address'];
+            for (const source of suppliers) {
+                const previous = cachedSuppliers.find(s=>String(s.id)===String(source.id));
+                if (!previous) {mergedSuppliers.push(source);continue;}
+                if (![source.code,PREVIOUS_SUPPLIER_CODES[source.id]].includes(previous.code))
+                    throw new Error('Mã nhà cung cấp cục bộ trùng ID với danh mục mới; dữ liệu được giữ nguyên.');
+                if (KNOWN_SUPPLIER_SNAPSHOTS.has(await cacheSnapshotDigest(previous))) {
+                    mergedSuppliers.push(source);
+                } else {
+                    // Preserve local business edits; replace only the old packaged contact values.
+                    const merged = {...source,...previous,code:source.code};
+                    for (const key of contacts) {
+                        if (KNOWN_CONTACT_VALUES.has(await cacheSnapshotDigest(previous[key] ?? ''))) merged[key]=source[key];
+                    }
+                    mergedSuppliers.push(merged);
+                }
+            }
+            for (const supplier of cachedSuppliers) {
+                if (RETIRED_SUPPLIER_CODES.has(supplier.code)) continue;
+                if (!suppliers.some(s=>String(s.id)===String(supplier.id))) mergedSuppliers.push(supplier);
+            }
+            const sourceOrders = new Map(inventory.purchase_orders.map(po=>[po.po_code,po]));
+            const mergedOrders = cachedOrders === null ? inventory.purchase_orders : await Promise.all(cachedOrders.map(async po=>{
+                const source = sourceOrders.get(po.po_code);
+                return source && KNOWN_PO_SNAPSHOTS.has(await cacheSnapshotDigest(po)) ? source : po;
+            }));
+            if (localStorage.getItem(STORAGE_KEYS.SUPPLIERS) !== before.suppliers ||
+                localStorage.getItem(STORAGE_KEYS.PURCHASE_ORDERS) !== before.purchaseOrders ||
+                localStorage.getItem(DATA_VERSION_KEY) !== before.version)
+                throw new Error('Cache vừa được cập nhật ở phiên khác; dữ liệu được giữ nguyên. Vui lòng tải lại.');
+            const restore = (key,value) => value === null ? localStorage.removeItem(key) : localStorage.setItem(key,value);
+            // Keep a private recovery copy before changing the two related caches.
+            if (!localStorage.getItem(SUPPLIER_SYNC_BACKUP_KEY)) localStorage.setItem(SUPPLIER_SYNC_BACKUP_KEY,JSON.stringify(before));
+            try {
+                localStorage.setItem(STORAGE_KEYS.SUPPLIERS,JSON.stringify(mergedSuppliers));
+                localStorage.setItem(STORAGE_KEYS.PURCHASE_ORDERS,JSON.stringify(mergedOrders));
+                localStorage.setItem(DATA_VERSION_KEY,FE_DATA_SYNC_VERSION);
+            } catch (error) {
+                restore(STORAGE_KEYS.SUPPLIERS,before.suppliers);
+                restore(STORAGE_KEYS.PURCHASE_ORDERS,before.purchaseOrders);
+                restore(DATA_VERSION_KEY,before.version);
+                throw error;
+            }
+        })();
+        try {await _supplierCacheSyncPromise;} finally {_supplierCacheSyncPromise=null;}
+    }
 
     // Quy trình trạng thái đơn hàng chuẩn (FE-05A)
     const ORDER_STATUSES = [
@@ -1481,7 +1533,7 @@
                     isDrink: isDrink,
                     sizes: sizes,
                     allowedToppings: p.allowedToppings || (isDrink ? ['tran-chau-den', 'tran-chau-trang', 'pudding-trung', 'thach-dao', 'kem-cheese-macchiato'] : []),
-                    images: [p.image || 'assets/images/product_milk_tea.jpg'],
+                    images: [p.image || '/assets/Reve_logo.png'],
                     status: status,
                     stockQuantity: status === 'OUT_OF_STOCK' ? 0 : stockQuantity,
                     soldCount: 45 + (idx * 23) % 180,
@@ -1511,24 +1563,7 @@
         const ADMIN_TOPPINGS_VERSION_KEY = 'reve_admin_toppings_v1';
         if (!localStorage.getItem(STORAGE_KEYS.TOPPINGS) || localStorage.getItem(ADMIN_TOPPINGS_VERSION_KEY) !== 'v1') {
             localStorage.setItem(ADMIN_TOPPINGS_VERSION_KEY, 'v1');
-            const rawToppings = (typeof COMMON_TOPPINGS !== 'undefined' && Array.isArray(COMMON_TOPPINGS) && COMMON_TOPPINGS.length > 0) ? COMMON_TOPPINGS : [
-                { id: 'tran-chau-den', name: 'Trân châu đen', price: 8000, image: 'assets/images/products/topping/tran-chau-den.png' },
-                { id: 'tran-chau-trang', name: 'Trân châu trắng', price: 8000, image: 'assets/images/products/topping/tran-chau-trang.png' },
-                { id: 'pudding-trung', name: 'Pudding trứng', price: 9000, image: 'assets/images/products/topping/pudding-trung.png' },
-                { id: 'thach-dao', name: 'Thạch đào', price: 8000, image: 'assets/images/products/topping/thach-dao.png' },
-                { id: 'thach-cu-nang', name: 'Thạch củ năng', price: 9000, image: 'assets/images/products/topping/thach-cu-nang.png' },
-                { id: 'thach-suong-sao', name: 'Thạch sương sáo', price: 8000, image: 'assets/images/products/topping/thach-suong-sao.png' },
-                { id: 'kem-cheese-macchiato', name: 'Kem cheese Macchiato', price: 12000, image: 'assets/images/products/topping/kem-cheese-macchiato.png' },
-                { id: 'sot-caramel', name: 'Sốt caramel', price: 8000, image: 'assets/images/products/topping/sot-caramel.png' },
-                { id: 'hat-sen-tuoi', name: 'Hạt sen tươi', price: 10000, image: 'assets/images/products/topping/hat-sen-tuoi.png' },
-                { id: 'dau-do-azuki', name: 'Đậu đỏ Azuki', price: 9000, image: 'assets/images/products/topping/dau-do-azuki.png' },
-                { id: 'vai-ngam-duong', name: 'Vải ngâm đường', price: 10000, image: 'assets/images/products/topping/vai-ngam-duong.png' },
-                { id: 'nhan-long-hung-yen', name: 'Nhãn lồng Hưng Yên', price: 10000, image: 'assets/images/products/topping/nhan-long-hung-yen.png' },
-                { id: 'bot-ca-phe-muoi-bien', name: 'Bọt cà phê muối biển', price: 10000, image: 'assets/images/products/topping/bot-ca-phe-muoi-bien.png' },
-                { id: 'kem-dua-beo', name: 'Kem dừa béo', price: 12000, image: 'assets/images/products/topping/kem-dua-beo.png' },
-                { id: 'thach-dua-non', name: 'Thạch dừa non', price: 8000, image: 'assets/images/products/topping/thach-dua-non.png' },
-                { id: 'tran-chau-hoa-cuc', name: 'Trân châu hoa cúc', price: 9000, image: 'assets/images/products/topping/tran-chau-hoa-cuc.png' }
-            ];
+            const rawToppings = (typeof COMMON_TOPPINGS !== 'undefined' && Array.isArray(COMMON_TOPPINGS) && COMMON_TOPPINGS.length > 0) ? COMMON_TOPPINGS : [];
 
             const adminToppings = rawToppings.map((t, idx) => {
                 const price = Number(t.price) || 8000;
@@ -7302,6 +7337,7 @@
         },
 
         ensureInventoryLoaded: async function () {
+            await ensureSyncedDataCacheVersion();
             let branchInv = null;
             let poOrders = null;
             let transfers = null;
@@ -7342,7 +7378,7 @@
                     if (masterData) {
                         const safeStore = (key, val) => {
                             try {
-                                localStorage.removeItem(key);
+                                if (localStorage.getItem(key) !== null) return;
                                 localStorage.setItem(key, JSON.stringify(val));
                             } catch (e) {
                                 console.warn('localStorage quota fallback for', key);
@@ -10623,6 +10659,7 @@
         },
 
         ensureSuppliersLoaded: async function () {
+            await ensureSyncedDataCacheVersion();
             const existing = localStorage.getItem(STORAGE_KEYS.SUPPLIERS);
             if (!existing || existing === '[]') {
                 try {

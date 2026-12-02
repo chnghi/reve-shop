@@ -1,7 +1,7 @@
-# DB-02B — SƠ ĐỒ QUAN HỆ THỰC THỂ DATABASE V2 (ERD V2)
+# SƠ ĐỒ QUAN HỆ THỰC THỂ DATABASE V2 (ERD V2)
 
 **Dự án:** Rêve Café & Tea  
-**Tài liệu từ điển dữ liệu đi kèm:** [docs/REVE_DB_02B_DATABASE_V2_DESIGN.md](file:///d:/TMDT/Reve/docs/REVE_DB_02B_DATABASE_V2_DESIGN.md) | **Rà soát DB-02C:** [docs/REVE_DB_02C_REVIEW_AND_DECISIONS.md](file:///d:/TMDT/Reve/docs/REVE_DB_02C_REVIEW_AND_DECISIONS.md)  
+**Tài liệu cấu trúc và quy tắc dữ liệu:** [DATABASE.md](DATABASE.md).  
 **Phạm vi:** **65 bảng chính thức** thuộc 8 nhóm nghiệp vụ + lớp **5 Views / Materialized Views BI** (không tạo bảng Dashboard vật lý).  
 **Quy ước đọc sơ đồ:**
 - Trong từng sơ đồ nhóm nghiệp vụ, các bảng thuộc nhóm khác được đánh dấu bằng chú thích `%% Ref` (chỉ hiển thị khóa chính để tránh rối mắt nhưng vẫn bảo đảm đủ liên kết FK).
