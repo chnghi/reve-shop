@@ -171,12 +171,16 @@
         'Chưa xác định': { label: 'Chưa xác định', badgeClass: 'badge-pay-unknown' }
     };
 
-    // Chuẩn hóa trạng thái đơn hàng (Tương thích dữ liệu cũ)
+    // Chuẩn hóa trạng thái đơn hàng (Tương thích dữ liệu cũ & enum PostgreSQL)
     function normalizeOrderStatus(status) {
         if (!status) return 'Chờ xác nhận';
-        if (status === 'Đang xử lý') return 'Chờ xác nhận';
-        if (status === 'Đang giao') return 'Đang giao hàng';
-        if (status === 'Hoàn thành') return 'Hoàn tất';
+        const upper = String(status).trim().toUpperCase();
+        if (upper === 'PENDING' || upper === 'PENDING_CONFIRM' || upper === 'NEW' || status === 'Đang xử lý') return 'Chờ xác nhận';
+        if (upper === 'CONFIRMED') return 'Đã xác nhận';
+        if (upper === 'PREPARING' || upper === 'PROCESSING') return 'Đang chuẩn bị';
+        if (upper === 'SHIPPING' || upper === 'DELIVERING' || status === 'Đang giao') return 'Đang giao hàng';
+        if (upper === 'COMPLETED' || upper === 'DONE' || status === 'Hoàn thành') return 'Hoàn tất';
+        if (upper === 'CANCELLED' || upper === 'CANCELED') return 'Đã hủy';
         return status;
     }
 
@@ -2144,6 +2148,7 @@
                 window.ReveAdminAccess.clearSession(localStorage, sessionStorage);
             }
             localStorage.removeItem(STORAGE_KEYS.CURRENT_ADMIN);
+            localStorage.removeItem('reve_admin_last_activity');
             window.location.href = '/admin/login.html';
         },
 
@@ -2162,7 +2167,9 @@
                 return null;
             }
             if (allowedRoles.length > 0 && !allowedRoles.includes(current.role) && current.role !== 'SUPER_ADMIN') {
-                alert('Bạn không có quyền truy cập vào chức năng này!');
+                if (window.ReveAdminDialog && typeof window.ReveAdminDialog.alert === 'function') {
+                    window.ReveAdminDialog.alert('Bạn không có quyền truy cập vào chức năng này!', { title: 'Không có quyền truy cập' });
+                }
                 return null;
             }
             return current;
@@ -12945,7 +12952,7 @@
         },
 
         getProductMargins: async function (filters = {}) {
-            this._assertServiceAccess('COSTS', 'view');
+            this._assertServiceAccess('FINANCE_BI', 'view');
             await simulateNetworkDelay(80);
             const master = await this.ensureCostsLoaded();
             let rawItems = master.product_margins || [];
@@ -13082,7 +13089,7 @@
         },
 
         getPnlReport: async function (branchCode = 'ALL', periodKey = 'this_month') {
-            this._assertServiceAccess('COSTS', 'view');
+            this._assertServiceAccess('FINANCE_BI', 'view');
             await simulateNetworkDelay(120);
             const master = await this.ensureCostsLoaded();
             const pnlReports = master.pnl_reports || {};
@@ -13308,7 +13315,7 @@
         },
 
         getOperatingExpenses: async function (filters = {}) {
-            this._assertServiceAccess('COSTS', 'view');
+            this._assertServiceAccess('FINANCE_BI', 'view');
             await simulateNetworkDelay(120);
             await this.ensureCostsLoaded();
 
@@ -13403,7 +13410,7 @@
         },
 
         getExpenseById: async function (id) {
-            this._assertServiceAccess('COSTS', 'view');
+            this._assertServiceAccess('FINANCE_BI', 'view');
             await this.ensureCostsLoaded();
             const expenses = JSON.parse(localStorage.getItem(STORAGE_KEYS.OPERATING_EXPENSES) || '[]');
             const found = expenses.find(e => String(e.id) === String(id) || e.expense_code === String(id)) || null;
@@ -13419,7 +13426,7 @@
         },
 
         addOperatingExpense: async function (formData) {
-            this._assertServiceAccess('COSTS', 'create');
+            this._assertServiceAccess('FINANCE_BI', 'create');
             await simulateNetworkDelay(200);
             await this.ensureCostsLoaded();
 
@@ -13531,7 +13538,7 @@
         },
 
         exportCostsExcel: async function (branchCode = 'ALL', periodKey = 'this_month') {
-            this._assertServiceAccess('COSTS', 'export');
+            this._assertServiceAccess('FINANCE_BI', 'export');
             await simulateNetworkDelay(150);
             const report = await this.getPnlReport(branchCode, periodKey);
             const benchmark = await this.getBranchBenchmark(periodKey);
@@ -13854,7 +13861,7 @@
         },
 
         exportCogsExcel: async function (filters = {}) {
-            this._assertServiceAccess('COSTS', 'export');
+            this._assertServiceAccess('FINANCE_BI', 'export');
             await simulateNetworkDelay(120);
             const { data: productMargins } = await this.getProductMargins(filters);
 
@@ -13961,7 +13968,7 @@
         },
 
         exportExpensesOnlyExcel: async function (filters = {}) {
-            this._assertServiceAccess('COSTS', 'export');
+            this._assertServiceAccess('FINANCE_BI', 'export');
             await simulateNetworkDelay(120);
             const { data: expenses } = await this.getOperatingExpenses({ ...filters, page: 1, pageSize: 2000 });
 
@@ -14507,7 +14514,8 @@
         hasPermission: function (moduleOrView, action = 'view') {
             const current = this.getCurrentAdmin();
             if (!current) return false;
-            const modKey = this.VIEW_TO_RBAC_MODULE[moduleOrView] || String(moduleOrView || '').toUpperCase();
+            const rawKey = String(moduleOrView || '');
+            const modKey = this.VIEW_TO_RBAC_MODULE[rawKey] || this.VIEW_TO_RBAC_MODULE[rawKey.toLowerCase()] || rawKey.toUpperCase();
             if (action === 'delete' && PROTECTED_NO_DELETE_MODULES.includes(modKey)) return false;
             if (current.role === 'SUPER_ADMIN') return true;
             const perms = this.getEffectivePermissions(current.role);
@@ -15151,6 +15159,234 @@
 
         return { labels, values };
     }
+
+    // =========================================================================
+    // TÍCH HỢP BACKEND SPRING BOOT 3 (/api/admin/*)
+    // =========================================================================
+    const REVE_BACKEND_BASE = (typeof window !== 'undefined' && window.REVE_API_BASE)
+        ? window.REVE_API_BASE
+        : 'http://localhost:8080';
+
+    function getAdminJwtToken() {
+        try {
+            const cur = JSON.parse(localStorage.getItem(STORAGE_KEYS.CURRENT_ADMIN) || 'null');
+            return cur && cur.token ? cur.token : '';
+        } catch (e) {
+            return '';
+        }
+    }
+
+    async function adminBackendFetch(path, options = {}) {
+        const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
+        const token = getAdminJwtToken();
+        if (token && !token.startsWith('mock-jwt-token-')) {
+            headers['Authorization'] = 'Bearer ' + token;
+        }
+        const res = await fetch(REVE_BACKEND_BASE + path, Object.assign({}, options, { headers }));
+        const json = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+            ReveAdminAPI.handleApiAuthResponse(401);
+            throw new Error(json.message || 'Phiên đăng nhập đã hết hạn.');
+        }
+        if (res.status === 403 || res.status === 423) {
+            throw new Error(json.message || 'Không đủ quyền hoặc tài khoản bị khóa.');
+        }
+        if (!res.ok) {
+            throw new Error(json.message || ('Lỗi API (' + res.status + ')'));
+        }
+        return json.data !== undefined ? json.data : json;
+    }
+
+    const _qs = (obj) => {
+        const p = new URLSearchParams();
+        Object.entries(obj || {}).forEach(([k, v]) => {
+            if (v !== undefined && v !== null && v !== '' && v !== 'ALL') p.append(k, String(v));
+        });
+        const s = p.toString();
+        return s ? '?' + s : '';
+    };
+
+    ReveAdminAPI.login = async function (username, password) {
+        const data = await adminBackendFetch('/api/admin/auth/login', {
+            method: 'POST',
+            body: JSON.stringify({ username: username.trim(), password })
+        });
+        localStorage.setItem(STORAGE_KEYS.CURRENT_ADMIN, JSON.stringify(data));
+        return data;
+    };
+
+    ReveAdminAPI.getCurrentAdminProfile = async function () {
+        const data = await adminBackendFetch('/api/admin/auth/me');
+        const cur = ReveAdminAPI.getCurrentAdmin() || {};
+        const merged = Object.assign({}, cur, data);
+        localStorage.setItem(STORAGE_KEYS.CURRENT_ADMIN, JSON.stringify(merged));
+        return merged;
+    };
+
+    function toBackendOrderStatus(status) {
+        if (!status || String(status).toLowerCase() === 'all') return undefined;
+        const map = {
+            'Chờ xác nhận': 'PENDING_CONFIRM',
+            'Đang xử lý': 'PENDING_CONFIRM',
+            'Đã xác nhận': 'CONFIRMED',
+            'Đang chuẩn bị': 'PREPARING',
+            'Đang giao hàng': 'SHIPPING',
+            'Đang giao': 'SHIPPING',
+            'Hoàn tất': 'COMPLETED',
+            'Hoàn thành': 'COMPLETED',
+            'Đã hủy': 'CANCELLED'
+        };
+        return map[status] || String(status).trim().toUpperCase();
+    }
+
+    function normalizeBackendOrder(o) {
+        if (!o || typeof o !== 'object') return o;
+        const branchCode = o.branchCode || o.branch_code || '';
+        const marketCode = o.marketCode || o.market_code || (branchCode.includes('-') ? branchCode.split('-')[0] : '');
+        const rawStatus = o.status || o.order_status || 'PENDING';
+        const rawPayStatus = o.paymentStatus || o.payment_status || 'UNPAID';
+        const noteText = String(o.orderNote || o.order_note || '');
+        const isVietQrOrder = /VIETQR|QR|CHUYỂN KHOẢN/i.test(String(o.paymentMethod || o.payment_method || '') + ' ' + noteText)
+            || String(rawPayStatus).toUpperCase() === 'PENDING';
+        const rawPayMethod = o.paymentMethod || o.payment_method || (isVietQrOrder ? 'VIETQR' : 'COD');
+        const effectivePayStatus = (isVietQrOrder && String(rawPayStatus).toUpperCase() === 'UNPAID' && normalizeOrderStatus(rawStatus) !== 'Đã hủy')
+            ? 'Chờ xác nhận thanh toán'
+            : rawPayStatus;
+        const items = Array.isArray(o.items) ? o.items.map(it => Object.assign({}, it, {
+            name: it.name || it.product_name_snapshot || 'Món Rêve',
+            size: it.size || it.variant_label_snapshot || '',
+            sugar: it.sugar || it.sugar_level || '',
+            ice: it.ice || it.ice_level || '',
+            temp: it.temp || it.serving_temp || '',
+            quantity: Number(it.quantity || 1),
+            unitPrice: it.unitPrice !== undefined ? it.unitPrice : Number(it.unit_price || 0),
+            totalPrice: it.totalPrice !== undefined ? it.totalPrice : Number(it.total_price || 0),
+            note: it.note || ''
+        })) : [];
+        const timeline = Array.isArray(o.timeline) ? o.timeline : (Array.isArray(o.statusHistory) ? o.statusHistory.map(h => ({
+            time: h.changed_at,
+            action: `${h.from_status ? normalizeOrderStatus(h.from_status) + ' → ' : ''}${normalizeOrderStatus(h.to_status)}`,
+            user: 'Hệ thống / Nhân viên',
+            note: h.reason || ''
+        })) : []);
+        return Object.assign({}, o, {
+            orderCode: o.orderCode || o.order_code || '',
+            branchCode,
+            branchName: o.branchName || o.branch_name || branchCode,
+            marketCode,
+            marketId: o.marketId || marketCode,
+            customerName: o.customerName || o.customer_name_snapshot || 'Khách vãng lai',
+            customerPhone: o.customerPhone || o.customer_phone_snapshot || '',
+            customerEmail: o.customerEmail || o.customer_email_snapshot || '',
+            shippingAddress: o.shippingAddress || o.shipping_street_address || o.branch_name || 'Nhận tại cửa hàng',
+            orderNote: o.orderNote || o.order_note || '',
+            status: normalizeOrderStatus(rawStatus),
+            paymentStatus: effectivePayStatus,
+            paymentMethod: rawPayMethod,
+            totalPayment: o.totalPayment !== undefined ? o.totalPayment : Number(o.total_amount || 0),
+            subtotal: o.subtotal !== undefined ? o.subtotal : Number(o.subtotal_amount || 0),
+            shippingFee: o.shippingFee !== undefined ? o.shippingFee : Number(o.shipping_fee || 0),
+            discountAmount: o.discountAmount !== undefined ? o.discountAmount : Number(o.discount_amount || 0),
+            createdAt: o.createdAt || o.created_at || '',
+            items,
+            timeline
+        });
+    }
+
+    ReveAdminAPI.getOrders = async function (filters = {}) {
+        const marketParam = filters.marketCode || filters.market;
+        const branchParam = filters.branchCode || filters.branch;
+        const pageData = await adminBackendFetch('/api/admin/orders' + _qs({
+            page: filters.page || 0,
+            size: filters.size || 100,
+            status: toBackendOrderStatus(filters.status),
+            marketCode: marketParam && marketParam !== 'all' ? marketParam : undefined,
+            branchCode: branchParam && branchParam !== 'all' ? branchParam : undefined,
+            from: filters.from || filters.fromDate,
+            to: filters.to || filters.toDate,
+            q: filters.q || filters.search
+        }));
+        const items = pageData.items || pageData;
+        let list = Array.isArray(items) ? items.map(normalizeBackendOrder) : [];
+        if (filters.paymentMethod && filters.paymentMethod !== 'all') {
+            list = list.filter(o => normalizePaymentMethod(o.paymentMethod) === normalizePaymentMethod(filters.paymentMethod));
+        }
+        if (filters.paymentStatus && filters.paymentStatus !== 'all') {
+            list = list.filter(o => normalizePaymentStatus(o.paymentStatus, o.paymentMethod, o.status) === filters.paymentStatus);
+        }
+        return list;
+    };
+
+    ReveAdminAPI.getOrderById = async function (orderCodeOrId) {
+        const raw = await adminBackendFetch('/api/admin/orders/' + encodeURIComponent(orderCodeOrId));
+        return normalizeBackendOrder(raw);
+    };
+
+    ReveAdminAPI.updateOrderStatus = async function (orderId, newStatus, adminNote = '') {
+        return adminBackendFetch('/api/admin/orders/' + encodeURIComponent(orderId) + '/status', {
+            method: 'PATCH',
+            body: JSON.stringify({ status: toBackendOrderStatus(newStatus) || newStatus, note: adminNote })
+        });
+    };
+
+    ReveAdminAPI.cancelOrder = async function (orderId, cancelReason) {
+        return adminBackendFetch('/api/admin/orders/' + encodeURIComponent(orderId) + '/status', {
+            method: 'PATCH',
+            body: JSON.stringify({ status: 'CANCELLED', note: cancelReason })
+        });
+    };
+
+    ReveAdminAPI.confirmOrderPayment = async function (orderId, note = '') {
+        return adminBackendFetch('/api/admin/orders/' + encodeURIComponent(orderId) + '/status', {
+            method: 'PATCH',
+            body: JSON.stringify({ status: 'CONFIRMED', paymentStatus: 'PAID', note })
+        });
+    };
+
+    // Giữ nguyên getProducts, getCombos, getToppings bản đầy đủ (đúng tên trường camelCase và lọc/sắp xếp của admin.js)
+
+    // Giữ nguyên getBranches, getInventory, getEmployees bản đầy đủ (trả về phân trang + KPI đúng chuẩn admin.js)
+
+    // Giữ nguyên getCustomers, toggleCustomerLock, getPromotions, getFlashSales, getLoyaltyGifts bản đầy đủ (trả về { data, totalCount/total, KPIs } đúng chuẩn admin.js)
+
+    // getInventory giữ nguyên cấu trúc { data, total, KPIs } phục vụ admin.js
+
+    const _origGetSuppliers = ReveAdminAPI.getSuppliers.bind(ReveAdminAPI);
+    ReveAdminAPI.getSuppliers = async function (filters = {}) {
+        try {
+            const backendRows = await adminBackendFetch('/api/admin/suppliers');
+            if (Array.isArray(backendRows) && backendRows.length > 0) {
+                localStorage.setItem(STORAGE_KEYS.SUPPLIERS, JSON.stringify(backendRows));
+            }
+        } catch (err) {
+            if (err && /403|Không đủ quyền/i.test(String(err.message || ''))) {
+                throw err;
+            }
+        }
+        return _origGetSuppliers(filters);
+    };
+
+    // getEmployees giữ nguyên cấu trúc { data, total, KPIs } phục vụ admin.js
+
+    // Giữ nguyên getPnlReport, getOperatingExpenses, addOperatingExpense, getAuditLogsFiltered bản đầy đủ (trả về { data, total, actors, anchor_date } đúng chuẩn admin.js)
+
+    ReveAdminAPI.getAdminUsers = async function () {
+        return adminBackendFetch('/api/admin/users');
+    };
+
+    ReveAdminAPI.toggleAdminUserStatus = async function (userId) {
+        const users = await ReveAdminAPI.getAdminUsers();
+        const u = users.find(x => String(x.id) === String(userId));
+        const nextStatus = u && u.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE';
+        return adminBackendFetch('/api/admin/users/' + encodeURIComponent(userId), {
+            method: 'PATCH',
+            body: JSON.stringify({ status: nextStatus })
+        });
+    };
+
+    ReveAdminAPI.getSettings = async function () {
+        return adminBackendFetch('/api/admin/settings');
+    };
 
     // Gắn ReveAdminAPI vào global window
     window.ReveAdminAPI = ReveAdminAPI;

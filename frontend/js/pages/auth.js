@@ -7,16 +7,19 @@
 
 // Key lưu phiên đăng nhập trong sessionStorage
 const AUTH_STORAGE_KEY = 'reve_user';
+const REGISTERED_USERS_KEY = 'reve_registered_customers';
 
 // Tài khoản mẫu phục vụ test frontend độc lập
 const MOCK_REGISTERED_USERS = [
     {
+        id: 'USR-khachhang',
         name: 'Nguyễn Minh Quân',
         phone: '0901234567',
         email: 'khachhang@reve.vn',
         password: 'password123'
     },
     {
+        id: 'USR-maitran',
         name: 'Trần Thị Mai',
         phone: '0987654321',
         email: 'mai.tran@gmail.com',
@@ -24,11 +27,150 @@ const MOCK_REGISTERED_USERS = [
     }
 ];
 
+function getRegisteredCustomerAccounts() {
+    let saved = [];
+    try {
+        const raw = localStorage.getItem(REGISTERED_USERS_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(parsed)) saved = parsed;
+    } catch (_) {}
+    return [...MOCK_REGISTERED_USERS, ...saved];
+}
+
+function saveRegisteredCustomerAccount(account) {
+    try {
+        const raw = localStorage.getItem(REGISTERED_USERS_KEY);
+        const list = raw ? JSON.parse(raw) : [];
+        const safeList = Array.isArray(list) ? list : [];
+        safeList.push(account);
+        localStorage.setItem(REGISTERED_USERS_KEY, JSON.stringify(safeList));
+    } catch (e) {
+        console.error('Lỗi lưu tài khoản đăng ký:', e);
+    }
+}
+
+function findExistingCustomerAccount(phone, email) {
+    const cleanPhone = String(phone || '').replace(/\s+/g, '').trim();
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const accounts = getRegisteredCustomerAccounts();
+    const matched = accounts.find(u =>
+        (cleanPhone && String(u.phone || '').replace(/\s+/g, '').trim() === cleanPhone) ||
+        (cleanEmail && String(u.email || '').trim().toLowerCase() === cleanEmail)
+    );
+    if (matched) return matched;
+
+    try {
+        const adminCustomers = JSON.parse(localStorage.getItem('reve_customers') || '[]');
+        if (Array.isArray(adminCustomers)) {
+            return adminCustomers.find(c =>
+                (cleanPhone && String(c.phone || '').replace(/\s+/g, '').trim() === cleanPhone) ||
+                (cleanEmail && String(c.email || '').trim().toLowerCase() === cleanEmail)
+            ) || null;
+        }
+    } catch (_) {}
+    return null;
+}
+
+function autoRegisterCustomerFromOrder({ name, phone, email }) {
+    const currentUser = getLoggedInUser();
+    if (currentUser) {
+        return { created: false, user: currentUser };
+    }
+
+    const existing = findExistingCustomerAccount(phone, email);
+    if (existing) {
+        return { created: false, user: null, existing: true };
+    }
+
+    const cleanPhone = String(phone || '').replace(/\s+/g, '').trim();
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const digits = cleanPhone.replace(/[^0-9]/g, '');
+    const emailPrefix = cleanEmail ? cleanEmail.split('@')[0].toLowerCase().replace(/[^a-z0-9]/g, '') : '';
+    const stableId = 'USR-' + (emailPrefix || digits || Date.now());
+    const defaultPassword = 'reve' + (digits.slice(-4) || '1234');
+    const accountEmail = cleanEmail || (digits ? `${digits}@reve.vn` : `${stableId.toLowerCase()}@reve.vn`);
+
+    const newAccount = {
+        id: stableId,
+        userId: stableId,
+        name: String(name || '').trim() || ('Khách ' + digits.slice(-4)),
+        phone: cleanPhone,
+        email: accountEmail,
+        password: defaultPassword,
+        createdAt: new Date().toISOString()
+    };
+
+    saveRegisteredCustomerAccount(newAccount);
+
+    const sessionUser = {
+        id: newAccount.id,
+        userId: newAccount.userId,
+        name: newAccount.name,
+        email: newAccount.email,
+        phone: newAccount.phone,
+        loggedInAt: new Date().toISOString()
+    };
+    sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(sessionUser));
+    updateGlobalAuthUI();
+    initCustomerIdleAutoLogout();
+
+    return { created: true, user: sessionUser, password: defaultPassword };
+}
+
+window.ReveCustomerAuth = {
+    getLoggedInUser,
+    findExistingCustomerAccount,
+    autoRegisterCustomerFromOrder
+};
+
 // Kiểm tra trạng thái đăng nhập khi vào trang
 document.addEventListener('DOMContentLoaded', () => {
     initAuthForms();
     updateGlobalAuthUI();
+    initCustomerIdleAutoLogout();
+    if (new URLSearchParams(window.location.search).get('reason') === 'idle' && typeof showToast === 'function') {
+        showToast('Phiên đăng nhập đã tự động đăng xuất do không có thao tác trong 5 phút.', 'warning');
+    }
 });
+
+function initCustomerIdleAutoLogout() {
+    if (!getLoggedInUser()) return;
+    const IDLE_TIMEOUT_MS = 5 * 60 * 1000;
+    const IDLE_KEY = 'reve_user_last_activity';
+    let lastWrite = 0;
+
+    const recordActivity = (force = false) => {
+        const now = Date.now();
+        if (!force && now - lastWrite < 1000) return;
+        lastWrite = now;
+        try { localStorage.setItem(IDLE_KEY, String(now)); } catch (_) {}
+    };
+
+    const checkIdle = () => {
+        if (!getLoggedInUser()) return;
+        let last = lastWrite;
+        try {
+            const stored = Number(localStorage.getItem(IDLE_KEY));
+            if (stored > 0) last = Math.max(last, stored);
+        } catch (_) {}
+        if (last > 0 && Date.now() - last >= IDLE_TIMEOUT_MS) {
+            try { localStorage.removeItem(IDLE_KEY); } catch (_) {}
+            sessionStorage.removeItem(AUTH_STORAGE_KEY);
+            localStorage.removeItem(AUTH_STORAGE_KEY);
+            window.location.replace('/dang-nhap/?reason=idle');
+        }
+    };
+
+    recordActivity(true);
+    ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click'].forEach(evt => {
+        document.addEventListener(evt, () => recordActivity(false), { passive: true });
+    });
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') checkIdle();
+    });
+    window.addEventListener('focus', checkIdle);
+    setInterval(checkIdle, 5000);
+}
 
 /**
  * Lấy thông tin người dùng đang đăng nhập
@@ -95,6 +237,7 @@ function updateGlobalAuthUI() {
 function logoutUser() {
     sessionStorage.removeItem(AUTH_STORAGE_KEY);
     localStorage.removeItem(AUTH_STORAGE_KEY);
+    try { localStorage.removeItem('reve_user_last_activity'); } catch (_) {}
     window.location.href = '/';
 }
 
@@ -165,10 +308,42 @@ async function handleLoginSubmit(e) {
         submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang xử lý...';
     }
 
-    /*
-     * Khi kết nối API Spring Boot:
-     * Gửi request đăng nhập lên backend rồi lưu JWT token và thông tin user vào sessionStorage
-     */
+    // Thử đăng nhập qua REST API Spring Boot trước, nếu chưa có thì fallback sang dữ liệu local
+    try {
+        const res = await fetch('/api/v1/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ identifier: email.trim(), password })
+        });
+        if (res.ok) {
+            const json = await res.json();
+            const d = json && json.data;
+            if (d && d.token) {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = originalText;
+                }
+                const apiSession = {
+                    id: 'CUST-' + d.customerId,
+                    userId: 'CUST-' + d.customerId,
+                    customerId: d.customerId,
+                    token: d.token,
+                    name: d.fullName || 'Khách Hàng Rêve',
+                    email: d.email || '',
+                    phone: d.phone || '',
+                    currentPoints: d.currentPoints || 0,
+                    loggedInAt: new Date().toISOString()
+                };
+                sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(apiSession));
+                showAlertMessage('loginAlert', `Đăng nhập thành công! Chào mừng ${apiSession.name}. Đang chuyển trang...`, 'success');
+                setTimeout(() => {
+                    const urlParams = new URLSearchParams(window.location.search);
+                    window.location.href = urlParams.get('redirect') || '/';
+                }, 800);
+                return;
+            }
+        }
+    } catch (_) {}
 
     // GIẢ LẬP ĐĂNG NHẬP CHO FRONTEND ĐỘC LẬP:
     setTimeout(() => {
@@ -177,23 +352,25 @@ async function handleLoginSubmit(e) {
             submitBtn.innerHTML = originalText;
         }
 
-        // Tự động nhận diện hoặc tạo session user
-        let userName = 'Khách Hàng Rêve';
-        if (email.includes('@')) {
-            const prefix = email.split('@')[0];
-            userName = prefix.charAt(0).toUpperCase() + prefix.slice(1);
-        } else {
-            userName = 'Khách ' + email.slice(-4);
+        const matched = findExistingCustomerAccount(email, email);
+        let userName = matched ? matched.name : 'Khách Hàng Rêve';
+        if (!matched) {
+            if (email.includes('@')) {
+                const prefix = email.split('@')[0];
+                userName = prefix.charAt(0).toUpperCase() + prefix.slice(1);
+            } else {
+                userName = 'Khách ' + email.slice(-4);
+            }
         }
 
-        const cleanEmail = email.includes('@') ? email.trim().toLowerCase() : `${email.trim()}@reve.vn`;
-        const stableId = 'USR-' + (email.includes('@') ? email.split('@')[0].toLowerCase().replace(/[^a-z0-9]/g, '') : email.replace(/[^0-9]/g, ''));
+        const cleanEmail = matched?.email || (email.includes('@') ? email.trim().toLowerCase() : `${email.trim()}@reve.vn`);
+        const stableId = matched?.id || ('USR-' + (email.includes('@') ? email.split('@')[0].toLowerCase().replace(/[^a-z0-9]/g, '') : email.replace(/[^0-9]/g, '')));
         const userSession = {
             id: stableId,
             userId: stableId,
             name: userName,
             email: cleanEmail,
-            phone: !email.includes('@') ? email : '0901234567',
+            phone: matched?.phone || (!email.includes('@') ? email : '0901234567'),
             loggedInAt: new Date().toISOString()
         };
 
@@ -303,6 +480,15 @@ async function handleRegisterSubmit(e) {
 
         const cleanEmail = email.trim().toLowerCase();
         const stableId = 'USR-' + (email.split('@')[0].toLowerCase().replace(/[^a-z0-9]/g, ''));
+        saveRegisteredCustomerAccount({
+            id: stableId,
+            userId: stableId,
+            name: name,
+            email: cleanEmail,
+            phone: phone,
+            password: pwInput ? pwInput.value : '',
+            createdAt: new Date().toISOString()
+        });
         const newUserSession = {
             id: stableId,
             userId: stableId,

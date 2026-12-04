@@ -51,12 +51,16 @@
         if (!account || account.status !== 'ACTIVE') return [];
         const explicit = account.roleScopes || account.user_role_scopes;
         // An explicit empty assignment list must not fall back to a broader legacy role.
+        const roleCode = account.role || account.roleCode || account.role_code;
+        const scopeType = account.scopeType || account.scope_type;
+        const marketId = account.scopeMarket ?? account.marketCode ?? account.market_code ?? account.marketId ?? account.market_id;
+        const branchId = account.scopeBranch ?? account.branchCode ?? account.branch_code ?? account.branchId ?? account.branch_id;
         const entries = Array.isArray(explicit) ? explicit : [{
-            roleCode: account.role,
-            scopeType: account.scopeMarket ? 'MARKET' :
+            roleCode,
+            scopeType: scopeType || (account.scopeMarket ? 'MARKET' :
                 account.scopeBranch && !isAll(account.scopeBranch) ? 'BRANCH' :
-                    isAll(account.scopeBranch) || canonicalRole(account.role) === 'SUPER_ADMIN' ? 'GLOBAL' : '',
-            marketId: account.scopeMarket, branchId: account.scopeBranch
+                    isAll(account.scopeBranch) || canonicalRole(roleCode) === 'SUPER_ADMIN' ? 'GLOBAL' : ''),
+            marketId, branchId
         }];
         return entries.flatMap(entry => {
             if (entry.isActive === false || entry.is_active === false) return [];
@@ -162,7 +166,12 @@
     async function loadContext(api, sessionStore) {
         const identity = api.getCurrentAdmin();
         if (!identity) throw new Error('AUTH_REQUIRED');
-        const [users, permissions] = await Promise.all([api.getAdminUsers(), api.getAdminRolesAndMatrix()]);
+        const [users, permissions] = await Promise.all([
+            typeof api.getCurrentAdminProfile === 'function'
+                ? api.getCurrentAdminProfile().then(profile => [profile])
+                : api.getAdminUsers(),
+            api.getAdminRolesAndMatrix()
+        ]);
         const account = users.find(u => id(u.id) === id(identity.id) && u.username === identity.username);
         // Derive claims from the account, never from the selected button or the saved session role.
         if (!account || account.status !== 'ACTIVE') throw new Error('ACCOUNT_UNAVAILABLE');

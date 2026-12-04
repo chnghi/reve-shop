@@ -349,7 +349,7 @@ function handlePlaceOrder(e) {
     const normalizedPaymentMethod = isCOD ? 'Thanh toán khi nhận hàng (COD)' : 'Chuyển khoản VietQR';
     const initialPaymentStatus = isCOD ? 'Chưa thanh toán' : 'Chờ xác nhận thanh toán';
 
-    // Định danh khách hàng ổn định (FE-05A)
+    // Tài khoản chỉ được tự động cấp sau khi đơn hàng được xác nhận đã thanh toán (VietQR / hoàn tất COD)
     const customerId = currentUser ? (currentUser.id || currentUser.userId || (currentUser.email ? 'USR-' + currentUser.email.split('@')[0].toLowerCase().replace(/[^a-z0-9]/g, '') : null)) : null;
 
     // Snapshot chi tiết sản phẩm tại thời điểm đặt hàng (FE-05A)
@@ -443,7 +443,7 @@ function handlePlaceOrder(e) {
     }
 
     // Mở modal đặt hàng thành công
-    showOrderSuccessModal(orderPayload);
+    showOrderSuccessModal(orderPayload, currentUser);
 
     // Đặt hàng xong thì dọn sạch giỏ hàng
     clearCart();
@@ -452,7 +452,7 @@ function handlePlaceOrder(e) {
 /**
  * Hiển thị Modal Đặt hàng thành công
  */
-function showOrderSuccessModal(order) {
+function showOrderSuccessModal(order, currentUser = null) {
     const modal = document.getElementById('orderSuccessModal');
     const overlay = document.getElementById('orderSuccessOverlay');
     if (!modal || !overlay) return;
@@ -463,6 +463,8 @@ function showOrderSuccessModal(order) {
     const addressEl = document.getElementById('successAddress');
     const totalEl = document.getElementById('successTotal');
     const paymentEl = document.getElementById('successPayment');
+    const autoBox = document.getElementById('successAutoAccountBox');
+    const autoUserEl = document.getElementById('successAutoUsername');
 
     if (codeEl) codeEl.textContent = order.orderCode;
     if (nameEl) nameEl.textContent = order.customerName;
@@ -470,6 +472,18 @@ function showOrderSuccessModal(order) {
     if (addressEl) addressEl.textContent = order.shippingAddress;
     if (totalEl) totalEl.textContent = formatCurrency(order.totalPayment);
     if (paymentEl) paymentEl.textContent = order.paymentMethod;
+
+    if (autoBox) {
+        const alreadyRegistered = window.ReveCustomerAuth && typeof window.ReveCustomerAuth.findExistingCustomerAccount === 'function'
+            ? Boolean(window.ReveCustomerAuth.findExistingCustomerAccount(order.customerPhone, order.customerEmail))
+            : false;
+        if (!currentUser && !alreadyRegistered) {
+            if (autoUserEl) autoUserEl.textContent = order.customerPhone || order.customerEmail || '';
+            autoBox.style.display = 'block';
+        } else {
+            autoBox.style.display = 'none';
+        }
+    }
 
     modal.classList.add('active');
     overlay.classList.add('active');

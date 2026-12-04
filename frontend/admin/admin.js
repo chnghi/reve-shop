@@ -140,13 +140,57 @@
         updateSidebarPendingOrdersBadge();
         updateProductModuleBadges();
 
-        // 3. Mở tab theo hash URL hoặc trang mặc định hợp lệ của vai trò
-        const rawHash = window.location.hash.replace('#', '');
+        // 3. Mở tab theo URL (/admin/<route>) hoặc trang mặc định hợp lệ của vai trò
+        const rawRoute = getAdminViewFromLocation();
         const initialHash = (access && state.accessCtx)
-            ? (rawHash && access.canRoute(state.accessCtx, rawHash) ? rawHash : (rawHash || access.defaultRoute(state.accessCtx) || 'dashboard'))
-            : (rawHash || 'dashboard');
+            ? (rawRoute && access.canRoute(state.accessCtx, rawRoute) ? rawRoute : (rawRoute || access.defaultRoute(state.accessCtx) || 'dashboard'))
+            : (rawRoute || 'dashboard');
+        if (window.location.pathname !== '/admin/' + initialHash || window.location.hash) {
+            try { window.history.replaceState({ view: initialHash }, '', '/admin/' + initialHash); } catch (_) {}
+        }
         switchTab(initialHash);
+        initAdminIdleAutoLogout();
     });
+
+    function initAdminIdleAutoLogout() {
+        const IDLE_TIMEOUT_MS = 5 * 60 * 1000;
+        const IDLE_KEY = 'reve_admin_last_activity';
+        let lastWrite = 0;
+
+        const recordActivity = (force = false) => {
+            const now = Date.now();
+            if (!force && now - lastWrite < 1000) return;
+            lastWrite = now;
+            try { localStorage.setItem(IDLE_KEY, String(now)); } catch (_) {}
+        };
+
+        const checkIdle = () => {
+            if (!ReveAdminAPI.getCurrentAdmin()) return;
+            let last = lastWrite;
+            try {
+                const stored = Number(localStorage.getItem(IDLE_KEY));
+                if (stored > 0) last = Math.max(last, stored);
+            } catch (_) {}
+            if (last > 0 && Date.now() - last >= IDLE_TIMEOUT_MS) {
+                try { localStorage.removeItem(IDLE_KEY); } catch (_) {}
+                if (window.ReveAdminAccess) {
+                    window.ReveAdminAccess.clearSession(localStorage, sessionStorage);
+                }
+                localStorage.removeItem('reve_admin_current_user');
+                window.location.replace('/admin/login.html?reason=idle');
+            }
+        };
+
+        recordActivity(true);
+        ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click'].forEach(evt => {
+            document.addEventListener(evt, () => recordActivity(false), { passive: true });
+        });
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') checkIdle();
+        });
+        window.addEventListener('focus', checkIdle);
+        setInterval(checkIdle, 5000);
+    }
 
     // Thông tin tài khoản đăng nhập trên sidebar (Đồng bộ tiếng Việt - FE-05A.2)
     function initSidebarUserInfo() {
@@ -168,8 +212,8 @@
         }
 
         // Nút đăng xuất
-        document.getElementById('btnAdminLogout')?.addEventListener('click', () => {
-            if (confirm('Bạn có chắc chắn muốn đăng xuất khỏi hệ thống quản trị Rêve?')) {
+        document.getElementById('btnAdminLogout')?.addEventListener('click', async () => {
+            if (await uiConfirm('Bạn có chắc chắn muốn đăng xuất khỏi hệ thống quản trị Rêve?', { title: 'Xác nhận đăng xuất', confirmText: 'Đăng xuất', cancelText: 'Ở lại' })) {
                 ReveAdminAPI.logout();
             }
         });
@@ -197,6 +241,14 @@
         setInterval(updateClock, 1000);
     }
 
+    function getAdminViewFromLocation() {
+        const match = window.location.pathname.match(/^\/admin\/([a-z0-9-]+)\/?$/i);
+        if (match && match[1] && match[1] !== 'login' && match[1] !== 'index') {
+            return match[1];
+        }
+        return window.location.hash.replace('#', '');
+    }
+
     // Điều hướng tab và router
     function initNavigation() {
         // Sự kiện click chuyển tab trên sidebar
@@ -205,14 +257,17 @@
             btn.addEventListener('click', function () {
                 const targetView = this.getAttribute('data-view');
                 if (targetView) {
-                    window.location.hash = targetView;
+                    if (window.location.pathname !== '/admin/' + targetView || window.location.hash) {
+                        try { window.history.pushState({ view: targetView }, '', '/admin/' + targetView); } catch (_) {}
+                    }
+                    switchTab(targetView);
                 }
             });
         });
 
-        // Lắng nghe sự kiện hashchange trên URL
-        window.addEventListener('hashchange', function () {
-            const newView = window.location.hash.replace('#', '') || 'dashboard';
+        // Lắng nghe nút Back/Forward của trình duyệt
+        window.addEventListener('popstate', function () {
+            const newView = getAdminViewFromLocation() || 'dashboard';
             switchTab(newView);
         });
 
@@ -2035,19 +2090,22 @@
 
     function filterOrdersByHeaderScope(ordersList) {
         if (!Array.isArray(ordersList)) return [];
-        const hasBranchData = ordersList.some(o => o && (o.branchCode || o.branchId || o.marketId));
+        const hasBranchData = ordersList.some(o => o && (o.branchCode || o.branch_code || o.branchId || o.marketId || o.marketCode || o.market_code));
         if (!hasBranchData) return ordersList;
         let scoped = ordersList;
         if (state.currentMarket && state.currentMarket !== 'all') {
             scoped = scoped.filter(o => {
-                if (o.marketId) return o.marketId === state.currentMarket;
-                if (o.branchCode) return String(o.branchCode).startsWith(state.currentMarket + '-');
+                const m = o.marketId || o.marketCode || o.market_code;
+                if (m) return m === state.currentMarket;
+                const b = o.branchCode || o.branch_code;
+                if (b) return String(b).startsWith(state.currentMarket + '-');
                 return true;
             });
         }
         if (state.currentBranch && state.currentBranch !== 'all') {
             scoped = scoped.filter(o => {
-                if (o.branchCode) return o.branchCode === state.currentBranch;
+                const b = o.branchCode || o.branch_code;
+                if (b) return b === state.currentBranch;
                 if (o.branchId) return String(o.branchId) === String(state.currentBranch);
                 return true;
             });
@@ -2066,14 +2124,16 @@
             const activeTabBtn = document.querySelector('#orderStatusTabsNav .status-tab-btn.active');
             const status = activeTabBtn ? activeTabBtn.getAttribute('data-status') : 'all';
 
-            const rawOrders = await ReveAdminAPI.getOrders({ search, fromDate, toDate, paymentMethod, paymentStatus, status });
+            const marketCode = (state.currentMarket && state.currentMarket !== 'all') ? state.currentMarket : undefined;
+            const branchCode = (state.currentBranch && state.currentBranch !== 'all') ? state.currentBranch : undefined;
+            const rawOrders = await ReveAdminAPI.getOrders({ search, fromDate, toDate, paymentMethod, paymentStatus, status, marketCode, branchCode });
             const orders = filterOrdersByHeaderScope(rawOrders);
             state.lastFilteredOrders = orders;
 
             // Thanh thống kê nhanh đơn hàng gọn nhẹ một hàng
             const ordStrip = document.getElementById('ordersRoleWorkspaceStrip');
             if (ordStrip) {
-                const allOrd = filterOrdersByHeaderScope(await ReveAdminAPI.getOrders({ status: 'all' }));
+                const allOrd = filterOrdersByHeaderScope(await ReveAdminAPI.getOrders({ status: 'all', marketCode, branchCode }));
                 const normOf = (o) => ReveAdminAPI.normalizeOrderStatus(o.status);
                 const pendingN = allOrd.filter(o => normOf(o) === 'Chờ xác nhận').length;
                 const processingN = allOrd.filter(o => ['Đã xác nhận', 'Đang chuẩn bị'].includes(normOf(o))).length;
@@ -2459,12 +2519,16 @@
                 confirmPayBtn.style.display = 'inline-flex';
                 confirmPayBtn.onclick = async () => {
                     if (state.isProcessingOrderAction) return;
-                    if (confirm(`Xác nhận đã nhận đủ ${formatCurrency(order.totalPayment)} chuyển khoản VietQR cho đơn ${order.orderCode}?`)) {
+                    if (await uiConfirm(`Xác nhận đã nhận đủ ${formatCurrency(order.totalPayment)} chuyển khoản VietQR cho đơn ${order.orderCode}?`, { title: 'Xác nhận thanh toán VietQR' })) {
                         state.isProcessingOrderAction = true;
                         confirmPayBtn.disabled = true;
                         try {
-                            await ReveAdminAPI.confirmOrderPayment(order.orderCode);
+                            const payRes = await ReveAdminAPI.confirmOrderPayment(order.orderCode);
                             showToast(`Đã xác nhận thanh toán VietQR cho đơn ${order.orderCode}.`, 'success');
+                            if (payRes && payRes.autoCreatedAccount && payRes.autoCreatedAccount.created) {
+                                const acc = payRes.autoCreatedAccount;
+                                showToast(`Đã tự động cấp tài khoản thành viên cho ${acc.fullName} (TK: ${acc.username} · MK: ${acc.defaultPassword}).`, 'info');
+                            }
                             viewOrderDetail(order.orderCode);
                             loadOrders();
                         } catch (err) {
@@ -2532,14 +2596,18 @@
             if (targetOrder && newStatus === 'Hoàn tất') {
                 const isVietQR = ReveAdminAPI.normalizePaymentMethod(targetOrder.paymentMethod).includes('VietQR');
                 if (!isVietQR) {
-                    if (!confirm(`Xác nhận đã giao hàng thành công và thu đủ ${formatCurrency(targetOrder.totalPayment)} tiền mặt COD từ khách hàng?`)) {
+                    if (!(await uiConfirm(`Xác nhận đã giao hàng thành công và thu đủ ${formatCurrency(targetOrder.totalPayment)} tiền mặt COD từ khách hàng?`, { title: 'Xác nhận thu tiền COD' }))) {
                         return;
                     }
                 }
             }
 
-            await ReveAdminAPI.updateOrderStatus(orderCode, newStatus, `Chuyển sang ${newStatus}`);
+            const updRes = await ReveAdminAPI.updateOrderStatus(orderCode, newStatus, `Chuyển sang ${newStatus}`);
             showToast(`Đã cập nhật trạng thái đơn ${orderCode} thành "${newStatus}".`, 'success');
+            if (updRes && updRes.autoCreatedAccount && updRes.autoCreatedAccount.created) {
+                const acc = updRes.autoCreatedAccount;
+                showToast(`Đã tự động cấp tài khoản thành viên cho ${acc.fullName} (TK: ${acc.username} · MK: ${acc.defaultPassword}).`, 'info');
+            }
 
             // Tự động tích lũy điểm thưởng thành viên khi đơn đạt trạng thái "Hoàn tất"
             if (newStatus === 'Hoàn tất' && typeof awardPointsForOrder === 'function') {
@@ -2569,13 +2637,15 @@
 
     async function handleOrderCancel() {
         if (!state.currentEditingOrderId || state.isProcessingOrderAction) return;
-        const reason = prompt('Nhập lý do hủy đơn hàng này (tối thiểu 5 ký tự):');
+        const reason = await uiPrompt('Nhập lý do hủy đơn hàng này:', {
+            title: 'Hủy đơn hàng',
+            placeholder: 'Nhập lý do hủy đơn hàng (tối thiểu 5 ký tự)...',
+            minLength: 5,
+            minLengthMessage: 'Vui lòng nhập lý do hủy đơn hàng rõ ràng (tối thiểu 5 ký tự).',
+            confirmText: 'Xác nhận hủy'
+        });
         if (reason === null) return;
         const trimmed = reason.trim();
-        if (trimmed.length < 5) {
-            showToast('Vui lòng nhập lý do hủy đơn hàng rõ ràng (tối thiểu 5 ký tự).', 'warning');
-            return;
-        }
 
         const cancelBtn = document.getElementById('btnOrderCancelAction');
         state.isProcessingOrderAction = true;
@@ -5472,7 +5542,8 @@
             const mainEl = document.querySelector('.admin-main');
             if (mainEl) mainEl.scrollLeft = 0;
         } catch (e) {}
-        if (window.location.hash !== '#promotions') {
+        if (getAdminViewFromLocation() !== 'promotions') {
+            try { window.history.pushState({ view: 'promotions' }, '', '/admin/promotions'); } catch (_) {}
             switchTab('promotions');
         } else {
             await loadPromotionsModule();
@@ -10457,7 +10528,7 @@
 CẢNH BÁO: Nhân sự này đang là Cửa Hàng Trưởng của ${employee.branch_name}. Cần bổ nhiệm người thay thế theo quy định.`;
             }
 
-            if (!confirm(confirmMsg)) return;
+            if (!(await uiConfirm(confirmMsg, { title: 'Xác nhận ngừng làm việc' }))) return;
 
             const res = await ReveAdminAPI.terminateEmployee(empId, 'Ngừng làm việc theo quyết định nhân sự');
             showToast(`Đã chuyển trạng thái nhân sự "${res.employee.name}" sang "Ngừng làm việc".`, 'success');
@@ -13353,7 +13424,7 @@ CẢNH BÁO: Nhân sự này đang là Cửa Hàng Trưởng của ${employee.br
                 String(payload.paymentBank) !== String(prev.paymentBank);
 
             if (sensitiveChanged) {
-                const ok = window.confirm('Bạn đang thay đổi cấu hình giao hàng, thuế VAT hoặc tài khoản nhận chuyển khoản. Thay đổi chỉ áp dụng cho giao dịch mới, không tính lại đơn hàng lịch sử. Xác nhận lưu?');
+                const ok = await uiConfirm('Bạn đang thay đổi cấu hình giao hàng, thuế VAT hoặc tài khoản nhận chuyển khoản. Thay đổi chỉ áp dụng cho giao dịch mới, không tính lại đơn hàng lịch sử. Xác nhận lưu?', { title: 'Xác nhận lưu cấu hình' });
                 if (!ok) return;
             }
 
@@ -13827,7 +13898,7 @@ CẢNH BÁO: Nhân sự này đang là Cửa Hàng Trưởng của ${employee.br
             const target = users.find(u => u.id === Number(userId));
             const actionLabel = target && target.status === 'ACTIVE' ? 'khóa' : 'mở khóa';
             if (target && target.username !== 'admin') {
-                const ok = window.confirm(`Xác nhận ${actionLabel} tài khoản "${target.username}" (${target.fullName})?`);
+                const ok = await uiConfirm(`Xác nhận ${actionLabel} tài khoản "${target.username}" (${target.fullName})?`, { title: 'Xác nhận thay đổi trạng thái' });
                 if (!ok) return;
             }
             const res = await ReveAdminAPI.toggleAdminUserStatus(userId);
@@ -13912,7 +13983,7 @@ CẢNH BÁO: Nhân sự này đang là Cửa Hàng Trưởng của ${employee.br
         const entries = Object.entries(fe05hState.rbacPendingChanges);
         if (entries.length === 0) return;
         const roleCode = document.getElementById('rbacRoleSelect')?.value || 'OPS_MANAGER';
-        const ok = window.confirm(`Xác nhận lưu ${entries.length} thay đổi phân quyền cho vai trò ${ReveAdminAPI.formatRoleName(roleCode)}?`);
+        const ok = await uiConfirm(`Xác nhận lưu ${entries.length} thay đổi phân quyền cho vai trò ${ReveAdminAPI.formatRoleName(roleCode)}?`, { title: 'Xác nhận lưu phân quyền' });
         if (!ok) return;
         try {
             const changes = entries.map(([k, allowed]) => {
@@ -14120,9 +14191,150 @@ CẢNH BÁO: Nhân sự này đang là Cửa Hàng Trưởng của ${employee.br
         const modal = document.getElementById(modalId);
         if (modal) {
             modal.classList.remove('active');
-            document.body.style.overflow = '';
+            if (!document.querySelector('.modal-backdrop.active')) {
+                document.body.style.overflow = '';
+            }
         }
     }
+
+    let _adminDialogCancelHandler = null;
+
+    function openAdminDialog({
+        mode = 'confirm',
+        title = 'Xác nhận thao tác',
+        message = '',
+        confirmText = 'Xác nhận',
+        cancelText = 'Hủy',
+        placeholder = '',
+        defaultValue = '',
+        minLength = 0,
+        minLengthMessage = ''
+    }) {
+        const modal = document.getElementById('modalAdminDialog');
+        const titleEl = document.getElementById('adminDialogTitle');
+        const msgEl = document.getElementById('adminDialogMessage');
+        const inputWrap = document.getElementById('adminDialogInputWrap');
+        const inputEl = document.getElementById('adminDialogInput');
+        const errorEl = document.getElementById('adminDialogInputError');
+        const btnOk = document.getElementById('btnAdminDialogOk');
+        const btnCancel = document.getElementById('btnAdminDialogCancel');
+        const btnClose = document.getElementById('btnAdminDialogClose');
+
+        if (!modal || !btnOk || !btnCancel) {
+            return Promise.resolve(mode === 'prompt' ? null : mode === 'alert' ? undefined : false);
+        }
+
+        if (typeof _adminDialogCancelHandler === 'function') {
+            _adminDialogCancelHandler();
+        }
+
+        return new Promise(resolve => {
+            let settled = false;
+            const cleanup = () => {
+                document.removeEventListener('keydown', onKeyDown, true);
+                _adminDialogCancelHandler = null;
+                closeModal('modalAdminDialog');
+            };
+            const finish = value => {
+                if (settled) return;
+                settled = true;
+                cleanup();
+                resolve(value);
+            };
+            const onCancel = () => {
+                finish(mode === 'prompt' ? null : mode === 'alert' ? undefined : false);
+            };
+            const onConfirm = () => {
+                if (mode === 'prompt' && inputEl) {
+                    const val = inputEl.value;
+                    if (minLength > 0 && val.trim().length < minLength) {
+                        if (errorEl) {
+                            errorEl.textContent = minLengthMessage || `Vui lòng nhập tối thiểu ${minLength} ký tự.`;
+                            errorEl.style.display = 'block';
+                        }
+                        inputEl.focus();
+                        return;
+                    }
+                    finish(val);
+                    return;
+                }
+                finish(mode === 'alert' ? undefined : true);
+            };
+            const onKeyDown = e => {
+                if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onCancel();
+                } else if (e.key === 'Enter' && mode !== 'prompt') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onConfirm();
+                }
+            };
+
+            _adminDialogCancelHandler = onCancel;
+            if (titleEl) titleEl.textContent = title;
+            if (msgEl) msgEl.textContent = message || '';
+
+            if (inputWrap && inputEl) {
+                if (mode === 'prompt') {
+                    inputWrap.style.display = 'block';
+                    inputEl.placeholder = placeholder || '';
+                    inputEl.value = defaultValue || '';
+                    if (errorEl) {
+                        errorEl.textContent = '';
+                        errorEl.style.display = 'none';
+                    }
+                    inputEl.oninput = () => {
+                        if (errorEl) errorEl.style.display = 'none';
+                    };
+                } else {
+                    inputWrap.style.display = 'none';
+                }
+            }
+
+            if (mode === 'alert') {
+                btnCancel.style.display = 'none';
+                btnOk.textContent = confirmText || 'Đóng';
+            } else {
+                btnCancel.style.display = 'inline-flex';
+                btnCancel.textContent = cancelText || 'Hủy';
+                btnOk.textContent = confirmText || 'Xác nhận';
+            }
+
+            btnOk.onclick = onConfirm;
+            btnCancel.onclick = onCancel;
+            if (btnClose) btnClose.onclick = onCancel;
+
+            document.addEventListener('keydown', onKeyDown, true);
+            openModal('modalAdminDialog');
+            setTimeout(() => {
+                if (mode === 'prompt' && inputEl) {
+                    inputEl.focus();
+                } else {
+                    btnOk.focus();
+                }
+            }, 30);
+        });
+    }
+
+    function uiConfirm(message, options = {}) {
+        return openAdminDialog(Object.assign({ mode: 'confirm', message }, options));
+    }
+
+    function uiAlert(message, options = {}) {
+        return openAdminDialog(Object.assign({ mode: 'alert', title: 'Thông báo', confirmText: 'Đóng', message }, options));
+    }
+
+    function uiPrompt(message, options = {}) {
+        return openAdminDialog(Object.assign({ mode: 'prompt', title: 'Nhập thông tin', message }, options));
+    }
+
+    window.ReveAdminDialog = {
+        confirm: uiConfirm,
+        alert: uiAlert,
+        prompt: uiPrompt
+    };
 
     // Đóng modal khi click ra ngoài vùng nền
     document.querySelectorAll('.modal-backdrop').forEach(backdrop => {
@@ -14132,8 +14344,14 @@ CẢNH BÁO: Nhân sự này đang là Cửa Hàng Trưởng của ${employee.br
                     cancelDeleteModal();
                     return;
                 }
+                if (this.id === 'modalAdminDialog') {
+                    if (typeof _adminDialogCancelHandler === 'function') _adminDialogCancelHandler();
+                    return;
+                }
                 this.classList.remove('active');
-                document.body.style.overflow = '';
+                if (!document.querySelector('.modal-backdrop.active')) {
+                    document.body.style.overflow = '';
+                }
             }
         });
     });
@@ -14393,7 +14611,7 @@ CẢNH BÁO: Nhân sự này đang là Cửa Hàng Trưởng của ${employee.br
                 }).join('');
                 if (remaining.length > 0) {
                     const allNamesStr = allGroups.map(g => groupNames[g] || g).join(', ');
-                    groupsHtml += ` <span class="badge" style="background: #EAE6E1; color: #555; font-size: 10px; padding: 2px 5px; border-radius: 3px; cursor: pointer; font-weight: 600; white-space: nowrap;" title="Tất cả nhóm: ${escapeHtml(allNamesStr)}" onclick="alert('Nhóm nhu cầu của ${escapeHtml(combo.name)}:\\n• ${escapeHtml(allNamesStr).replace(/'/g, "\\'")}')">+${remaining.length}</span>`;
+                    groupsHtml += ` <span class="badge" style="background: #EAE6E1; color: #555; font-size: 10px; padding: 2px 5px; border-radius: 3px; cursor: pointer; font-weight: 600; white-space: nowrap;" title="Tất cả nhóm: ${escapeHtml(allNamesStr)}" onclick="window.ReveAdminDialog && window.ReveAdminDialog.alert('Nhóm nhu cầu của ${escapeHtml(combo.name)}:\\n• ${escapeHtml(allNamesStr).replace(/'/g, "\\'")}', { title: 'Nhóm nhu cầu' })">+${remaining.length}</span>`;
                 }
             }
 
@@ -15894,9 +16112,9 @@ CẢNH BÁO: Nhân sự này đang là Cửa Hàng Trưởng của ${employee.br
         state.isBranchFormDirty = true;
     }
 
-    function closeBranchFormModal() {
+    async function closeBranchFormModal() {
         if (state.isBranchFormDirty) {
-            const confirmed = confirm('Bạn có những thay đổi chưa lưu trên form chi nhánh. Bạn có chắc muốn đóng và hủy bỏ các thay đổi này?');
+            const confirmed = await uiConfirm('Bạn có những thay đổi chưa lưu trên form chi nhánh. Bạn có chắc muốn đóng và hủy bỏ các thay đổi này?', { title: 'Xác nhận đóng form', confirmText: 'Đóng và hủy thay đổi' });
             if (!confirmed) return;
         }
         closeModal('modalBranchForm');
@@ -16078,12 +16296,12 @@ CẢNH BÁO: Nhân sự này đang là Cửa Hàng Trưởng của ${employee.br
 
             const isCurrentlyActive = branch.status === 'ACTIVE';
             if (isCurrentlyActive) {
-                const confirmed = confirm(
-                    `XÁC NHẬN TẠM NGỪNG HOẠT ĐỘNG CHI NHÁNH\n\n` +
+                const confirmed = await uiConfirm(
                     `Chi nhánh: ${branch.name} (${branch.code})\n\n` +
                     `LƯU Ý NGHIỆP VỤ:\n` +
                     `Khi chuyển sang trạng thái "Ngừng hoạt động", chi nhánh này sẽ KHÔNG THỂ tiếp nhận bất kỳ đơn hàng mới nào trên toàn hệ thống và tạm dừng phục vụ khách hàng.\n\n` +
-                    `Bạn có chắc chắn muốn ngừng hoạt động chi nhánh này không?`
+                    `Bạn có chắc chắn muốn ngừng hoạt động chi nhánh này không?`,
+                    { title: 'Xác nhận tạm ngừng hoạt động chi nhánh', confirmText: 'Ngừng hoạt động' }
                 );
                 if (!confirmed) return;
             }
@@ -17352,24 +17570,31 @@ formatNumberVi,
         if (!canvas || typeof Chart === 'undefined') return;
         _destroyCostsChart('cogsTop', canvas);
 
-        const metric = document.getElementById('cogsChartMetricSelect')?.value || 'gross_profit';
-        const metricLabels = {
-            gross_profit: 'Lợi nhuận gộp (đ)',
-            net_revenue: 'Doanh thu thuần (đ)',
-            total_cogs: 'Tổng giá vốn (đ)',
-            gross_margin_pct: 'Biên lợi nhuận gộp (%)'
+        const mode = document.getElementById('cogsChartMetricSelect')?.value || 'cogs_ratio_desc';
+        const modeConfigs = {
+            cogs_ratio_desc: { field: 'cogs_ratio_pct', label: 'Tỷ lệ giá vốn (%)', isPct: true, asc: false, color: 'rgba(194, 65, 12, 0.82)' },
+            profit_desc: { field: 'gross_profit', label: 'Lợi nhuận gộp (đ)', isPct: false, asc: false, color: 'rgba(46, 125, 50, 0.82)' },
+            margin_asc: { field: 'gross_margin_pct', label: 'Biên lợi nhuận gộp (%)', isPct: true, asc: true, color: 'rgba(0, 121, 107, 0.82)' }
         };
-        const sorted = [...(items || [])].sort((a, b) => Number(b[metric] || 0) - Number(a[metric] || 0)).slice(0, 10);
+        const cfg = modeConfigs[mode] || modeConfigs.cogs_ratio_desc;
+        const valOf = p => {
+            if (p[cfg.field] !== undefined && p[cfg.field] !== null) return Number(p[cfg.field]);
+            if (cfg.field === 'cogs_ratio_pct' && p.net_revenue > 0) return Number(((p.total_cogs || 0) / p.net_revenue) * 100);
+            return 0;
+        };
+        const sorted = [...(items || [])]
+            .sort((a, b) => cfg.asc ? valOf(a) - valOf(b) : valOf(b) - valOf(a))
+            .slice(0, 10);
         if (sorted.length === 0) return;
 
         _costsCharts.cogsTop = new Chart(canvas.getContext('2d'), {
             type: 'bar',
             data: {
-                labels: sorted.map(p => `${p.product_name}${p.size ? ' (' + p.size + ')' : ''}`),
+                labels: sorted.map(p => `${p.product_name}${p.size && p.size !== '—' ? ' (' + p.size + ')' : ''}`),
                 datasets: [{
-                    label: metricLabels[metric] || 'Giá trị',
-                    data: sorted.map(p => Number(p[metric] || 0)),
-                    backgroundColor: metric === 'total_cogs' ? 'rgba(194, 65, 12, 0.82)' : (metric === 'gross_margin_pct' ? 'rgba(0, 121, 107, 0.82)' : 'rgba(46, 125, 50, 0.82)'),
+                    label: cfg.label,
+                    data: sorted.map(valOf),
+                    backgroundColor: cfg.color,
                     borderRadius: 4
                 }]
             },
@@ -17381,7 +17606,7 @@ formatNumberVi,
                     legend: { display: false },
                     tooltip: {
                         callbacks: {
-                            label: (ctx) => metric === 'gross_margin_pct'
+                            label: (ctx) => cfg.isPct
                                 ? `${formatPercentageVi(ctx.parsed.x || 0)}`
                                 : `${formatCurrency(ctx.parsed.x || 0)}`
                         }
@@ -17392,7 +17617,7 @@ formatNumberVi,
                         beginAtZero: true,
                         ticks: {
                             font: { size: 10 },
-                            callback: (v) => metric === 'gross_margin_pct' ? `${v}%` : `${Math.round(v / 1000000).toLocaleString('vi-VN')} tr`
+                            callback: (v) => cfg.isPct ? `${v}%` : `${Math.round(v / 1000000).toLocaleString('vi-VN')} tr`
                         }
                     },
                     y: { ticks: { font: { size: 11 } } }
@@ -17509,53 +17734,80 @@ formatNumberVi,
         if (!canvas || typeof Chart === 'undefined' || !benchmark) return;
         _destroyCostsChart('benchmark', canvas);
 
-        const metric = document.getElementById('benchmarkChartMetric')?.value || 'net_revenue';
+        const metric = document.getElementById('benchmarkChartMetric')?.value || 'profit';
         const branches = benchmark.branches || [];
         if (branches.length === 0) return;
 
-        const isPct = metric === 'operating_margin_pct';
-        const metricLabel = metric === 'profit_after_opex'
-            ? 'Lợi nhuận sau CPVH (đ)'
-            : (isPct ? 'Biên lợi nhuận (%)' : 'Doanh thu thuần (đ)');
+        const labels = branches.map(b => b.branch_name || b.branch_code);
+        const isCostStructure = metric === 'cost_structure';
+
+        const datasets = isCostStructure
+            ? [
+                {
+                    label: 'Mặt bằng (RENT)',
+                    data: branches.map(b => Number(b.opex_by_category?.RENT || 0)),
+                    backgroundColor: 'rgba(194, 65, 12, 0.82)',
+                    borderRadius: 4
+                },
+                {
+                    label: 'Nhân sự (LABOR)',
+                    data: branches.map(b => Number(b.opex_by_category?.LABOR || 0)),
+                    backgroundColor: 'rgba(21, 101, 192, 0.82)',
+                    borderRadius: 4
+                },
+                {
+                    label: 'Chi phí khác',
+                    data: branches.map(b => {
+                        const rent = Number(b.opex_by_category?.RENT || 0);
+                        const labor = Number(b.opex_by_category?.LABOR || 0);
+                        return Math.max(0, Number(b.total_opex || 0) - rent - labor);
+                    }),
+                    backgroundColor: 'rgba(123, 31, 162, 0.78)',
+                    borderRadius: 4
+                }
+            ]
+            : [
+                {
+                    label: 'Doanh thu thuần',
+                    data: branches.map(b => Number(b.net_revenue || 0)),
+                    backgroundColor: 'rgba(21, 101, 192, 0.82)',
+                    borderRadius: 4
+                },
+                {
+                    label: 'Lợi nhuận sau chi phí',
+                    data: branches.map(b => Number(b.profit_after_opex || 0)),
+                    backgroundColor: branches.map(b => Number(b.profit_after_opex || 0) >= 0 ? 'rgba(46, 125, 50, 0.82)' : 'rgba(198, 40, 40, 0.82)'),
+                    borderRadius: 4
+                }
+            ];
 
         _costsCharts.benchmark = new Chart(canvas.getContext('2d'), {
             type: 'bar',
-            data: {
-                labels: branches.map(b => b.branch_name || b.branch_code),
-                datasets: [{
-                    label: metricLabel,
-                    data: branches.map(b => Number(b[metric] || 0)),
-                    backgroundColor: branches.map(b => {
-                        if (metric === 'profit_after_opex' || isPct) {
-                            return Number(b[metric] || 0) >= 0 ? 'rgba(46, 125, 50, 0.82)' : 'rgba(198, 40, 40, 0.82)';
-                        }
-                        return 'rgba(21, 101, 192, 0.82)';
-                    }),
-                    borderRadius: 4
-                }]
-            },
+            data: { labels, datasets },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: {
-                    legend: { display: false },
+                    legend: { display: true, position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
                     tooltip: {
                         callbacks: {
-                            label: (ctx) => isPct
-                                ? `${formatPercentageVi(ctx.parsed.y || 0)}`
-                                : `${formatCurrency(ctx.parsed.y || 0)}`
+                            label: (ctx) => `${ctx.dataset.label}: ${formatCurrency(ctx.parsed.y || 0)}`
                         }
                     }
                 },
                 scales: {
                     y: {
                         beginAtZero: true,
+                        stacked: isCostStructure,
                         ticks: {
                             font: { size: 10 },
-                            callback: (v) => isPct ? `${v}%` : `${Math.round(v / 1000000).toLocaleString('vi-VN')} tr`
+                            callback: (v) => `${Math.round(v / 1000000).toLocaleString('vi-VN')} tr`
                         }
                     },
-                    x: { ticks: { font: { size: 10.5 } } }
+                    x: {
+                        stacked: isCostStructure,
+                        ticks: { font: { size: 10.5 } }
+                    }
                 }
             }
         });

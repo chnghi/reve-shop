@@ -213,7 +213,7 @@
             if (requestedGrant) {
                 try {
                     access.selectGrant(ctx, requestedGrant, sessionStorage, localStorage);
-                    window.location.replace('/admin/#' + access.defaultRoute(ctx));
+                    window.location.replace('/admin/' + access.defaultRoute(ctx));
                     return;
                 } catch (err) {
                     if (banner) {
@@ -255,7 +255,7 @@
                         btn.addEventListener('click', () => {
                             access.selectGrant(ctx, grant.id, sessionStorage, localStorage);
                             const nextCtx = { ...ctx, active: grant };
-                            window.location.replace('/admin/#' + access.defaultRoute(nextCtx));
+                            window.location.replace('/admin/' + access.defaultRoute(nextCtx));
                         });
                     }
                     grid.appendChild(btn);

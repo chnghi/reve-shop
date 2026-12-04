@@ -22,6 +22,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     // Returning from the existing logout must also clear stale active role and filters.
     if (!api.getCurrentAdmin()) access.clearSession(localStorage,sessionStorage);
+    if (new URLSearchParams(window.location.search).get('reason') === 'idle') {
+        showError('Phiên đăng nhập đã tự động đăng xuất do không có thao tác trong 5 phút.');
+    }
     toggle.addEventListener('click', () => {
         const reveal = password.type === 'password';
         password.type = reveal ? 'text' : 'password';
@@ -44,7 +47,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (ctx.grants && ctx.grants.length > 1) {
                 window.location.replace('/admin/role-select.html');
             } else {
-                window.location.replace('/admin/#' + access.defaultRoute(ctx));
+                window.location.replace('/admin/' + access.defaultRoute(ctx));
             }
         } catch (error) {
             const text = String(error?.message || '');

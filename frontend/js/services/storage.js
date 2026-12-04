@@ -1,13 +1,78 @@
-// Quản lý giỏ hàng, đơn hàng và tài khoản trong localStorage / sessionStorage
+// Quản lý giỏ hàng (guest localStorage) và tích hợp REST API Backend (/api/v1)
+const REVE_API_BASE = (typeof window !== 'undefined' && window.REVE_API_BASE)
+    ? window.REVE_API_BASE
+    : 'http://localhost:8080';
 
 const STORAGE_KEYS = {
     CART: 'reve_cart_items',
     USERS: 'reve_users',
     CURRENT_USER: 'reve_user',
+    CUSTOMER_TOKEN: 'reve_customer_jwt',
     ORDERS: 'reve_orders',
     VOUCHERS: 'reve_applied_voucher',
     ADDRESSES: 'reve_addresses'
 };
+
+function getCustomerToken() {
+    try {
+        return localStorage.getItem(STORAGE_KEYS.CUSTOMER_TOKEN) || '';
+    } catch (e) {
+        return '';
+    }
+}
+
+async function reveApiFetch(path, options = {}) {
+    const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
+    const token = getCustomerToken();
+    if (token) {
+        headers['Authorization'] = 'Bearer ' + token;
+    }
+    const res = await fetch(REVE_API_BASE + path, Object.assign({}, options, { headers }));
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+        throw new Error(json.message || ('HTTP ' + res.status));
+    }
+    return json.data !== undefined ? json.data : json;
+}
+
+async function apiLoginCustomer(identifier, password) {
+    const data = await reveApiFetch('/api/v1/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ identifier, password })
+    });
+    if (data && data.token) {
+        localStorage.setItem(STORAGE_KEYS.CUSTOMER_TOKEN, data.token);
+        localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(data));
+    }
+    return data;
+}
+
+async function apiRegisterCustomer(payload) {
+    const data = await reveApiFetch('/api/v1/auth/register', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+    });
+    if (data && data.token) {
+        localStorage.setItem(STORAGE_KEYS.CUSTOMER_TOKEN, data.token);
+        localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(data));
+    }
+    return data;
+}
+
+async function apiGetCustomerProfile() {
+    return reveApiFetch('/api/v1/account/profile');
+}
+
+async function apiGetCustomerOrders(page = 0, size = 20) {
+    return reveApiFetch(`/api/v1/account/orders?page=${page}&size=${size}`);
+}
+
+async function apiCreateOrder(orderPayload) {
+    return reveApiFetch('/api/v1/orders', {
+        method: 'POST',
+        body: JSON.stringify(orderPayload)
+    });
+}
 
 // Đọc giỏ hàng từ localStorage (tự lọc bỏ món không còn trong thực đơn)
 function getCart() {
@@ -428,4 +493,11 @@ if (typeof window !== 'undefined') {
     window.clearCart = clearCart;
     window.getStoredOrders = getStoredOrders;
     window.saveOrder = saveOrder;
+    window.REVE_API_BASE = REVE_API_BASE;
+    window.reveApiFetch = reveApiFetch;
+    window.apiLoginCustomer = apiLoginCustomer;
+    window.apiRegisterCustomer = apiRegisterCustomer;
+    window.apiGetCustomerProfile = apiGetCustomerProfile;
+    window.apiGetCustomerOrders = apiGetCustomerOrders;
+    window.apiCreateOrder = apiCreateOrder;
 }

@@ -3247,7 +3247,7 @@
                                 </div>
                                 <div class="form-row">
                                     <div class="form-group">
-                                        <label class="form-label" for="settingPaymentBank">Tài khoản nhận VietQR (cấu hình hiển thị):</label>
+                                        <label class="form-label" for="settingPaymentBank">Tài khoản nhận tiền:</label>
                                         <select class="form-select" id="settingPaymentBank">
                                             <option value="MBBANK">MB Bank — Rêve Official (Đang bật)</option>
                                             <option value="VIETCOMBANK">Vietcombank — Rêve Treasury (Dự phòng)</option>
@@ -6942,6 +6942,27 @@
             <div class="modal-footer" style="padding: 12px 22px; display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--color-border-light);">
                 <button type="button" class="btn-secondary" id="btnPromoConfirmCancel" onclick="ReveAdminApp.closeModal('modalPromoConfirm')">Đóng</button>
                 <button type="button" class="btn-primary" id="btnPromoConfirmOk" style="display: none;">Xác nhận</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4b-2. Modal Hộp Thoại Chung (Thay thế confirm/alert/prompt trình duyệt) -->
+    <div class="modal-backdrop" id="modalAdminDialog" style="z-index: 10050;">
+        <div class="admin-modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="adminDialogTitle" style="max-width: 480px; width: 92%;">
+            <div class="modal-header">
+                <h3 class="modal-title" id="adminDialogTitle" style="font-size: 15.5px; margin: 0;">Xác nhận</h3>
+                <button type="button" class="btn-modal-close" id="btnAdminDialogClose" aria-label="Đóng" title="Đóng"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-body" style="padding: 18px 22px;">
+                <div id="adminDialogMessage" style="font-size: 13.5px; line-height: 1.55; color: var(--color-text, #2C1810); white-space: pre-line;"></div>
+                <div id="adminDialogInputWrap" style="display: none; margin-top: 12px;">
+                    <textarea id="adminDialogInput" class="form-control" rows="3" style="width: 100%; font-size: 13.5px; resize: vertical;" placeholder=""></textarea>
+                    <div id="adminDialogInputError" style="display: none; color: #b91c1c; font-size: 12px; margin-top: 6px;"></div>
+                </div>
+            </div>
+            <div class="modal-footer" style="padding: 12px 22px; display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--color-border-light);">
+                <button type="button" class="btn-secondary" id="btnAdminDialogCancel">Hủy</button>
+                <button type="button" class="btn-primary" id="btnAdminDialogOk">Xác nhận</button>
             </div>
         </div>
     </div>
