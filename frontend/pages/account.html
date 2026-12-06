@@ -584,6 +584,9 @@
     <script src="/js/utils/toast.js"></script>
     <script src="/js/utils/i18n.js"></script>
     <script src="/js/data/products.js"></script>
+    <script src="/js/services/api-client.js"></script>
+    <script src="/js/services/session.js"></script>
+    <script src="/js/services/auth-service.js"></script>
     <script src="/js/services/storage.js"></script>
     <script src="/js/services/promotions.js"></script>
     <script src="/js/services/loyalty.js"></script>
@@ -675,7 +678,49 @@
             return false;
         }
 
+        async function initIntegratedAccount() {
+            const panels = [...document.querySelectorAll('.account-panel-card')];
+            panels.forEach(panel => {panel.hidden = true;});
+            currentUser = getLoggedInUser();
+            if (!currentUser) {
+                window.location.replace('/dang-nhap/?redirect=/tai-khoan/');
+                return;
+            }
+            initLogoutFlow();
+            try {
+                const profile = await window.ReveAuth.customerProfile();
+                currentUser = getLoggedInUser();
+                if (!currentUser) return;
+                for (const [id, value] of Object.entries({sidebarUserName:profile.full_name,
+                    headerUserNameText:profile.full_name, sidebarUserContact:[profile.phone,profile.email].filter(Boolean).join(' • '),
+                    sidebarOrderCount:'—',sidebarPointsBadge:'Chưa khả dụng'})) {
+                    const node = document.getElementById(id); if (node) node.textContent = value;
+                }
+                for (const [id, value] of Object.entries({accName:profile.full_name,accPhone:profile.phone || '',accEmail:profile.email || ''})) {
+                    const node=document.getElementById(id);if(node){node.value=value;node.readOnly=true;}
+                }
+                document.querySelectorAll('#profileForm button').forEach(el=>{el.disabled=true;});
+                for (const panel of panels) {
+                    panel.hidden=false;
+                    const notice=document.createElement('p');
+                    notice.textContent=panel.id==='panelProfile' ? 'Thông tin đã xác nhận từ máy chủ. Chức năng chỉnh sửa chưa khả dụng.'
+                        : 'Chức năng này đang chờ tích hợp API; chưa có dữ liệu được xác minh để hiển thị.';
+                    if(panel.id==='panelProfile') panel.append(notice);else panel.replaceChildren(notice);
+                }
+                document.querySelectorAll('.account-nav-btn').forEach(btn=>btn.addEventListener('click',()=>{
+                    const tab=btn.getAttribute('data-tab');
+                    if(tab==='logout'){openLogoutModal();return;}
+                    const target={profile:'panelProfile',orders:'panelOrders',addresses:'panelAddresses',loyalty:'panelLoyalty',password:'panelPassword'}[tab];
+                    panels.forEach(panel=>panel.classList.toggle('active',panel.id===target));
+                }));
+            } catch (error) {
+                const panel=document.getElementById('panelProfile');
+                if(panel){panel.hidden=false;panel.textContent=error?.name==='ApiError' ? error.message : 'Không thể xác minh thông tin tài khoản. Vui lòng đăng nhập lại.';}
+            }
+        }
+
         function initAccountPage() {
+            if (window.ReveSession.mode === 'INTEGRATED') return initIntegratedAccount();
             // 1. Kiểm tra xác thực (Auth Guard)
             currentUser = getLoggedInUser();
             if (!currentUser) {
@@ -726,6 +771,7 @@
          * Đảm bảo có dữ liệu mẫu nếu localStorage trống để người dùng/giám khảo dễ dàng đánh giá
          */
         function ensureInitialMockData() {
+            if (window.ReveSession.mode === 'INTEGRATED') return;
             // Sổ địa chỉ ban đầu
             if (!localStorage.getItem('reve_addresses')) {
                 const initialAddresses = [
@@ -872,6 +918,7 @@
          * Tự động cộng điểm cho các đơn hàng hoàn tất chưa tích điểm của tài khoản hiện tại
          */
         function syncUserLoyaltyPoints() {
+            if (window.ReveSession.mode === 'INTEGRATED') return;
             if (!currentUser || typeof awardPointsForOrder !== 'function') return;
             try {
                 const orders = JSON.parse(localStorage.getItem('reve_orders') || '[]');
@@ -952,6 +999,7 @@
          * Khởi tạo Form Cập nhật Thông tin cá nhân
          */
         function initProfileForm() {
+            if (window.ReveSession.mode === 'INTEGRATED') return;
             const form = document.getElementById('profileForm');
             if (!form) return;
 
@@ -1006,6 +1054,7 @@
          * Render danh sách đơn hàng
          */
         function renderAccountOrders(filter = 'all') {
+            if (window.ReveSession.mode === 'INTEGRATED') return;
             const container = document.getElementById('accountOrdersList');
             if (!container) return;
 
@@ -1162,6 +1211,7 @@
          * Xem chi tiết đơn hàng modal
          */
         function openOrderDetailModal(orderCode) {
+            if (window.ReveSession.mode === 'INTEGRATED') return;
             const allOrders = JSON.parse(localStorage.getItem('reve_orders') || '[]');
             const order = allOrders.find(o => o.orderCode === orderCode);
             if (!order || !isOrderOwnedBy(order, currentUser)) {
@@ -1300,6 +1350,7 @@
          * Mua lại các món trong đơn hàng
          */
         function reorderItems(orderCode) {
+            if (window.ReveSession.mode === 'INTEGRATED') return;
             const orders = JSON.parse(localStorage.getItem('reve_orders') || '[]');
             const order = orders.find(o => o.orderCode === orderCode);
             if (!order || !order.items || order.items.length === 0) return;
@@ -1324,6 +1375,7 @@
          * Khởi tạo Form Đổi mật khẩu
          */
         function initChangePasswordForm() {
+            if (window.ReveSession.mode === 'INTEGRATED') return;
             const form = document.getElementById('changePasswordForm');
             if (!form) return;
 
@@ -1375,6 +1427,7 @@
          * Render sổ địa chỉ
          */
         function renderAccountAddresses() {
+            if (window.ReveSession.mode === 'INTEGRATED') return;
             const container = document.getElementById('accountAddressList');
             if (!container) return;
 
@@ -1417,6 +1470,7 @@
          * Khởi tạo Modal Thêm / Sửa Địa Chỉ
          */
         function initAddressModal() {
+            if (window.ReveSession.mode === 'INTEGRATED') return;
             const openBtn = document.getElementById('btnOpenAddAddressModal');
             if (openBtn) {
                 openBtn.addEventListener('click', () => openAddAddressModal());
@@ -1437,6 +1491,7 @@
         }
 
         function openAddAddressModal() {
+            if (window.ReveSession.mode === 'INTEGRATED') return;
             document.getElementById('addressModalTitle').textContent = 'Thêm Địa Chỉ Mới';
             document.getElementById('editAddressId').value = '';
             document.getElementById('addrRecipientName').value = currentUser.name || '';
@@ -1449,6 +1504,7 @@
         }
 
         function openEditAddressModal(addrId) {
+            if (window.ReveSession.mode === 'INTEGRATED') return;
             const addresses = JSON.parse(localStorage.getItem('reve_addresses') || '[]');
             const addr = addresses.find(a => a.id === addrId);
             if (!addr) return;
@@ -1470,6 +1526,7 @@
         }
 
         function handleSaveAddress(e) {
+            if (window.ReveSession.mode === 'INTEGRATED') return;
             e.preventDefault();
 
             const editId = document.getElementById('editAddressId').value;
@@ -1520,6 +1577,7 @@
         }
 
         function setDefaultAddress(addrId) {
+            if (window.ReveSession.mode === 'INTEGRATED') return;
             let addresses = JSON.parse(localStorage.getItem('reve_addresses') || '[]');
             addresses.forEach(a => {
                 a.isDefault = (a.id === addrId);
@@ -1530,6 +1588,7 @@
         }
 
         function deleteAddress(addrId) {
+            if (window.ReveSession.mode === 'INTEGRATED') return;
             if (!confirm('Bạn có chắc chắn muốn xóa địa chỉ này?')) return;
             let addresses = JSON.parse(localStorage.getItem('reve_addresses') || '[]');
             addresses = addresses.filter(a => a.id !== addrId);
@@ -1552,7 +1611,7 @@
 
             if (confirmBtn) {
                 confirmBtn.addEventListener('click', () => {
-                    sessionStorage.removeItem('reve_user');
+                    window.ReveAuth.logout('CUSTOMER');
                     showToast('Đã đăng xuất tài khoản. Đang chuyển hướng...', 'info');
                     setTimeout(() => {
                         window.location.href = '/';
@@ -1576,6 +1635,7 @@
            RÊVE LOYALTY POINTS LOGIC (TÍCH ĐIỂM & ĐỔI QUÀ)
            ========================================================================== */
         function renderAccountLoyalty() {
+            if (window.ReveSession.mode === 'INTEGRATED') return;
             const user = (typeof getLoggedInUser === 'function' ? getLoggedInUser() : null) || (typeof getCurrentUser === 'function' ? getCurrentUser() : null) || currentUser;
             if (!user) {
                 const loyaltyPanel = document.getElementById('panelLoyalty');
@@ -1684,6 +1744,7 @@
         }
 
         async function handleRedeemGiftClick(giftId) {
+            if (window.ReveSession.mode === 'INTEGRATED') return;
             const user = (typeof getLoggedInUser === 'function' ? getLoggedInUser() : null) || (typeof getCurrentUser === 'function' ? getCurrentUser() : null) || currentUser;
             if (!user) {
                 if (typeof showToast === 'function') showToast("Vui lòng đăng nhập để đổi quà.", "error");

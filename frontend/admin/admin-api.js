@@ -1416,7 +1416,7 @@
 
     function seedInitialData() {
         // 1. Tài khoản nhân viên / quản trị viên (seed tối thiểu admin gốc; ensureV2AccountsSeeded sẽ đồng bộ đủ 13 tài khoản chuẩn)
-        if (!localStorage.getItem(STORAGE_KEYS.ADMIN_USERS)) {
+        if (window.ReveSession?.mode === 'DEMO' && !localStorage.getItem(STORAGE_KEYS.ADMIN_USERS)) {
             const adminUsers = [
                 {
                     id: 1,
@@ -14155,6 +14155,7 @@
         },
 
         ensureV2AccountsSeeded: function () {
+            if (window.ReveSession?.mode !== 'DEMO') return [];
             let users = JSON.parse(localStorage.getItem(STORAGE_KEYS.ADMIN_USERS) || '[]');
             const v2Profiles = [
                 { id: 1, username: 'admin', password: 'reve123456', fullName: 'Nguyễn Hoàng Long', employeeCode: 'NV-001', email: 'admin@reve.vn', role: 'SUPER_ADMIN', scopeBranch: 'ALL', lastLoginAt: '2026-11-30T08:15:00+07:00', status: 'ACTIVE', createdAt: '2024-12-01T08:00:00Z' },
@@ -15163,38 +15164,20 @@
     // =========================================================================
     // TÍCH HỢP BACKEND SPRING BOOT 3 (/api/admin/*)
     // =========================================================================
-    const REVE_BACKEND_BASE = (typeof window !== 'undefined' && window.REVE_API_BASE)
-        ? window.REVE_API_BASE
-        : 'http://localhost:8080';
-
     function getAdminJwtToken() {
-        try {
-            const cur = JSON.parse(localStorage.getItem(STORAGE_KEYS.CURRENT_ADMIN) || 'null');
-            return cur && cur.token ? cur.token : '';
-        } catch (e) {
-            return '';
-        }
+        return window.ReveSession.getToken('ADMIN');
     }
 
+    let adminApiClient;
     async function adminBackendFetch(path, options = {}) {
-        const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
-        const token = getAdminJwtToken();
-        if (token && !token.startsWith('mock-jwt-token-')) {
-            headers['Authorization'] = 'Bearer ' + token;
+        const stamp = window.ReveSession.capture('ADMIN');
+        try {
+            return await window.ReveAuth.request('ADMIN', path, options);
+        } catch (error) {
+            if (error.status === 401 && stamp.token && !path.endsWith('/login')
+                && window.ReveSession.isCurrent('ADMIN', stamp)) ReveAdminAPI.handleApiAuthResponse(401);
+            throw error;
         }
-        const res = await fetch(REVE_BACKEND_BASE + path, Object.assign({}, options, { headers }));
-        const json = await res.json().catch(() => ({}));
-        if (res.status === 401) {
-            ReveAdminAPI.handleApiAuthResponse(401);
-            throw new Error(json.message || 'Phiên đăng nhập đã hết hạn.');
-        }
-        if (res.status === 403 || res.status === 423) {
-            throw new Error(json.message || 'Không đủ quyền hoặc tài khoản bị khóa.');
-        }
-        if (!res.ok) {
-            throw new Error(json.message || ('Lỗi API (' + res.status + ')'));
-        }
-        return json.data !== undefined ? json.data : json;
     }
 
     const _qs = (obj) => {
@@ -15207,20 +15190,75 @@
     };
 
     ReveAdminAPI.login = async function (username, password) {
-        const data = await adminBackendFetch('/api/admin/auth/login', {
-            method: 'POST',
-            body: JSON.stringify({ username: username.trim(), password })
-        });
-        localStorage.setItem(STORAGE_KEYS.CURRENT_ADMIN, JSON.stringify(data));
-        return data;
+        if (window.ReveSession.mode === 'DEMO') {
+            const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.ADMIN_USERS) || '[]');
+            const fixture = users.find(u => u.username === username.trim() && u.password === password && u.status === 'ACTIVE');
+            if (!fixture) throw new Error('ACCOUNT_UNAVAILABLE');
+            return window.ReveAuth.demoSession('ADMIN', fixture);
+        }
+        return window.ReveAuth.loginAdmin(username.trim(), password);
+    };
+    ReveAdminAPI.getCurrentAdmin = function () { return window.ReveSession.getSession('ADMIN'); };
+    ReveAdminAPI.getCurrentAdminProfile = async function () {
+        return window.ReveSession.mode === 'DEMO' ? this.getCurrentAdmin() : window.ReveAuth.adminProfile();
+    };
+    ReveAdminAPI.requireAuth = async function (allowedRoles = []) {
+        try {
+            const account = await this.getCurrentAdminProfile();
+            if (!account || allowedRoles.length && !allowedRoles.includes(account.role)) throw new Error('AUTH_REQUIRED');
+            return account;
+        } catch (_) { window.location.replace('/admin/login.html'); return null; }
+    };
+    ReveAdminAPI.logout = function () {
+        const result = window.ReveAuth.logout('ADMIN');
+        window.location.href = '/admin/login.html';
+        return result;
+    };
+    ReveAdminAPI.handleApiAuthResponse = function (status) {
+        if (Number(status) === 401) {
+            window.ReveSession.clearSession('ADMIN');
+            window.location.replace('/admin/login.html?reason=session_expired');
+        }
+        return Number(status) !== 401;
+    };
+    ReveAdminAPI.getVerifiedAuthContext = async function () {
+        const account = await this.getCurrentAdminProfile();
+        if (!account || !account.serverVerified) throw new Error('AUTH_REQUIRED');
+        return account;
     };
 
-    ReveAdminAPI.getCurrentAdminProfile = async function () {
-        const data = await adminBackendFetch('/api/admin/auth/me');
-        const cur = ReveAdminAPI.getCurrentAdmin() || {};
-        const merged = Object.assign({}, cur, data);
-        localStorage.setItem(STORAGE_KEYS.CURRENT_ADMIN, JSON.stringify(merged));
-        return merged;
+    const demoHasPermission = ReveAdminAPI.hasPermission;
+    const demoEffectivePermissions = ReveAdminAPI.getEffectivePermissions;
+    const demoScopeConstraint = ReveAdminAPI.getUserScopeConstraint;
+    ReveAdminAPI.getEffectivePermissions = function (roleCode) {
+        if (window.ReveSession.mode === 'DEMO') return demoEffectivePermissions.call(this, roleCode);
+        const current = this.getCurrentAdmin();
+        if (!current?.serverVerified || roleCode && roleCode !== current.role) return {};
+        const result = {};
+        for (const code of current.permissions) {
+            const match = /^([A-Z_]+)\.(VIEW|CREATE|EDIT|DELETE|EXPORT)$/.exec(code);
+            if (match) {result[match[1]] ||= {};result[match[1]][match[2].toLowerCase()] = true;}
+        }
+        return result;
+    };
+    ReveAdminAPI.hasPermission = function (moduleOrView, action = 'view') {
+        if (window.ReveSession.mode === 'DEMO') return demoHasPermission.call(this, moduleOrView, action);
+        const current = this.getCurrentAdmin();
+        const access = window.ReveAdminAccess;
+        if (!current?.serverVerified || !access) return false;
+        const moduleKey = this.VIEW_TO_RBAC_MODULE[moduleOrView] || String(moduleOrView).toUpperCase();
+        return access.can(access.contextFor(current, {}), moduleKey, action);
+    };
+    ReveAdminAPI._assertServiceAccess = function (moduleKey, action = 'view') {
+        if (!this.hasPermission(moduleKey, action)) throw new Error('AUTH_REQUIRED_OR_FORBIDDEN');
+        return true;
+    };
+    ReveAdminAPI.getUserScopeConstraint = function () {
+        if (window.ReveSession.mode === 'DEMO') return demoScopeConstraint.call(this);
+        const current = this.getCurrentAdmin();
+        if (!current?.serverVerified) return {scopeType:'NONE',marketCode:null,branchCode:null};
+        return {scopeType:current.scopeType === 'GLOBAL' ? 'ALL' : current.scopeType,
+            marketCode:current.marketCode || 'all',branchCode:current.branchCode || 'all'};
     };
 
     function toBackendOrderStatus(status) {

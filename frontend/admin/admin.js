@@ -108,7 +108,7 @@
     // Khởi tạo giao diện khi trang tải xong
     document.addEventListener('DOMContentLoaded', async function () {
         // 1. Kiểm tra quyền truy cập (Auth Guard)
-        state.adminUser = ReveAdminAPI.requireAuth();
+        state.adminUser = await ReveAdminAPI.requireAuth();
         if (!state.adminUser) return;
 
         // 1b. Nạp ngữ cảnh phân quyền tập trung ReveAdminAccess (FE-RBAC-01 / FE-RBAC-03)
@@ -153,43 +153,20 @@
     });
 
     function initAdminIdleAutoLogout() {
-        const IDLE_TIMEOUT_MS = 5 * 60 * 1000;
-        const IDLE_KEY = 'reve_admin_last_activity';
-        let lastWrite = 0;
-
-        const recordActivity = (force = false) => {
-            const now = Date.now();
-            if (!force && now - lastWrite < 1000) return;
-            lastWrite = now;
-            try { localStorage.setItem(IDLE_KEY, String(now)); } catch (_) {}
-        };
-
-        const checkIdle = () => {
-            if (!ReveAdminAPI.getCurrentAdmin()) return;
-            let last = lastWrite;
-            try {
-                const stored = Number(localStorage.getItem(IDLE_KEY));
-                if (stored > 0) last = Math.max(last, stored);
-            } catch (_) {}
-            if (last > 0 && Date.now() - last >= IDLE_TIMEOUT_MS) {
-                try { localStorage.removeItem(IDLE_KEY); } catch (_) {}
-                if (window.ReveAdminAccess) {
-                    window.ReveAdminAccess.clearSession(localStorage, sessionStorage);
-                }
-                localStorage.removeItem('reve_admin_current_user');
-                window.location.replace('/admin/login.html?reason=idle');
-            }
-        };
-
-        recordActivity(true);
-        ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click'].forEach(evt => {
-            document.addEventListener(evt, () => recordActivity(false), { passive: true });
+        const session = window.ReveSession;
+        let lastTouch = 0;
+        ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click'].forEach(type => {
+            document.addEventListener(type, () => {
+                if (Date.now() - lastTouch >= 1000) {session.touch('ADMIN');lastTouch = Date.now();}
+            }, {passive:true});
         });
-        document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible') checkIdle();
+        session.subscribe(context => {
+            if (context !== 'ADMIN') return;
+            state.adminUser = null; state.accessCtx = null;
+            document.querySelectorAll('.admin-content, main').forEach(el => {el.hidden = true;});
+            window.location.replace('/admin/login.html?reason=session_expired');
         });
-        window.addEventListener('focus', checkIdle);
-        setInterval(checkIdle, 5000);
+        setInterval(() => {session.getSession('ADMIN');}, 5000);
     }
 
     // Thông tin tài khoản đăng nhập trên sidebar (Đồng bộ tiếng Việt - FE-05A.2)

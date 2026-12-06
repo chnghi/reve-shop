@@ -1,8 +1,4 @@
 // Quản lý giỏ hàng (guest localStorage) và tích hợp REST API Backend (/api/v1)
-const REVE_API_BASE = (typeof window !== 'undefined' && window.REVE_API_BASE)
-    ? window.REVE_API_BASE
-    : 'http://localhost:8080';
-
 const STORAGE_KEYS = {
     CART: 'reve_cart_items',
     USERS: 'reve_users',
@@ -14,49 +10,25 @@ const STORAGE_KEYS = {
 };
 
 function getCustomerToken() {
-    try {
-        return localStorage.getItem(STORAGE_KEYS.CUSTOMER_TOKEN) || '';
-    } catch (e) {
-        return '';
-    }
+    return window.ReveSession.getToken('CUSTOMER');
 }
 
+let customerApiClient;
 async function reveApiFetch(path, options = {}) {
-    const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
-    const token = getCustomerToken();
-    if (token) {
-        headers['Authorization'] = 'Bearer ' + token;
+    // Authentication endpoints establish a new revision; other requests use the current one.
+    if (path === '/api/v1/auth/login' && options.method === 'POST') {
+        const body = options.json || JSON.parse(options.body);
+        return window.ReveAuth.loginCustomer(body.identifier, body.password);
     }
-    const res = await fetch(REVE_API_BASE + path, Object.assign({}, options, { headers }));
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-        throw new Error(json.message || ('HTTP ' + res.status));
-    }
-    return json.data !== undefined ? json.data : json;
+    return window.ReveAuth.request('CUSTOMER', path, options);
 }
 
 async function apiLoginCustomer(identifier, password) {
-    const data = await reveApiFetch('/api/v1/auth/login', {
-        method: 'POST',
-        body: JSON.stringify({ identifier, password })
-    });
-    if (data && data.token) {
-        localStorage.setItem(STORAGE_KEYS.CUSTOMER_TOKEN, data.token);
-        localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(data));
-    }
-    return data;
+    return window.ReveAuth.loginCustomer(identifier, password);
 }
 
 async function apiRegisterCustomer(payload) {
-    const data = await reveApiFetch('/api/v1/auth/register', {
-        method: 'POST',
-        body: JSON.stringify(payload)
-    });
-    if (data && data.token) {
-        localStorage.setItem(STORAGE_KEYS.CUSTOMER_TOKEN, data.token);
-        localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(data));
-    }
-    return data;
+    return window.ReveAuth.registerCustomer(payload);
 }
 
 async function apiGetCustomerProfile() {
@@ -493,7 +465,6 @@ if (typeof window !== 'undefined') {
     window.clearCart = clearCart;
     window.getStoredOrders = getStoredOrders;
     window.saveOrder = saveOrder;
-    window.REVE_API_BASE = REVE_API_BASE;
     window.reveApiFetch = reveApiFetch;
     window.apiLoginCustomer = apiLoginCustomer;
     window.apiRegisterCustomer = apiRegisterCustomer;

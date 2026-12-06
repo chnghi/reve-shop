@@ -22,8 +22,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     // Returning from the existing logout must also clear stale active role and filters.
     if (!api.getCurrentAdmin()) access.clearSession(localStorage,sessionStorage);
-    if (new URLSearchParams(window.location.search).get('reason') === 'idle') {
+    const reason = new URLSearchParams(window.location.search).get('reason');
+    if (reason === 'idle') {
         showError('Phiên đăng nhập đã tự động đăng xuất do không có thao tác trong 5 phút.');
+    } else if (reason === 'session_expired') {
+        showError('Phiên đăng nhập đã hết hạn hoặc bị thu hồi. Vui lòng đăng nhập lại.');
     }
     toggle.addEventListener('click', () => {
         const reveal = password.type === 'password';
@@ -51,7 +54,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         } catch (error) {
             const text = String(error?.message || '');
-            showError(text === 'ACCESS_NOT_CONFIGURED'
+            showError(error?.name === 'ApiError' ? error.message : text === 'ACCESS_NOT_CONFIGURED'
                 ? 'Tài khoản chưa được cấu hình vai trò hoặc phạm vi quản trị phù hợp.'
                 : text === 'ACCOUNT_UNAVAILABLE' || text.includes('bị khóa')
                     ? 'Tài khoản không khả dụng. Vui lòng liên hệ quản trị viên cấp cao.'
