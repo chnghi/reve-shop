@@ -24,6 +24,8 @@ public class UserPrincipal implements UserDetails {
     private final Long branchId;
     private final String branchCode;
     private final Set<String> permissions;
+    private final Long roleScopeId;
+    private final List<Map<String, Object>> roleScopes;
     private final Collection<? extends GrantedAuthority> authorities;
 
     public UserPrincipal(
@@ -45,6 +47,31 @@ public class UserPrincipal implements UserDetails {
             String branchCode,
             Set<String> permissions
     ) {
+        this(accountId, username, passwordHash, accountType, employeeId, customerId, fullName, email, status,
+                roleCode, roleName, scopeType, marketId, marketCode, branchId, branchCode, permissions, null, List.of());
+    }
+
+    public UserPrincipal(
+            Long accountId,
+            String username,
+            String passwordHash,
+            String accountType,
+            Long employeeId,
+            Long customerId,
+            String fullName,
+            String email,
+            String status,
+            String roleCode,
+            String roleName,
+            String scopeType,
+            Long marketId,
+            String marketCode,
+            Long branchId,
+            String branchCode,
+            Set<String> permissions,
+            Long roleScopeId,
+            List<Map<String, Object>> roleScopes
+    ) {
         this.accountId = accountId;
         this.username = username;
         this.passwordHash = passwordHash;
@@ -62,6 +89,8 @@ public class UserPrincipal implements UserDetails {
         this.branchId = branchId;
         this.branchCode = branchCode;
         this.permissions = permissions == null ? Set.of() : Set.copyOf(permissions);
+        this.roleScopeId = roleScopeId;
+        this.roleScopes = roleScopes == null ? List.of() : List.copyOf(roleScopes);
 
         List<GrantedAuthority> auths = new ArrayList<>();
         if (roleCode != null && !roleCode.isBlank()) {
@@ -88,6 +117,8 @@ public class UserPrincipal implements UserDetails {
     public Long getBranchId() { return branchId; }
     public String getBranchCode() { return branchCode; }
     public Set<String> getPermissions() { return permissions; }
+    public Long getRoleScopeId() { return roleScopeId; }
+    public List<Map<String, Object>> getRoleScopes() { return roleScopes; }
 
     public boolean hasPermission(String permissionCode) {
         if ("SUPER_ADMIN".equals(roleCode)) {

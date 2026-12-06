@@ -71,6 +71,21 @@ public class AdminAuthController {
         return ApiResponse.ok("Đăng xuất thành công", Map.of("loggedOut", true));
     }
 
+    @PostMapping("/switch-role")
+    public ApiResponse<Map<String, Object>> switchRole(@RequestBody Map<String, Object> body) {
+        UserPrincipal current = scopeContext.currentUser();
+        if (body == null || body.get("roleScopeId") == null) {
+            throw ApiException.badRequest("Thiếu roleScopeId.");
+        }
+        Long scopeId = ((Number) body.get("roleScopeId")).longValue();
+        UserPrincipal switched = principalService.loadByUsernameAndScopeId(current.getUsername(), scopeId)
+                .orElseThrow(() -> ApiException.forbidden("Vai trò hoặc phạm vi được chọn không thuộc tài khoản này."));
+        String token = jwtService.generateToken(switched);
+        Map<String, Object> data = toAuthPayload(switched);
+        data.put("token", token);
+        return ApiResponse.ok(data);
+    }
+
     @GetMapping("/me")
     public ApiResponse<Map<String, Object>> me() {
         UserPrincipal principal = scopeContext.currentUser();
@@ -84,6 +99,7 @@ public class AdminAuthController {
         map.put("fullName", p.getFullName());
         map.put("email", p.getEmail());
         map.put("status", p.getStatus());
+        map.put("roleScopeId", p.getRoleScopeId());
         map.put("role", p.getRoleCode());
         map.put("roleName", p.getRoleName());
         map.put("scopeType", p.getScopeType());
@@ -94,6 +110,7 @@ public class AdminAuthController {
         map.put("scopeMarket", p.getMarketCode());
         map.put("scopeBranch", p.getBranchCode() != null ? p.getBranchCode() : "ALL");
         map.put("permissions", p.getPermissions());
+        map.put("roleScopes", p.getRoleScopes());
         return map;
     }
 }

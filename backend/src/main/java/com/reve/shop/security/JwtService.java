@@ -32,14 +32,17 @@ public class JwtService {
     public String generateToken(UserPrincipal principal) {
         Date now = new Date();
         Date exp = new Date(now.getTime() + expirationMs);
+        java.util.Map<String, Object> claims = new java.util.HashMap<>();
+        claims.put("uid", principal.getAccountId());
+        claims.put("type", principal.getAccountType());
+        claims.put("role", principal.getRoleCode() == null ? "" : principal.getRoleCode());
+        claims.put("scope", principal.getScopeType() == null ? "" : principal.getScopeType());
+        if (principal.getRoleScopeId() != null) {
+            claims.put("scopeId", principal.getRoleScopeId());
+        }
         return Jwts.builder()
                 .subject(principal.getUsername())
-                .claims(Map.of(
-                        "uid", principal.getAccountId(),
-                        "type", principal.getAccountType(),
-                        "role", principal.getRoleCode() == null ? "" : principal.getRoleCode(),
-                        "scope", principal.getScopeType() == null ? "" : principal.getScopeType()
-                ))
+                .claims(claims)
                 .issuedAt(now)
                 .expiration(exp)
                 .signWith(key)

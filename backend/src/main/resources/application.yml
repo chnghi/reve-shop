@@ -51,5 +51,7 @@ reve:
       - http://localhost:5500
       - http://127.0.0.1:5500
   bootstrap:
-    activate-demo-accounts: true
+    activate-demo-accounts: ${BOOTSTRAP_DEMO_ACCOUNTS:false}
     demo-admin-password: ${DEMO_ADMIN_PASSWORD:reve123456}
+  seed:
+    test-orders: ${SEED_TEST_ORDERS:false}

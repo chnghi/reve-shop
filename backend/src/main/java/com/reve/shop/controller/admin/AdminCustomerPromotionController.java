@@ -173,4 +173,120 @@ public class AdminCustomerPromotionController {
         scopeContext.requirePermission("PROMOTIONS.VIEW");
         return ApiResponse.ok(jdbc.queryForList("SELECT * FROM loyalty_reward_items ORDER BY points_required ASC"));
     }
+
+    @GetMapping("/customers/{id}")
+    public ApiResponse<Map<String, Object>> customerDetail(@PathVariable Long id) {
+        scopeContext.requirePermission("CUSTOMERS.VIEW");
+        List<Map<String, Object>> rows = jdbc.queryForList("SELECT * FROM customers WHERE id = ?", id);
+        if (rows.isEmpty()) throw ApiException.notFound("Không tìm thấy khách hàng #" + id);
+        Map<String, Object> cust = new java.util.LinkedHashMap<>(rows.get(0));
+        cust.put("addresses", jdbc.queryForList("SELECT * FROM customer_addresses WHERE customer_id = ? ORDER BY is_default DESC, id DESC", id));
+        cust.put("pointTransactions", jdbc.queryForList("SELECT * FROM point_transactions WHERE customer_id = ? ORDER BY created_at DESC LIMIT 50", id));
+        return ApiResponse.ok(cust);
+    }
+
+    @PostMapping("/vouchers")
+    public ApiResponse<Map<String, Object>> createVoucher(@RequestBody Map<String, Object> body) {
+        scopeContext.requirePermission("PROMOTIONS.EDIT");
+        String code = String.valueOf(body.get("code")).trim().toUpperCase();
+        String name = String.valueOf(body.get("name")).trim();
+        String dtype = String.valueOf(body.getOrDefault("discountType", "FIXED_AMOUNT")).trim().toUpperCase();
+        java.math.BigDecimal dval = new java.math.BigDecimal(String.valueOf(body.get("discountValue")));
+        java.math.BigDecimal minOrder = body.get("minOrderValue") != null ? new java.math.BigDecimal(String.valueOf(body.get("minOrderValue"))) : java.math.BigDecimal.ZERO;
+        java.math.BigDecimal maxDiscount = body.get("maxDiscount") != null ? new java.math.BigDecimal(String.valueOf(body.get("maxDiscount"))) : null;
+        int usageLimit = body.get("usageLimit") instanceof Number n ? n.intValue() : 100;
+        String startDate = String.valueOf(body.get("startDate"));
+        String endDate = String.valueOf(body.get("endDate"));
+        boolean isNewOnly = Boolean.TRUE.equals(body.get("isNewCustomerOnly"));
+        jdbc.update(
+                """
+                INSERT INTO vouchers (code, name, discount_type, discount_value, min_order_value, max_discount, usage_limit, is_new_customer_only, start_date, end_date, is_active)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::timestamptz, ?::timestamptz, true)
+                """,
+                code, name, dtype, dval, minOrder, maxDiscount, usageLimit, isNewOnly, startDate, endDate
+        );
+        return ApiResponse.created(jdbc.queryForMap("SELECT * FROM vouchers WHERE code = ?", code));
+    }
+
+    @PutMapping("/vouchers/{code}")
+    public ApiResponse<Map<String, Object>> updateVoucher(@PathVariable String code, @RequestBody Map<String, Object> body) {
+        scopeContext.requirePermission("PROMOTIONS.EDIT");
+        int updated = jdbc.update(
+                """
+                UPDATE vouchers
+                SET name = COALESCE(?, name),
+                    usage_limit = COALESCE(?, usage_limit),
+                    is_active = COALESCE(?, is_active)
+                WHERE UPPER(code) = UPPER(?)
+                """,
+                body.get("name"),
+                body.get("usageLimit") instanceof Number n ? n.intValue() : null,
+                body.get("isActive") instanceof Boolean b ? b : null,
+                code
+        );
+        if (updated == 0) throw ApiException.notFound("Không tìm thấy voucher: " + code);
+        return ApiResponse.ok(jdbc.queryForMap("SELECT * FROM vouchers WHERE UPPER(code) = UPPER(?)", code));
+    }
+
+    @PostMapping("/flash-sales")
+    public ApiResponse<Map<String, Object>> createFlashSale(@RequestBody Map<String, Object> body) {
+        scopeContext.requirePermission("PROMOTIONS.EDIT");
+        String code = String.valueOf(body.get("code")).trim().toUpperCase();
+        String name = String.valueOf(body.get("name")).trim();
+        Long marketId = body.get("marketId") instanceof Number n ? n.longValue() : null;
+        Long branchId = body.get("branchId") instanceof Number n ? scopeContext.resolveBranchId(n.longValue()) : null;
+        String startTime = String.valueOf(body.get("startTime"));
+        String endTime = String.valueOf(body.get("endTime"));
+        Long id = jdbc.queryForObject(
+                """
+                INSERT INTO flash_sales (code, name, market_id, branch_id, start_time, end_time, is_active)
+                VALUES (?, ?, ?, ?, ?::timestamptz, ?::timestamptz, true) RETURNING id
+                """,
+                Long.class, code, name, marketId, branchId, startTime, endTime
+        );
+        return ApiResponse.created(jdbc.queryForMap("SELECT * FROM flash_sales WHERE id = ?", id));
+    }
+
+    @PatchMapping("/flash-sales/{id}/status")
+    public ApiResponse<Map<String, Object>> toggleFlashSaleStatus(@PathVariable Long id) {
+        scopeContext.requirePermission("PROMOTIONS.EDIT");
+        List<Map<String, Object>> rows = jdbc.queryForList("SELECT id, is_active FROM flash_sales WHERE id = ?", id);
+        if (rows.isEmpty()) throw ApiException.notFound("Không tìm thấy flash sale #" + id);
+        boolean next = !Boolean.TRUE.equals(rows.get(0).get("is_active"));
+        jdbc.update("UPDATE flash_sales SET is_active = ? WHERE id = ?", next, id);
+        return ApiResponse.ok(Map.of("id", id, "isActive", next));
+    }
+
+    @PostMapping("/loyalty-gifts")
+    public ApiResponse<Map<String, Object>> createLoyaltyGift(@RequestBody Map<String, Object> body) {
+        scopeContext.requirePermission("PROMOTIONS.EDIT");
+        String code = String.valueOf(body.get("code")).trim().toUpperCase();
+        String name = String.valueOf(body.get("name")).trim();
+        int pointsRequired = ((Number) body.get("pointsRequired")).intValue();
+        Long id = jdbc.queryForObject(
+                "INSERT INTO loyalty_reward_items (code, name, description, points_required, is_active) VALUES (?, ?, ?, ?, true) RETURNING id",
+                Long.class, code, name, body.get("description"), pointsRequired
+        );
+        return ApiResponse.created(jdbc.queryForMap("SELECT * FROM loyalty_reward_items WHERE id = ?", id));
+    }
+
+    @PutMapping("/loyalty-gifts/{id}")
+    public ApiResponse<Map<String, Object>> updateLoyaltyGift(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+        scopeContext.requirePermission("PROMOTIONS.EDIT");
+        int updated = jdbc.update(
+                """
+                UPDATE loyalty_reward_items
+                SET name = COALESCE(?, name),
+                    points_required = COALESCE(?, points_required),
+                    is_active = COALESCE(?, is_active)
+                WHERE id = ?
+                """,
+                body.get("name"),
+                body.get("pointsRequired") instanceof Number n ? n.intValue() : null,
+                body.get("isActive") instanceof Boolean b ? b : null,
+                id
+        );
+        if (updated == 0) throw ApiException.notFound("Không tìm thấy quà đổi điểm #" + id);
+        return ApiResponse.ok(jdbc.queryForMap("SELECT * FROM loyalty_reward_items WHERE id = ?", id));
+    }
 }

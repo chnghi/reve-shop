@@ -110,32 +110,82 @@ public class AdminBiController {
     public ApiResponse<Map<String, Object>> reportTab(
             @PathVariable String tab,
             @RequestParam(required = false) String market,
-            @RequestParam(required = false) String branch
+            @RequestParam(required = false) String branch,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size
     ) {
         scopeContext.requirePermission("FINANCE_BI.VIEW");
         String effectiveMarket = scopeContext.resolveMarketCode(market);
         String effectiveBranch = scopeContext.resolveBranchCode(branch);
 
-        List<Map<String, Object>> unitEconomics = jdbc.queryForList(
-                "SELECT * FROM v_product_unit_economics LIMIT 100"
-        );
+        List<Map<String, Object>> unitEconomics;
+        Long total = jdbc.queryForObject("SELECT count(*) FROM v_product_unit_economics", Long.class);
+        if (page != null && size != null) {
+            int safePage = Math.max(0, page);
+            int safeSize = Math.min(500, Math.max(1, size));
+            unitEconomics = jdbc.queryForList(
+                    "SELECT * FROM v_product_unit_economics ORDER BY product_id, sku_id LIMIT ? OFFSET ?",
+                    safeSize, safePage * safeSize
+            );
+        } else {
+            unitEconomics = jdbc.queryForList("SELECT * FROM v_product_unit_economics ORDER BY product_id, sku_id");
+        }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("tab", tab);
         payload.put("market", effectiveMarket == null ? "ALL" : effectiveMarket);
         payload.put("branch", effectiveBranch == null ? "ALL" : effectiveBranch);
+        payload.put("total", total == null ? 0 : total);
         payload.put("rows", unitEconomics);
         return ApiResponse.ok(payload);
     }
 
     @GetMapping("/bi/reports/export")
-    public ApiResponse<Map<String, Object>> exportReport(
+    public org.springframework.http.ResponseEntity<byte[]> exportReport(
             @RequestParam(required = false) String market,
             @RequestParam(required = false) String branch
     ) {
         scopeContext.requirePermission("FINANCE_BI.EXPORT");
-        scopeContext.resolveMarketCode(market);
-        scopeContext.resolveBranchCode(branch);
-        return ApiResponse.ok(Map.of("exportReady", true));
+        String effectiveMarket = scopeContext.resolveMarketCode(market);
+        String effectiveBranch = scopeContext.resolveBranchCode(branch);
+
+        StringBuilder where = new StringBuilder(" WHERE 1=1");
+        List<Object> params = new ArrayList<>();
+        if (effectiveMarket != null) {
+            where.append(" AND m.code = ?");
+            params.add(effectiveMarket);
+        }
+        if (effectiveBranch != null) {
+            where.append(" AND b.code = ?");
+            params.add(effectiveBranch);
+        }
+        List<Map<String, Object>> branchRows = jdbc.queryForList(
+                """
+                SELECT m.code AS market_code, b.code AS branch_code, b.name AS branch_name,
+                       COUNT(*) FILTER (WHERE o.order_status <> 'CANCELLED') AS active_orders,
+                       COALESCE(SUM(o.total_amount - o.refunded_amount - o.returned_amount)
+                           FILTER (WHERE o.order_status <> 'CANCELLED'), 0) AS net_revenue,
+                       COALESCE(SUM(o.total_cogs_amount) FILTER (WHERE o.order_status = 'COMPLETED' AND o.payment_status <> 'REFUNDED'), 0) AS cogs
+                FROM orders o
+                JOIN branches b ON b.id = o.branch_id
+                JOIN markets m ON m.id = o.market_id
+                """ + where + " GROUP BY m.code, b.code, b.name ORDER BY net_revenue DESC",
+                params.toArray()
+        );
+
+        StringBuilder csv = new StringBuilder("market_code,branch_code,branch_name,active_orders,net_revenue,cogs\n");
+        for (Map<String, Object> r : branchRows) {
+            csv.append(r.get("market_code")).append(',')
+               .append(r.get("branch_code")).append(',')
+               .append("\"").append(String.valueOf(r.get("branch_name")).replace("\"", "\"\"")).append("\",")
+               .append(r.get("active_orders")).append(',')
+               .append(r.get("net_revenue")).append(',')
+               .append(r.get("cogs")).append('\n');
+        }
+        byte[] bytes = csv.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        return org.springframework.http.ResponseEntity.ok()
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"bi-report.csv\"")
+                .contentType(new org.springframework.http.MediaType("text", "csv", java.nio.charset.StandardCharsets.UTF_8))
+                .body(bytes);
     }
 
     @GetMapping("/dss/findings")
@@ -143,6 +193,7 @@ public class AdminBiController {
             @RequestParam(required = false) String branch
     ) {
         scopeContext.requirePermission("FINANCE_BI.VIEW");
+        String effectiveMarket = scopeContext.resolveMarketCode(null);
         String effectiveBranch = scopeContext.resolveBranchCode(branch);
 
         StringBuilder sql = new StringBuilder(
@@ -152,11 +203,16 @@ public class AdminBiController {
                        COALESCE(SUM(ib.remaining_qty * ib.import_unit_cost), 0) AS expired_value
                 FROM inventory_batches ib
                 JOIN branches b ON b.id = ib.branch_id
+                JOIN markets m ON m.id = b.market_id
                 JOIN inventory_items ii ON ii.id = ib.inventory_item_id
                 WHERE ib.expired_at < CURRENT_DATE AND ib.remaining_qty > 0
                 """
         );
         List<Object> params = new ArrayList<>();
+        if (effectiveMarket != null) {
+            sql.append(" AND m.code = ?");
+            params.add(effectiveMarket);
+        }
         if (effectiveBranch != null) {
             sql.append(" AND b.code = ?");
             params.add(effectiveBranch);

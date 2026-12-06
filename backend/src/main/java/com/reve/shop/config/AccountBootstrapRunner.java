@@ -5,11 +5,13 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 @Component
+@ConditionalOnProperty(prefix = "reve.bootstrap", name = "activate-demo-accounts", havingValue = "true")
 public class AccountBootstrapRunner implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(AccountBootstrapRunner.class);
 
