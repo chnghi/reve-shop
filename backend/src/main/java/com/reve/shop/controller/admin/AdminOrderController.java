@@ -8,6 +8,9 @@ import com.reve.shop.security.UserPrincipal;
 import com.reve.shop.service.OrderInventoryService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
@@ -104,6 +107,89 @@ public class AdminOrderController {
         return ApiResponse.ok(PageResponse.of(items, safePage, safeSize, total == null ? 0 : total));
     }
 
+    @GetMapping("/export")
+    public ResponseEntity<byte[]> exportOrders(
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String marketCode,
+            @RequestParam(required = false) String branchCode,
+            @RequestParam(required = false) String from,
+            @RequestParam(required = false) String to,
+            @RequestParam(required = false) String q
+    ) {
+        scopeContext.requirePermission("ORDERS.VIEW");
+        String effectiveMarket = scopeContext.resolveMarketCode(marketCode);
+        String effectiveBranch = scopeContext.resolveBranchCode(branchCode);
+
+        StringBuilder where = new StringBuilder(" WHERE 1=1");
+        List<Object> params = new ArrayList<>();
+        if (effectiveMarket != null) {
+            where.append(" AND m.code = ?");
+            params.add(effectiveMarket);
+        }
+        if (effectiveBranch != null) {
+            where.append(" AND b.code = ?");
+            params.add(effectiveBranch);
+        }
+        if (status != null && !status.isBlank() && !"ALL".equalsIgnoreCase(status)) {
+            where.append(" AND o.order_status = ?");
+            params.add(status.trim().toUpperCase());
+        }
+        if (from != null && !from.isBlank()) {
+            where.append(" AND o.created_at >= ?::date");
+            params.add(from.trim());
+        }
+        if (to != null && !to.isBlank()) {
+            where.append(" AND o.created_at < (?::date + INTERVAL '1 day')");
+            params.add(to.trim());
+        }
+        if (q != null && !q.isBlank()) {
+            where.append(" AND (o.order_code ILIKE ? OR o.customer_name_snapshot ILIKE ? OR o.customer_phone_snapshot LIKE ?)");
+            String kw = "%" + q.trim() + "%";
+            params.add(kw);
+            params.add(kw);
+            params.add(kw);
+        }
+
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                """
+                SELECT o.order_code, m.code AS market_code, b.code AS branch_code, o.fulfillment_type,
+                       o.customer_name_snapshot, o.customer_phone_snapshot, o.order_status, o.payment_status,
+                       o.subtotal_amount, o.shipping_fee, o.discount_amount, o.tax_amount, o.total_amount,
+                       o.paid_amount, o.refunded_amount, o.created_at
+                FROM orders o
+                JOIN branches b ON b.id = o.branch_id
+                JOIN markets m ON m.id = o.market_id
+                """ + where + " ORDER BY o.created_at DESC",
+                params.toArray()
+        );
+
+        StringBuilder csv = new StringBuilder();
+        csv.append("order_code,market_code,branch_code,fulfillment_type,customer_name,customer_phone,order_status,payment_status,subtotal_amount,shipping_fee,discount_amount,tax_amount,total_amount,paid_amount,refunded_amount,created_at\n");
+        for (Map<String, Object> r : rows) {
+            csv.append(csvCell(r.get("order_code"))).append(',')
+               .append(csvCell(r.get("market_code"))).append(',')
+               .append(csvCell(r.get("branch_code"))).append(',')
+               .append(csvCell(r.get("fulfillment_type"))).append(',')
+               .append(csvCell(r.get("customer_name_snapshot"))).append(',')
+               .append(csvCell(r.get("customer_phone_snapshot"))).append(',')
+               .append(csvCell(r.get("order_status"))).append(',')
+               .append(csvCell(r.get("payment_status"))).append(',')
+               .append(csvCell(r.get("subtotal_amount"))).append(',')
+               .append(csvCell(r.get("shipping_fee"))).append(',')
+               .append(csvCell(r.get("discount_amount"))).append(',')
+               .append(csvCell(r.get("tax_amount"))).append(',')
+               .append(csvCell(r.get("total_amount"))).append(',')
+               .append(csvCell(r.get("paid_amount"))).append(',')
+               .append(csvCell(r.get("refunded_amount"))).append(',')
+               .append(csvCell(r.get("created_at"))).append('\n');
+        }
+        byte[] bytes = csv.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"orders-export.csv\"")
+                .contentType(new MediaType("text", "csv", java.nio.charset.StandardCharsets.UTF_8))
+                .body(bytes);
+    }
+
     @GetMapping("/{idOrCode}")
     public ApiResponse<Map<String, Object>> getOrder(@PathVariable String idOrCode) {
         scopeContext.requirePermission("ORDERS.VIEW");
@@ -141,6 +227,10 @@ public class AdminOrderController {
 
     public record UpdateOrderStatusRequest(@NotBlank String status, String note, String paymentStatus) {}
 
+    public record ConfirmPaymentRequest(BigDecimal amount, String paymentMethod, String providerTxnRef, String note) {}
+
+    public record RefundOrderRequest(BigDecimal amount, String note) {}
+
     @PatchMapping("/{idOrCode}/status")
     @Transactional
     public ApiResponse<Map<String, Object>> updateStatus(
@@ -148,6 +238,9 @@ public class AdminOrderController {
             @Valid @RequestBody UpdateOrderStatusRequest req
     ) {
         scopeContext.requirePermission("ORDERS.EDIT");
+        if (req.paymentStatus() != null && !req.paymentStatus().isBlank()) {
+            throw ApiException.badRequest("Vui lòng sử dụng API /payment hoặc /refund để cập nhật thanh toán/hoàn tiền.");
+        }
         UserPrincipal actor = scopeContext.currentUser();
 
         List<Map<String, Object>> rows = jdbc.queryForList(
@@ -157,6 +250,7 @@ public class AdminOrderController {
                        b.code AS branch_code, b.id AS branch_id
                 FROM orders o JOIN branches b ON b.id = o.branch_id
                 WHERE o.id::text = ? OR o.order_code = ?
+                FOR UPDATE OF o
                 """,
                 idOrCode, idOrCode
         );
@@ -180,11 +274,10 @@ public class AdminOrderController {
             throw ApiException.forbidden("Vai trò hiện tại không có quyền hủy đơn hàng.");
         }
 
-        if ("REFUNDED".equalsIgnoreCase(req.paymentStatus()) && !"SUPER_ADMIN".equals(actor.getRoleCode())
-                && !"ACCOUNTANT".equals(actor.getRoleCode())
-                && !"OPS_MANAGER".equals(actor.getRoleCode())) {
-            throw ApiException.forbidden("Không có quyền duyệt hoàn tiền.");
-        }
+        Long effectiveCustomerId = existing.get("customer_id") != null
+                ? ((Number) existing.get("customer_id")).longValue()
+                : null;
+        BigDecimal totalAmount = new BigDecimal(String.valueOf(existing.get("total_amount")));
 
         if ("CANCELLED".equals(newStatus)) {
             jdbc.update(
@@ -193,6 +286,7 @@ public class AdminOrderController {
             );
             orderInventoryService.releaseReservationsForOrder(id);
             releaseOrderVouchersAndDiscounts(id, req.note());
+            orderInventoryService.revertLoyaltyPointsForOrder(id, effectiveCustomerId, orderCode, false, true);
         } else if ("COMPLETED".equals(newStatus)) {
             jdbc.update(
                     "UPDATE orders SET order_status = 'COMPLETED', completed_at = COALESCE(completed_at, CURRENT_TIMESTAMP), updated_at = CURRENT_TIMESTAMP WHERE id = ?",
@@ -209,36 +303,6 @@ public class AdminOrderController {
         } else {
             jdbc.update("UPDATE orders SET order_status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", newStatus, id);
         }
-
-        boolean becomesPaid = false;
-        String currentPayStatus = String.valueOf(existing.get("payment_status"));
-        BigDecimal totalAmount = new BigDecimal(String.valueOf(existing.get("total_amount")));
-        if (req.paymentStatus() != null && !req.paymentStatus().isBlank()) {
-            String pay = req.paymentStatus().trim().toUpperCase();
-            if ("PAID".equals(pay)) {
-                jdbc.update("UPDATE orders SET payment_status = 'PAID', paid_amount = total_amount, updated_at = CURRENT_TIMESTAMP WHERE id = ?", id);
-                recordPaymentSucceeded(id, orderCode, totalAmount, actor.getEmployeeId());
-                becomesPaid = true;
-            } else if ("REFUNDED".equals(pay) && "PAID".equalsIgnoreCase(currentPayStatus)) {
-                jdbc.update("UPDATE orders SET payment_status = 'REFUNDED', refunded_amount = paid_amount, updated_at = CURRENT_TIMESTAMP WHERE id = ?", id);
-                recordRefundSucceeded(id, orderCode, totalAmount, actor.getEmployeeId(), req.note());
-            } else {
-                jdbc.update("UPDATE orders SET payment_status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", pay, id);
-            }
-        } else if ("COMPLETED".equals(newStatus) && "UNPAID".equalsIgnoreCase(currentPayStatus)) {
-            jdbc.update("UPDATE orders SET payment_status = 'PAID', paid_amount = total_amount, updated_at = CURRENT_TIMESTAMP WHERE id = ?", id);
-            recordPaymentSucceeded(id, orderCode, totalAmount, actor.getEmployeeId());
-            becomesPaid = true;
-        } else if ("CANCELLED".equals(newStatus) && "PAID".equalsIgnoreCase(currentPayStatus)) {
-            jdbc.update("UPDATE orders SET payment_status = 'REFUNDED', refunded_amount = paid_amount, updated_at = CURRENT_TIMESTAMP WHERE id = ?", id);
-            recordRefundSucceeded(id, orderCode, totalAmount, actor.getEmployeeId(), req.note());
-        }
-
-        Map<String, Object> autoCreatedAccount = becomesPaid ? provisionCustomerAccountIfGuest(id, existing) : null;
-
-        Long effectiveCustomerId = existing.get("customer_id") != null
-                ? ((Number) existing.get("customer_id")).longValue()
-                : (autoCreatedAccount != null ? ((Number) autoCreatedAccount.get("customerId")).longValue() : null);
 
         int earnedPoints = 0;
         if ("COMPLETED".equals(newStatus) && effectiveCustomerId != null) {
@@ -265,13 +329,159 @@ public class AdminOrderController {
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("id", id);
+        result.put("orderCode", orderCode);
         result.put("oldStatus", oldStatus);
         result.put("newStatus", newStatus);
+        result.put("paymentStatus", existing.get("payment_status"));
         result.put("earnedPoints", earnedPoints);
+        return ApiResponse.ok(result);
+    }
+
+    @PostMapping("/{idOrCode}/payment")
+    @Transactional
+    public ApiResponse<Map<String, Object>> confirmPayment(
+            @PathVariable String idOrCode,
+            @RequestBody(required = false) ConfirmPaymentRequest req
+    ) {
+        scopeContext.requirePermission("ORDERS.EDIT");
+        UserPrincipal actor = scopeContext.currentUser();
+
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                """
+                SELECT o.id, o.order_code, o.order_status, o.payment_status, o.total_amount, o.paid_amount,
+                       o.customer_id, o.customer_name_snapshot, o.customer_phone_snapshot, o.customer_email_snapshot,
+                       b.code AS branch_code, b.id AS branch_id
+                FROM orders o JOIN branches b ON b.id = o.branch_id
+                WHERE o.id::text = ? OR o.order_code = ?
+                FOR UPDATE OF o
+                """,
+                idOrCode, idOrCode
+        );
+        if (rows.isEmpty()) {
+            throw ApiException.notFound("Không tìm thấy đơn hàng: " + idOrCode);
+        }
+        Map<String, Object> existing = rows.get(0);
+        Long id = ((Number) existing.get("id")).longValue();
+        scopeContext.resolveBranchCode((String) existing.get("branch_code"));
+
+        String orderStatus = String.valueOf(existing.get("order_status"));
+        String payStatus = String.valueOf(existing.get("payment_status"));
+        if ("CANCELLED".equals(orderStatus)) {
+            throw ApiException.badRequest("Không thể xác nhận thanh toán cho đơn hàng đã hủy.");
+        }
+        if ("PAID".equalsIgnoreCase(payStatus) || "REFUNDED".equalsIgnoreCase(payStatus)) {
+            throw ApiException.badRequest("Đơn hàng đã ở trạng thái thanh toán: " + payStatus);
+        }
+
+        BigDecimal totalAmount = new BigDecimal(String.valueOf(existing.get("total_amount")));
+        BigDecimal paidAmount = (req != null && req.amount() != null && req.amount().compareTo(BigDecimal.ZERO) > 0)
+                ? req.amount() : totalAmount;
+        String orderCode = String.valueOf(existing.get("order_code"));
+
+        jdbc.update(
+                "UPDATE orders SET payment_status = 'PAID', paid_amount = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                paidAmount, id
+        );
+        recordPaymentSucceeded(id, orderCode, paidAmount, actor.getEmployeeId());
+        Map<String, Object> autoCreatedAccount = provisionCustomerAccountIfGuest(id, existing);
+
+        jdbc.update(
+                """
+                INSERT INTO audit_logs (actor_account_id, actor_role_snapshot, branch_id, action, entity_type, entity_id, entity_name_snapshot, result_status, reason)
+                VALUES (?, ?, ?, 'ORDER_PAYMENT_CONFIRM', 'ORDERS', ?, ?, 'SUCCESS', ?)
+                """,
+                actor.getAccountId(), actor.getRoleCode(), ((Number) existing.get("branch_id")).longValue(),
+                String.valueOf(id), orderCode,
+                "Xác nhận thanh toán " + paidAmount + (req != null && req.note() != null ? " (" + req.note() + ")" : "")
+        );
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("id", id);
+        result.put("orderCode", orderCode);
+        result.put("paymentStatus", "PAID");
+        result.put("paidAmount", paidAmount);
         if (autoCreatedAccount != null) {
             result.put("autoCreatedAccount", autoCreatedAccount);
         }
         return ApiResponse.ok(result);
+    }
+
+    @PostMapping("/{idOrCode}/refund")
+    @Transactional
+    public ApiResponse<Map<String, Object>> refundOrder(
+            @PathVariable String idOrCode,
+            @RequestBody(required = false) RefundOrderRequest req
+    ) {
+        scopeContext.requirePermission("ORDERS.EDIT");
+        UserPrincipal actor = scopeContext.currentUser();
+        if (!"SUPER_ADMIN".equals(actor.getRoleCode())
+                && !"ACCOUNTANT".equals(actor.getRoleCode())
+                && !"OPS_MANAGER".equals(actor.getRoleCode())) {
+            throw ApiException.forbidden("Không có quyền duyệt hoàn tiền.");
+        }
+
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                """
+                SELECT o.id, o.order_code, o.order_status, o.payment_status, o.total_amount, o.paid_amount, o.refunded_amount,
+                       o.customer_id, b.code AS branch_code, b.id AS branch_id
+                FROM orders o JOIN branches b ON b.id = o.branch_id
+                WHERE o.id::text = ? OR o.order_code = ?
+                FOR UPDATE OF o
+                """,
+                idOrCode, idOrCode
+        );
+        if (rows.isEmpty()) {
+            throw ApiException.notFound("Không tìm thấy đơn hàng: " + idOrCode);
+        }
+        Map<String, Object> existing = rows.get(0);
+        Long id = ((Number) existing.get("id")).longValue();
+        scopeContext.resolveBranchCode((String) existing.get("branch_code"));
+
+        String payStatus = String.valueOf(existing.get("payment_status"));
+        if (!"PAID".equalsIgnoreCase(payStatus) && !"PARTIALLY_REFUNDED".equalsIgnoreCase(payStatus)) {
+            throw ApiException.badRequest("Chỉ có thể hoàn tiền cho đơn hàng đã thanh toán.");
+        }
+
+        BigDecimal paidAmount = new BigDecimal(String.valueOf(existing.get("paid_amount")));
+        BigDecimal alreadyRefunded = new BigDecimal(String.valueOf(existing.get("refunded_amount")));
+        BigDecimal remainingRefundable = paidAmount.subtract(alreadyRefunded);
+        BigDecimal refundAmount = (req != null && req.amount() != null && req.amount().compareTo(BigDecimal.ZERO) > 0)
+                ? req.amount() : remainingRefundable;
+        if (refundAmount.compareTo(remainingRefundable) > 0 || refundAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw ApiException.badRequest("Số tiền hoàn không hợp lệ (tối đa còn lại: " + remainingRefundable + ").");
+        }
+
+        BigDecimal newRefunded = alreadyRefunded.add(refundAmount);
+        String newPayStatus = newRefunded.compareTo(paidAmount) >= 0 ? "REFUNDED" : "PARTIALLY_REFUNDED";
+        String orderCode = String.valueOf(existing.get("order_code"));
+        String reason = req != null ? req.note() : null;
+
+        jdbc.update(
+                "UPDATE orders SET payment_status = ?, refunded_amount = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                newPayStatus, newRefunded, id
+        );
+        recordRefundSucceeded(id, orderCode, refundAmount, actor.getEmployeeId(), reason);
+
+        Long customerId = existing.get("customer_id") != null ? ((Number) existing.get("customer_id")).longValue() : null;
+        int revertedPoints = orderInventoryService.revertLoyaltyPointsForOrder(id, customerId, orderCode, true, true);
+
+        jdbc.update(
+                """
+                INSERT INTO audit_logs (actor_account_id, actor_role_snapshot, branch_id, action, entity_type, entity_id, entity_name_snapshot, result_status, reason)
+                VALUES (?, ?, ?, 'ORDER_REFUND', 'ORDERS', ?, ?, 'SUCCESS', ?)
+                """,
+                actor.getAccountId(), actor.getRoleCode(), ((Number) existing.get("branch_id")).longValue(),
+                String.valueOf(id), orderCode,
+                "Hoàn tiền " + refundAmount + (reason != null ? " (" + reason + ")" : "")
+        );
+
+        return ApiResponse.ok(Map.of(
+                "id", id,
+                "orderCode", orderCode,
+                "paymentStatus", newPayStatus,
+                "refundedAmount", newRefunded,
+                "revertedPoints", revertedPoints
+        ));
     }
 
     private void validateTransition(String from, String to) {
@@ -435,6 +645,12 @@ public class AdminOrderController {
             case "Đã hủy" -> "CANCELLED";
             default -> trimmed.toUpperCase();
         };
+    }
+
+    private String csvCell(Object val) {
+        if (val == null) return "";
+        String s = String.valueOf(val).replace("\"", "\"\"");
+        return "\"" + s + "\"";
     }
 
     @DeleteMapping("/{id}")

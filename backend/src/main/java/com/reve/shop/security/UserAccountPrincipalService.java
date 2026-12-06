@@ -9,10 +9,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 @Service
 public class UserAccountPrincipalService implements UserDetailsService {
@@ -30,11 +27,21 @@ public class UserAccountPrincipalService implements UserDetailsService {
     }
 
     @Cacheable(value = "userPrincipals", key = "#identifier.trim().toLowerCase()")
-    public java.util.Optional<UserPrincipal> loadByUsernameOrEmail(String identifier) {
+    public Optional<UserPrincipal> loadByUsernameOrEmail(String identifier) {
+        return loadInternal(identifier, null);
+    }
+
+    @Cacheable(value = "userPrincipals", key = "#identifier.trim().toLowerCase() + ':' + #roleScopeId")
+    public Optional<UserPrincipal> loadByUsernameAndScopeId(String identifier, Long roleScopeId) {
+        return loadInternal(identifier, roleScopeId);
+    }
+
+    private Optional<UserPrincipal> loadInternal(String identifier, Long requestedScopeId) {
         String sql = """
             SELECT ua.id, ua.username, ua.password_hash, ua.email, ua.account_type,
                    ua.employee_id, ua.customer_id, ua.status,
                    COALESCE(e.full_name, c.full_name, ua.username) AS full_name,
+                   urs.id AS role_scope_id,
                    r.id AS role_id, r.code AS role_code, r.name AS role_name,
                    urs.scope_type, urs.market_id, m.code AS market_code,
                    urs.branch_id, b.code AS branch_code
@@ -47,18 +54,41 @@ public class UserAccountPrincipalService implements UserDetailsService {
             LEFT JOIN branches b ON b.id = urs.branch_id
             WHERE LOWER(ua.username) = LOWER(?) OR LOWER(ua.email) = LOWER(?)
             ORDER BY urs.id ASC
-            LIMIT 1
             """;
 
         List<Map<String, Object>> rows = jdbc.queryForList(sql, identifier.trim(), identifier.trim());
         if (rows.isEmpty()) {
-            return java.util.Optional.empty();
+            return Optional.empty();
         }
-        Map<String, Object> row = rows.get(0);
-        Long accountId = ((Number) row.get("id")).longValue();
-        String accountType = (String) row.get("account_type");
-        Long roleId = row.get("role_id") == null ? null : ((Number) row.get("role_id")).longValue();
-        String roleCode = (String) row.get("role_code");
+
+        List<Map<String, Object>> roleScopes = new ArrayList<>();
+        Map<String, Object> activeRow = rows.get(0);
+        for (Map<String, Object> r : rows) {
+            if (r.get("role_scope_id") != null) {
+                Map<String, Object> scope = new LinkedHashMap<>();
+                scope.put("id", ((Number) r.get("role_scope_id")).longValue());
+                scope.put("roleCode", r.get("role_code"));
+                scope.put("roleName", r.get("role_name"));
+                scope.put("scopeType", r.get("scope_type"));
+                scope.put("marketId", r.get("market_id"));
+                scope.put("marketCode", r.get("market_code"));
+                scope.put("branchId", r.get("branch_id"));
+                scope.put("branchCode", r.get("branch_code"));
+                roleScopes.add(scope);
+                if (requestedScopeId != null && requestedScopeId.equals(((Number) r.get("role_scope_id")).longValue())) {
+                    activeRow = r;
+                }
+            }
+        }
+        if (requestedScopeId != null && (activeRow.get("role_scope_id") == null || !requestedScopeId.equals(((Number) activeRow.get("role_scope_id")).longValue()))) {
+            return Optional.empty();
+        }
+
+        Long accountId = ((Number) activeRow.get("id")).longValue();
+        String accountType = (String) activeRow.get("account_type");
+        Long roleId = activeRow.get("role_id") == null ? null : ((Number) activeRow.get("role_id")).longValue();
+        String roleCode = (String) activeRow.get("role_code");
+        Long activeScopeId = activeRow.get("role_scope_id") == null ? null : ((Number) activeRow.get("role_scope_id")).longValue();
 
         Set<String> perms = new HashSet<>();
         if (roleId != null) {
@@ -77,24 +107,26 @@ public class UserAccountPrincipalService implements UserDetailsService {
             roleCode = "CUSTOMER";
         }
 
-        return java.util.Optional.of(new UserPrincipal(
+        return Optional.of(new UserPrincipal(
                 accountId,
-                (String) row.get("username"),
-                (String) row.get("password_hash"),
+                (String) activeRow.get("username"),
+                (String) activeRow.get("password_hash"),
                 accountType,
-                row.get("employee_id") == null ? null : ((Number) row.get("employee_id")).longValue(),
-                row.get("customer_id") == null ? null : ((Number) row.get("customer_id")).longValue(),
-                (String) row.get("full_name"),
-                (String) row.get("email"),
-                (String) row.get("status"),
+                activeRow.get("employee_id") == null ? null : ((Number) activeRow.get("employee_id")).longValue(),
+                activeRow.get("customer_id") == null ? null : ((Number) activeRow.get("customer_id")).longValue(),
+                (String) activeRow.get("full_name"),
+                (String) activeRow.get("email"),
+                (String) activeRow.get("status"),
                 roleCode,
-                (String) row.get("role_name"),
-                (String) row.get("scope_type"),
-                row.get("market_id") == null ? null : ((Number) row.get("market_id")).longValue(),
-                (String) row.get("market_code"),
-                row.get("branch_id") == null ? null : ((Number) row.get("branch_id")).longValue(),
-                (String) row.get("branch_code"),
-                perms
+                (String) activeRow.get("role_name"),
+                (String) activeRow.get("scope_type"),
+                activeRow.get("market_id") == null ? null : ((Number) activeRow.get("market_id")).longValue(),
+                (String) activeRow.get("market_code"),
+                activeRow.get("branch_id") == null ? null : ((Number) activeRow.get("branch_id")).longValue(),
+                (String) activeRow.get("branch_code"),
+                perms,
+                activeScopeId,
+                roleScopes
         ));
     }
 

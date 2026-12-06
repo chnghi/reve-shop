@@ -171,4 +171,101 @@ public class AdminCatalogController {
         if (updated == 0) throw ApiException.notFound("Không tìm thấy dòng bảng giá #" + itemId);
         return ApiResponse.ok(Map.of("priceBookItemId", itemId, "sellingPrice", newPrice));
     }
+
+    @PostMapping("/categories")
+    public ApiResponse<Map<String, Object>> createCategory(@RequestBody Map<String, Object> body) {
+        scopeContext.requirePermission("CATALOG.EDIT");
+        String slug = String.valueOf(body.get("slug")).trim().toLowerCase();
+        String name = String.valueOf(body.get("name")).trim();
+        String defaultUnit = body.get("defaultUnit") == null ? "Ly" : String.valueOf(body.get("defaultUnit"));
+        int displayOrder = body.get("displayOrder") instanceof Number n ? n.intValue() : 0;
+        Long id = jdbc.queryForObject(
+                "INSERT INTO categories (slug, name, default_unit, display_order, is_active) VALUES (?, ?, ?, ?, true) RETURNING id",
+                Long.class, slug, name, defaultUnit, displayOrder
+        );
+        return ApiResponse.created(jdbc.queryForMap("SELECT * FROM categories WHERE id = ?", id));
+    }
+
+    @PutMapping("/categories/{id}")
+    public ApiResponse<Map<String, Object>> updateCategory(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+        scopeContext.requirePermission("CATALOG.EDIT");
+        int updated = jdbc.update(
+                """
+                UPDATE categories
+                SET name = COALESCE(?, name),
+                    default_unit = COALESCE(?, default_unit),
+                    display_order = COALESCE(?, display_order),
+                    is_active = COALESCE(?, is_active)
+                WHERE id = ?
+                """,
+                body.get("name"), body.get("defaultUnit"),
+                body.get("displayOrder") instanceof Number n ? n.intValue() : null,
+                body.get("isActive") instanceof Boolean b ? b : null,
+                id
+        );
+        if (updated == 0) throw ApiException.notFound("Không tìm thấy danh mục #" + id);
+        return ApiResponse.ok(jdbc.queryForMap("SELECT * FROM categories WHERE id = ?", id));
+    }
+
+    @PostMapping("/combos")
+    public ApiResponse<Map<String, Object>> createCombo(@RequestBody Map<String, Object> body) {
+        scopeContext.requirePermission("CATALOG.EDIT");
+        String code = String.valueOf(body.get("code")).trim().toUpperCase();
+        String nameVi = String.valueOf(body.get("nameVi")).trim();
+        BigDecimal price = new BigDecimal(String.valueOf(body.get("defaultComboPrice")));
+        BigDecimal refPrice = body.get("referenceRetailPrice") != null
+                ? new BigDecimal(String.valueOf(body.get("referenceRetailPrice"))) : price;
+        Long id = jdbc.queryForObject(
+                """
+                INSERT INTO combos (code, name_vi, name_en, desc_vi, default_combo_price, reference_retail_price, is_active, is_featured)
+                VALUES (?, ?, ?, ?, ?, ?, true, ?) RETURNING id
+                """,
+                Long.class, code, nameVi, body.get("nameEn"), body.get("descVi"), price, refPrice,
+                Boolean.TRUE.equals(body.get("isFeatured"))
+        );
+        return ApiResponse.created(jdbc.queryForMap("SELECT * FROM combos WHERE id = ?", id));
+    }
+
+    @PutMapping("/combos/{id}")
+    public ApiResponse<Map<String, Object>> updateCombo(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+        scopeContext.requirePermission("CATALOG.EDIT");
+        BigDecimal price = body.get("defaultComboPrice") != null ? new BigDecimal(String.valueOf(body.get("defaultComboPrice"))) : null;
+        int updated = jdbc.update(
+                """
+                UPDATE combos
+                SET name_vi = COALESCE(?, name_vi),
+                    desc_vi = COALESCE(?, desc_vi),
+                    default_combo_price = COALESCE(?, default_combo_price),
+                    is_active = COALESCE(?, is_active)
+                WHERE id = ?
+                """,
+                body.get("nameVi"), body.get("descVi"), price,
+                body.get("isActive") instanceof Boolean b ? b : null,
+                id
+        );
+        if (updated == 0) throw ApiException.notFound("Không tìm thấy combo #" + id);
+        return ApiResponse.ok(jdbc.queryForMap("SELECT * FROM combos WHERE id = ?", id));
+    }
+
+    @PostMapping("/toppings")
+    public ApiResponse<Map<String, Object>> createTopping(@RequestBody Map<String, Object> body) {
+        scopeContext.requirePermission("CATALOG.EDIT");
+        String id = String.valueOf(body.get("id")).trim();
+        String name = String.valueOf(body.get("name")).trim();
+        jdbc.update("INSERT INTO toppings (id, name, image, is_active) VALUES (?, ?, ?, true)", id, name, body.get("image"));
+        return ApiResponse.created(jdbc.queryForMap("SELECT * FROM toppings WHERE id = ?", id));
+    }
+
+    @PutMapping("/toppings/{id}")
+    public ApiResponse<Map<String, Object>> updateTopping(@PathVariable String id, @RequestBody Map<String, Object> body) {
+        scopeContext.requirePermission("CATALOG.EDIT");
+        int updated = jdbc.update(
+                "UPDATE toppings SET name = COALESCE(?, name), image = COALESCE(?, image), is_active = COALESCE(?, is_active) WHERE id = ?",
+                body.get("name"), body.get("image"),
+                body.get("isActive") instanceof Boolean b ? b : null,
+                id
+        );
+        if (updated == 0) throw ApiException.notFound("Không tìm thấy topping: " + id);
+        return ApiResponse.ok(jdbc.queryForMap("SELECT * FROM toppings WHERE id = ?", id));
+    }
 }

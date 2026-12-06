@@ -42,9 +42,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         try {
-            String username = jwtService.extractUsername(token);
+            io.jsonwebtoken.Claims claims = jwtService.parseClaims(token);
+            String username = claims.getSubject();
             if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-                principalService.loadByUsernameOrEmail(username).ifPresent(principal -> {
+                Object scopeIdObj = claims.get("scopeId");
+                Long scopeId = scopeIdObj instanceof Number n ? n.longValue() : null;
+                java.util.Optional<UserPrincipal> loaded = scopeId != null
+                        ? principalService.loadByUsernameAndScopeId(username, scopeId)
+                        : principalService.loadByUsernameOrEmail(username);
+                loaded.ifPresent(principal -> {
                     if ("ACTIVE".equalsIgnoreCase(principal.getStatus())) {
                         UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
                                 principal, null, principal.getAuthorities()

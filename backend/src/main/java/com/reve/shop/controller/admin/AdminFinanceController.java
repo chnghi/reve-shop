@@ -72,10 +72,14 @@ public class AdminFinanceController {
                     COALESCE(SUM(o.total_amount), 0) AS gross_revenue,
                     COALESCE(SUM(o.total_amount - o.refunded_amount - o.returned_amount)
                         FILTER (WHERE o.order_status <> 'CANCELLED'), 0) AS net_revenue,
-                    COALESCE(SUM(o.pre_tax_amount) FILTER (WHERE o.order_status <> 'CANCELLED'), 0) AS pre_tax_revenue,
-                    COALESCE(SUM(o.tax_amount) FILTER (WHERE o.order_status <> 'CANCELLED'), 0) AS vat_collected,
+                    COALESCE(SUM(CASE WHEN o.total_amount > 0
+                        THEN ROUND(o.pre_tax_amount * GREATEST(0, o.total_amount - o.refunded_amount - o.returned_amount) / o.total_amount, 2)
+                        ELSE 0 END) FILTER (WHERE o.order_status <> 'CANCELLED'), 0) AS pre_tax_revenue,
+                    COALESCE(SUM(CASE WHEN o.total_amount > 0
+                        THEN ROUND(o.tax_amount * GREATEST(0, o.total_amount - o.refunded_amount - o.returned_amount) / o.total_amount, 2)
+                        ELSE 0 END) FILTER (WHERE o.order_status <> 'CANCELLED'), 0) AS vat_collected,
                     COALESCE(SUM(o.refunded_amount + o.returned_amount), 0) AS refunds_and_returns,
-                    COALESCE(SUM(o.total_cogs_amount) FILTER (WHERE o.order_status = 'COMPLETED'), 0) AS cogs
+                    COALESCE(SUM(o.total_cogs_amount) FILTER (WHERE o.order_status = 'COMPLETED' AND o.payment_status <> 'REFUNDED'), 0) AS cogs
                 FROM orders o
                 JOIN branches b ON b.id = o.branch_id
                 JOIN markets m ON m.id = o.market_id
@@ -117,18 +121,23 @@ public class AdminFinanceController {
         if (!actor.hasPermission("FINANCE_BI.VIEW") && !actor.hasPermission("COSTS.CREATE")) {
             throw ApiException.forbidden("Thiếu quyền xem chi phí.");
         }
+        String effectiveMarket = scopeContext.resolveMarketCode(null);
         String effectiveBranch = scopeContext.resolveBranchCode(branchCode);
         int safePage = Math.max(0, page);
         int safeSize = Math.min(100, Math.max(1, size));
 
         StringBuilder where = new StringBuilder(" WHERE 1=1");
         List<Object> params = new ArrayList<>();
+        if (effectiveMarket != null) {
+            where.append(" AND m.code = ?");
+            params.add(effectiveMarket);
+        }
         if (effectiveBranch != null) {
             where.append(" AND b.code = ?");
             params.add(effectiveBranch);
         }
 
-        String fromJoin = " FROM operating_expenses oe LEFT JOIN branches b ON b.id = oe.branch_id LEFT JOIN expense_categories ec ON ec.id = oe.category_id ";
+        String fromJoin = " FROM operating_expenses oe LEFT JOIN branches b ON b.id = oe.branch_id LEFT JOIN markets m ON m.id = COALESCE(oe.market_id, b.market_id) LEFT JOIN expense_categories ec ON ec.id = oe.category_id ";
         Long total = jdbc.queryForObject("SELECT count(*)" + fromJoin + where, Long.class, params.toArray());
 
         List<Object> qParams = new ArrayList<>(params);
@@ -191,13 +200,16 @@ public class AdminFinanceController {
         UserPrincipal actor = scopeContext.currentUser();
 
         List<Map<String, Object>> rows = jdbc.queryForList(
-                "SELECT oe.id, b.code AS branch_code FROM operating_expenses oe LEFT JOIN branches b ON b.id = oe.branch_id WHERE oe.id = ?",
+                "SELECT oe.id, oe.market_id, m.code AS market_code, b.code AS branch_code FROM operating_expenses oe LEFT JOIN branches b ON b.id = oe.branch_id LEFT JOIN markets m ON m.id = COALESCE(oe.market_id, b.market_id) WHERE oe.id = ?",
                 id
         );
         if (rows.isEmpty()) throw ApiException.notFound("Không tìm thấy khoản chi #" + id);
         String bCode = (String) rows.get(0).get("branch_code");
+        String mCode = (String) rows.get(0).get("market_code");
         if (bCode != null) {
             scopeContext.resolveBranchCode(bCode);
+        } else if (mCode != null) {
+            scopeContext.resolveMarketCode(mCode);
         }
 
         String status = body.get("approvalStatus") == null ? null : String.valueOf(body.get("approvalStatus")).toUpperCase();
@@ -279,7 +291,26 @@ public class AdminFinanceController {
     @GetMapping("/product-margins")
     public ApiResponse<List<Map<String, Object>>> productMargins() {
         scopeContext.requirePermission("FINANCE_BI.VIEW");
-        return ApiResponse.ok(jdbc.queryForList("SELECT * FROM v_product_unit_economics ORDER BY gross_margin_pct DESC LIMIT 100"));
+        return ApiResponse.ok(jdbc.queryForList("SELECT * FROM v_product_unit_economics ORDER BY gross_margin_pct DESC"));
+    }
+
+    @GetMapping("/export")
+    public org.springframework.http.ResponseEntity<byte[]> exportFinance(
+            @RequestParam(required = false) String branchCode,
+            @RequestParam(required = false) String from,
+            @RequestParam(required = false) String to
+    ) {
+        scopeContext.requirePermission("FINANCE_BI.EXPORT");
+        Map<String, Object> pnlData = pnl(branchCode, from, to).data();
+        StringBuilder csv = new StringBuilder("metric,value\n");
+        for (Map.Entry<String, Object> e : pnlData.entrySet()) {
+            csv.append(e.getKey()).append(',').append(e.getValue()).append('\n');
+        }
+        byte[] bytes = csv.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        return org.springframework.http.ResponseEntity.ok()
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"finance-pnl.csv\"")
+                .contentType(new org.springframework.http.MediaType("text", "csv", java.nio.charset.StandardCharsets.UTF_8))
+                .body(bytes);
     }
 
     @DeleteMapping("/expenses/{id}")

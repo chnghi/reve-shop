@@ -281,7 +281,8 @@ public class AdminInventoryController {
         BigDecimal totalCost = unitCost.multiply(req.quantity()).setScale(2, RoundingMode.HALF_UP);
 
         String txnType = normalizeIssueTxnType(req.txnType());
-        deductBatchesFefo(branchId, req.inventoryItemId(), req.quantity());
+        boolean allowExpired = "WASTE_EXPIRED".equals(txnType) || "WASTE_SPOILAGE".equals(txnType);
+        deductBatchesFefo(branchId, req.inventoryItemId(), req.quantity(), allowExpired);
 
         jdbc.update(
                 "UPDATE branch_inventory SET on_hand_qty = ?, updated_at = CURRENT_TIMESTAMP WHERE branch_id = ? AND inventory_item_id = ?",
@@ -356,6 +357,28 @@ public class AdminInventoryController {
             );
         }
 
+        // Đồng bộ tổng remaining_qty trên inventory_batches khớp với actualQty
+        BigDecimal batchTotal = jdbc.queryForObject(
+                "SELECT COALESCE(SUM(remaining_qty), 0) FROM inventory_batches WHERE branch_id = ? AND inventory_item_id = ? AND remaining_qty > 0",
+                BigDecimal.class, branchId, req.inventoryItemId()
+        );
+        if (batchTotal == null) batchTotal = BigDecimal.ZERO;
+        BigDecimal batchDelta = req.actualQty().subtract(batchTotal);
+        if (batchDelta.compareTo(BigDecimal.ZERO) < 0) {
+            deductBatchesFefo(branchId, req.inventoryItemId(), batchDelta.abs(), true);
+        } else if (batchDelta.compareTo(BigDecimal.ZERO) > 0) {
+            jdbc.update(
+                    """
+                    INSERT INTO inventory_batches (
+                        branch_id, inventory_item_id, batch_code, received_at,
+                        initial_qty, remaining_qty, import_unit_cost, status
+                    ) VALUES (?, ?, ?, CURRENT_DATE, ?, ?, ?, 'ACTIVE')
+                    """,
+                    branchId, req.inventoryItemId(), "AUD-" + System.currentTimeMillis() + "-" + req.inventoryItemId(),
+                    batchDelta, batchDelta, unitCost
+            );
+        }
+
         jdbc.update(
                 """
                 INSERT INTO audit_logs (actor_account_id, actor_role_snapshot, branch_id, action, entity_type, entity_id, result_status, reason)
@@ -416,7 +439,8 @@ public class AdminInventoryController {
             throw ApiException.forbidden("Thiếu quyền điều chuyển kho (INVENTORY_TRANSFER).");
         }
         Long fromBranchId = scopeContext.resolveBranchId(req.fromBranchId());
-        if (fromBranchId.equals(req.toBranchId())) {
+        Long toBranchId = scopeContext.resolveBranchId(req.toBranchId());
+        if (fromBranchId.equals(toBranchId)) {
             throw ApiException.badRequest("Chi nhánh xuất và chi nhánh nhận không được trùng nhau.");
         }
 
@@ -426,7 +450,7 @@ public class AdminInventoryController {
                 INSERT INTO stock_transfers (transfer_code, from_branch_id, to_branch_id, status, requested_by, shipped_at, note, is_simulated)
                 VALUES (?, ?, ?, 'IN_TRANSIT', ?, CURRENT_TIMESTAMP, ?, false) RETURNING id
                 """,
-                Long.class, code, fromBranchId, req.toBranchId(), actor.getEmployeeId(), req.note()
+                Long.class, code, fromBranchId, toBranchId, actor.getEmployeeId(), req.note()
         );
 
         for (TransferItemInput item : req.items()) {
@@ -446,18 +470,52 @@ public class AdminInventoryController {
             if (available.compareTo(item.quantity()) < 0) {
                 throw ApiException.badRequest("Không đủ tồn khả dụng để điều chuyển vật tư #" + item.inventoryItemId());
             }
-            BigDecimal unitCost = new BigDecimal(String.valueOf(inv.get(0).get("moving_avg_cost")));
+            BigDecimal fallbackUnitCost = new BigDecimal(String.valueOf(inv.get(0).get("moving_avg_cost")));
             BigDecimal after = before.subtract(item.quantity());
-            BigDecimal totalCost = unitCost.multiply(item.quantity()).setScale(2, RoundingMode.HALF_UP);
 
-            deductBatchesFefo(fromBranchId, item.inventoryItemId(), item.quantity());
+            List<Map<String, Object>> batches = jdbc.queryForList(
+                    """
+                    SELECT id, remaining_qty, import_unit_cost
+                    FROM inventory_batches
+                    WHERE branch_id = ? AND inventory_item_id = ? AND remaining_qty > 0
+                      AND (expired_at IS NULL OR expired_at >= CURRENT_DATE)
+                    ORDER BY expired_at ASC NULLS LAST, received_at ASC, id ASC
+                    FOR UPDATE
+                    """,
+                    fromBranchId, item.inventoryItemId()
+            );
+            BigDecimal remaining = item.quantity();
+            BigDecimal totalCost = BigDecimal.ZERO;
+            for (Map<String, Object> b : batches) {
+                if (remaining.compareTo(BigDecimal.ZERO) <= 0) break;
+                Long batchId = ((Number) b.get("id")).longValue();
+                BigDecimal batchQty = new BigDecimal(String.valueOf(b.get("remaining_qty")));
+                BigDecimal batchCost = b.get("import_unit_cost") != null
+                        ? new BigDecimal(String.valueOf(b.get("import_unit_cost")))
+                        : fallbackUnitCost;
+                BigDecimal take = remaining.min(batchQty);
+                jdbc.update(
+                        "UPDATE inventory_batches SET remaining_qty = remaining_qty - ?, status = CASE WHEN remaining_qty - ? <= 0 THEN 'DEPLETED' ELSE status END WHERE id = ?",
+                        take, take, batchId
+                );
+                jdbc.update(
+                        "INSERT INTO stock_transfer_items (transfer_id, inventory_item_id, source_batch_id, qty_transferred, transfer_unit_cost) VALUES (?, ?, ?, ?, ?)",
+                        transferId, item.inventoryItemId(), batchId, take, batchCost
+                );
+                totalCost = totalCost.add(batchCost.multiply(take));
+                remaining = remaining.subtract(take);
+            }
+            if (remaining.compareTo(BigDecimal.ZERO) > 0) {
+                throw ApiException.badRequest("Không đủ lô hàng còn hạn sử dụng để điều chuyển vật tư #" + item.inventoryItemId() + " (thiếu " + remaining + ").");
+            }
+            totalCost = totalCost.setScale(2, RoundingMode.HALF_UP);
+            BigDecimal avgTxnCost = item.quantity().compareTo(BigDecimal.ZERO) > 0
+                    ? totalCost.divide(item.quantity(), 4, RoundingMode.HALF_UP)
+                    : fallbackUnitCost;
+
             jdbc.update(
                     "UPDATE branch_inventory SET on_hand_qty = ?, updated_at = CURRENT_TIMESTAMP WHERE branch_id = ? AND inventory_item_id = ?",
                     after, fromBranchId, item.inventoryItemId()
-            );
-            jdbc.update(
-                    "INSERT INTO stock_transfer_items (transfer_id, inventory_item_id, qty_transferred, transfer_unit_cost) VALUES (?, ?, ?, ?)",
-                    transferId, item.inventoryItemId(), item.quantity(), unitCost
             );
             jdbc.update(
                     """
@@ -466,7 +524,7 @@ public class AdminInventoryController {
                         total_cost, before_on_hand, after_on_hand, ref_type, ref_id, idempotency_key, note, created_by, is_simulated
                     ) VALUES (?, ?, 'TRANSFER_OUT', ?, ?, 'ACTUAL_MOVING_AVG', ?, ?, ?, 'STOCK_TRANSFER', ?, ?, ?, ?, false)
                     """,
-                    fromBranchId, item.inventoryItemId(), item.quantity().negate(), unitCost, totalCost,
+                    fromBranchId, item.inventoryItemId(), item.quantity().negate(), avgTxnCost, totalCost,
                     before, after, transferId, "TRF-OUT-" + transferId + "-" + item.inventoryItemId(),
                     "Xuất điều chuyển " + code, actor.getEmployeeId()
             );
@@ -486,15 +544,30 @@ public class AdminInventoryController {
         if (!"IN_TRANSIT".equals(String.valueOf(trf.get("status")))) {
             throw ApiException.badRequest("Phiếu điều chuyển không ở trạng thái IN_TRANSIT.");
         }
+        Long fromBranchId = ((Number) trf.get("from_branch_id")).longValue();
         Long toBranchId = ((Number) trf.get("to_branch_id")).longValue();
-        scopeContext.resolveBranchId(toBranchId);
+        scopeContext.assertBranchInScope(fromBranchId);
+        scopeContext.assertBranchInScope(toBranchId);
         String code = String.valueOf(trf.get("transfer_code"));
 
-        List<Map<String, Object>> items = jdbc.queryForList("SELECT * FROM stock_transfer_items WHERE transfer_id = ?", id);
+        List<Map<String, Object>> items = jdbc.queryForList(
+                """
+                SELECT sti.*, sb.batch_code AS src_batch_code, sb.expired_at AS src_expired_at,
+                       sb.received_at AS src_received_at, sb.import_unit_cost AS src_import_unit_cost
+                FROM stock_transfer_items sti
+                LEFT JOIN inventory_batches sb ON sb.id = sti.source_batch_id
+                WHERE sti.transfer_id = ?
+                ORDER BY sti.id
+                """,
+                id
+        );
         for (Map<String, Object> it : items) {
+            Long transferItemId = ((Number) it.get("id")).longValue();
             Long itemId = ((Number) it.get("inventory_item_id")).longValue();
             BigDecimal qty = new BigDecimal(String.valueOf(it.get("qty_transferred")));
-            BigDecimal unitCost = new BigDecimal(String.valueOf(it.get("transfer_unit_cost")));
+            BigDecimal unitCost = it.get("src_import_unit_cost") != null
+                    ? new BigDecimal(String.valueOf(it.get("src_import_unit_cost")))
+                    : new BigDecimal(String.valueOf(it.get("transfer_unit_cost")));
             Map<String, Object> dest = ensureBranchInventoryRow(toBranchId, itemId);
             BigDecimal before = new BigDecimal(String.valueOf(dest.get("on_hand_qty")));
             BigDecimal oldAvg = new BigDecimal(String.valueOf(dest.get("moving_avg_cost")));
@@ -507,14 +580,24 @@ public class AdminInventoryController {
                     "UPDATE branch_inventory SET on_hand_qty = ?, moving_avg_cost = ?, updated_at = CURRENT_TIMESTAMP WHERE branch_id = ? AND inventory_item_id = ?",
                     after, newAvg, toBranchId, itemId
             );
+            String baseBatchCode = it.get("src_batch_code") != null
+                    ? String.valueOf(it.get("src_batch_code"))
+                    : ("TRF-" + code + "-" + itemId);
+            Integer existsCode = jdbc.queryForObject(
+                    "SELECT count(*) FROM inventory_batches WHERE branch_id = ? AND inventory_item_id = ? AND batch_code = ?",
+                    Integer.class, toBranchId, itemId, baseBatchCode
+            );
+            String destBatchCode = (existsCode != null && existsCode > 0) ? (baseBatchCode + "-T" + transferItemId) : baseBatchCode;
+            Object receivedAt = it.get("src_received_at");
+            Object expiredAt = it.get("src_expired_at");
             jdbc.update(
                     """
                     INSERT INTO inventory_batches (
-                        branch_id, inventory_item_id, batch_code, received_at,
+                        branch_id, inventory_item_id, transfer_item_id, batch_code, received_at, expired_at,
                         initial_qty, remaining_qty, import_unit_cost, status
-                    ) VALUES (?, ?, ?, CURRENT_DATE, ?, ?, ?, 'ACTIVE')
+                    ) VALUES (?, ?, ?, ?, COALESCE(?, CURRENT_DATE), ?, ?, ?, ?, 'ACTIVE')
                     """,
-                    toBranchId, itemId, "TRF-" + code + "-" + itemId, qty, qty, unitCost
+                    toBranchId, itemId, transferItemId, destBatchCode, receivedAt, expiredAt, qty, qty, unitCost
             );
             jdbc.update(
                     """
@@ -524,7 +607,7 @@ public class AdminInventoryController {
                     ) VALUES (?, ?, 'TRANSFER_IN', ?, ?, 'ACTUAL_MOVING_AVG', ?, ?, ?, 'STOCK_TRANSFER', ?, ?, ?, ?, false)
                     """,
                     toBranchId, itemId, qty, unitCost, unitCost.multiply(qty).setScale(2, RoundingMode.HALF_UP),
-                    before, after, id, "TRF-IN-" + id + "-" + itemId,
+                    before, after, id, "TRF-IN-" + id + "-" + transferItemId,
                     "Nhận điều chuyển " + code, actor.getEmployeeId()
             );
         }
@@ -577,25 +660,38 @@ public class AdminInventoryController {
         );
     }
 
-    private void deductBatchesFefo(Long branchId, Long itemId, BigDecimal qtyToDeduct) {
+    private void deductBatchesFefo(Long branchId, Long itemId, BigDecimal qtyToDeduct, boolean allowExpired) {
         BigDecimal remaining = qtyToDeduct;
-        List<Map<String, Object>> batches = jdbc.queryForList(
-                """
-                SELECT id, remaining_qty
-                FROM inventory_batches
-                WHERE branch_id = ? AND inventory_item_id = ? AND remaining_qty > 0
-                ORDER BY (expired_at IS NOT NULL AND expired_at < CURRENT_DATE) ASC, expired_at ASC NULLS LAST, received_at ASC, id ASC
-                FOR UPDATE
-                """,
-                branchId, itemId
-        );
+        String sql = allowExpired
+                ? """
+                  SELECT id, remaining_qty
+                  FROM inventory_batches
+                  WHERE branch_id = ? AND inventory_item_id = ? AND remaining_qty > 0
+                  ORDER BY (expired_at IS NOT NULL AND expired_at < CURRENT_DATE) ASC, expired_at ASC NULLS LAST, received_at ASC, id ASC
+                  FOR UPDATE
+                  """
+                : """
+                  SELECT id, remaining_qty
+                  FROM inventory_batches
+                  WHERE branch_id = ? AND inventory_item_id = ? AND remaining_qty > 0
+                    AND (expired_at IS NULL OR expired_at >= CURRENT_DATE)
+                  ORDER BY expired_at ASC NULLS LAST, received_at ASC, id ASC
+                  FOR UPDATE
+                  """;
+        List<Map<String, Object>> batches = jdbc.queryForList(sql, branchId, itemId);
         for (Map<String, Object> b : batches) {
             if (remaining.compareTo(BigDecimal.ZERO) <= 0) break;
             Long batchId = ((Number) b.get("id")).longValue();
             BigDecimal batchQty = new BigDecimal(String.valueOf(b.get("remaining_qty")));
             BigDecimal take = remaining.min(batchQty);
-            jdbc.update("UPDATE inventory_batches SET remaining_qty = remaining_qty - ? WHERE id = ?", take, batchId);
+            jdbc.update(
+                    "UPDATE inventory_batches SET remaining_qty = remaining_qty - ?, status = CASE WHEN remaining_qty - ? <= 0 THEN 'DEPLETED' ELSE status END WHERE id = ?",
+                    take, take, batchId
+            );
             remaining = remaining.subtract(take);
+        }
+        if (remaining.compareTo(BigDecimal.ZERO) > 0) {
+            throw ApiException.badRequest("Không đủ lô hàng hợp lệ cho vật tư #" + itemId + " (thiếu " + remaining + ").");
         }
     }
 

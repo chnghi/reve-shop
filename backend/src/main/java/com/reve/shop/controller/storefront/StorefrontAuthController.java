@@ -15,9 +15,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.*;
 
 @RestController
 @RequestMapping("/api/v1")
@@ -174,5 +175,259 @@ public class StorefrontAuthController {
                 principal.getCustomerId(), safeSize, safePage * safeSize
         );
         return ApiResponse.ok(PageResponse.of(items, safePage, safeSize, total == null ? 0 : total));
+    }
+
+    @GetMapping("/account/orders/{idOrCode}")
+    public ApiResponse<Map<String, Object>> myOrderDetail(@PathVariable String idOrCode) {
+        UserPrincipal principal = scopeContext.currentUser();
+        if (principal.getCustomerId() == null) {
+            throw ApiException.forbidden("Chỉ áp dụng cho tài khoản khách hàng.");
+        }
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                """
+                SELECT o.*, b.code AS branch_code, b.name AS branch_name
+                FROM orders o
+                LEFT JOIN branches b ON b.id = o.branch_id
+                WHERE o.customer_id = ? AND (o.id::text = ? OR o.order_code = ?)
+                """,
+                principal.getCustomerId(), idOrCode, idOrCode
+        );
+        if (rows.isEmpty()) {
+            throw ApiException.notFound("Không tìm thấy đơn hàng: " + idOrCode);
+        }
+        Map<String, Object> order = new LinkedHashMap<>(rows.get(0));
+        Long orderId = ((Number) order.get("id")).longValue();
+        order.put("items", jdbc.queryForList("SELECT * FROM order_items WHERE order_id = ?", orderId));
+        order.put("itemToppings", jdbc.queryForList(
+                """
+                SELECT oit.* FROM order_item_toppings oit
+                JOIN order_items oi ON oi.id = oit.order_item_id
+                WHERE oi.order_id = ?
+                """,
+                orderId
+        ));
+        order.put("discounts", jdbc.queryForList("SELECT * FROM order_discounts WHERE order_id = ?", orderId));
+        order.put("payments", jdbc.queryForList("SELECT * FROM order_payments WHERE order_id = ? ORDER BY created_at DESC", orderId));
+        return ApiResponse.ok(order);
+    }
+
+    public record UpdateProfileRequest(String fullName, String phone, String email) {}
+
+    @PutMapping("/account/profile")
+    @Transactional
+    public ApiResponse<Map<String, Object>> updateProfile(@RequestBody UpdateProfileRequest req) {
+        UserPrincipal principal = scopeContext.currentUser();
+        if (principal.getCustomerId() == null) {
+            throw ApiException.forbidden("Chỉ áp dụng cho tài khoản khách hàng.");
+        }
+        jdbc.update(
+                """
+                UPDATE customers
+                SET full_name = COALESCE(NULLIF(?, ''), full_name),
+                    phone = COALESCE(NULLIF(?, ''), phone),
+                    email = COALESCE(NULLIF(?, ''), email)
+                WHERE id = ?
+                """,
+                req.fullName() == null ? "" : req.fullName().trim(),
+                req.phone() == null ? "" : req.phone().trim(),
+                req.email() == null ? "" : req.email().trim(),
+                principal.getCustomerId()
+        );
+        return profile();
+    }
+
+    public record CustomerAddressRequest(
+            String label,
+            @NotBlank String recipientName,
+            @NotBlank String recipientPhone,
+            String provinceCode,
+            String wardCode,
+            @NotBlank String streetAddress,
+            String wardNameSnapshot,
+            String provinceNameSnapshot,
+            Boolean isDefault
+    ) {}
+
+    @GetMapping("/account/addresses")
+    public ApiResponse<List<Map<String, Object>>> listAddresses() {
+        UserPrincipal principal = scopeContext.currentUser();
+        if (principal.getCustomerId() == null) {
+            throw ApiException.forbidden("Chỉ áp dụng cho tài khoản khách hàng.");
+        }
+        return ApiResponse.ok(jdbc.queryForList(
+                "SELECT * FROM customer_addresses WHERE customer_id = ? ORDER BY is_default DESC, id DESC",
+                principal.getCustomerId()
+        ));
+    }
+
+    @PostMapping("/account/addresses")
+    @Transactional
+    public ApiResponse<Map<String, Object>> createAddress(@Valid @RequestBody CustomerAddressRequest req) {
+        UserPrincipal principal = scopeContext.currentUser();
+        if (principal.getCustomerId() == null) {
+            throw ApiException.forbidden("Chỉ áp dụng cho tài khoản khách hàng.");
+        }
+        Long custId = principal.getCustomerId();
+        boolean makeDefault = Boolean.TRUE.equals(req.isDefault());
+        if (makeDefault) {
+            jdbc.update("UPDATE customer_addresses SET is_default = false WHERE customer_id = ?", custId);
+        }
+        Long id = jdbc.queryForObject(
+                """
+                INSERT INTO customer_addresses (
+                    customer_id, label, recipient_name, recipient_phone,
+                    province_code, ward_code, street_address, ward_name_snapshot, province_name_snapshot, is_default
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
+                """,
+                Long.class,
+                custId,
+                req.label() == null || req.label().isBlank() ? "Nhà riêng" : req.label().trim(),
+                req.recipientName().trim(),
+                req.recipientPhone().trim(),
+                req.provinceCode() == null || req.provinceCode().isBlank() ? "79" : req.provinceCode().trim(),
+                req.wardCode() == null || req.wardCode().isBlank() ? "26734" : req.wardCode().trim(),
+                req.streetAddress().trim(),
+                req.wardNameSnapshot() == null || req.wardNameSnapshot().isBlank() ? "Phường Bến Nghé" : req.wardNameSnapshot().trim(),
+                req.provinceNameSnapshot() == null || req.provinceNameSnapshot().isBlank() ? "TP. Hồ Chí Minh" : req.provinceNameSnapshot().trim(),
+                makeDefault
+        );
+        return ApiResponse.created(jdbc.queryForMap("SELECT * FROM customer_addresses WHERE id = ?", id));
+    }
+
+    @PutMapping("/account/addresses/{id}")
+    @Transactional
+    public ApiResponse<Map<String, Object>> updateAddress(@PathVariable Long id, @Valid @RequestBody CustomerAddressRequest req) {
+        UserPrincipal principal = scopeContext.currentUser();
+        if (principal.getCustomerId() == null) {
+            throw ApiException.forbidden("Chỉ áp dụng cho tài khoản khách hàng.");
+        }
+        Long custId = principal.getCustomerId();
+        List<Map<String, Object>> existing = jdbc.queryForList(
+                "SELECT id FROM customer_addresses WHERE id = ? AND customer_id = ?", id, custId
+        );
+        if (existing.isEmpty()) {
+            throw ApiException.notFound("Không tìm thấy địa chỉ #" + id);
+        }
+        boolean makeDefault = Boolean.TRUE.equals(req.isDefault());
+        if (makeDefault) {
+            jdbc.update("UPDATE customer_addresses SET is_default = false WHERE customer_id = ?", custId);
+        }
+        jdbc.update(
+                """
+                UPDATE customer_addresses
+                SET label = COALESCE(NULLIF(?, ''), label),
+                    recipient_name = ?,
+                    recipient_phone = ?,
+                    province_code = COALESCE(NULLIF(?, ''), province_code),
+                    ward_code = COALESCE(NULLIF(?, ''), ward_code),
+                    street_address = ?,
+                    ward_name_snapshot = COALESCE(NULLIF(?, ''), ward_name_snapshot),
+                    province_name_snapshot = COALESCE(NULLIF(?, ''), province_name_snapshot),
+                    is_default = ?
+                WHERE id = ? AND customer_id = ?
+                """,
+                req.label() == null ? "" : req.label().trim(),
+                req.recipientName().trim(),
+                req.recipientPhone().trim(),
+                req.provinceCode() == null ? "" : req.provinceCode().trim(),
+                req.wardCode() == null ? "" : req.wardCode().trim(),
+                req.streetAddress().trim(),
+                req.wardNameSnapshot() == null ? "" : req.wardNameSnapshot().trim(),
+                req.provinceNameSnapshot() == null ? "" : req.provinceNameSnapshot().trim(),
+                makeDefault,
+                id, custId
+        );
+        return ApiResponse.ok(jdbc.queryForMap("SELECT * FROM customer_addresses WHERE id = ?", id));
+    }
+
+    @DeleteMapping("/account/addresses/{id}")
+    public ApiResponse<Map<String, Object>> deleteAddress(@PathVariable Long id) {
+        UserPrincipal principal = scopeContext.currentUser();
+        if (principal.getCustomerId() == null) {
+            throw ApiException.forbidden("Chỉ áp dụng cho tài khoản khách hàng.");
+        }
+        int deleted = jdbc.update("DELETE FROM customer_addresses WHERE id = ? AND customer_id = ?", id, principal.getCustomerId());
+        if (deleted == 0) {
+            throw ApiException.notFound("Không tìm thấy địa chỉ #" + id);
+        }
+        return ApiResponse.ok(Map.of("deleted", true, "id", id));
+    }
+
+    public record RequestActivationRequest(@NotBlank String identifier) {}
+
+    public record SetPasswordRequest(@NotBlank String token, @NotBlank String newPassword) {}
+
+    @PostMapping("/auth/request-activation")
+    @Transactional
+    public ApiResponse<Map<String, Object>> requestActivation(@Valid @RequestBody RequestActivationRequest req) {
+        ensureActivationTable();
+        String ident = req.identifier().trim();
+        List<Map<String, Object>> accounts = jdbc.queryForList(
+                "SELECT id FROM user_accounts WHERE account_type = 'CUSTOMER' AND (LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?)) LIMIT 1",
+                ident, ident
+        );
+        if (!accounts.isEmpty()) {
+            Long accountId = ((Number) accounts.get(0).get("id")).longValue();
+            byte[] buf = new byte[24];
+            new SecureRandom().nextBytes(buf);
+            String rawToken = Base64.getUrlEncoder().withoutPadding().encodeToString(buf);
+            String tokenHash = sha256Hex(rawToken);
+            jdbc.update("DELETE FROM customer_activation_tokens WHERE account_id = ?", accountId);
+            jdbc.update(
+                    "INSERT INTO customer_activation_tokens (account_id, token_hash, expires_at) VALUES (?, ?, CURRENT_TIMESTAMP + INTERVAL '30 minutes')",
+                    accountId, tokenHash
+            );
+        }
+        return ApiResponse.ok(Map.of("requested", true, "message", "Nếu tài khoản tồn tại, hướng dẫn thiết lập mật khẩu đã được gửi."));
+    }
+
+    @PostMapping("/auth/set-password")
+    @Transactional
+    public ApiResponse<Map<String, Object>> setPassword(@Valid @RequestBody SetPasswordRequest req) {
+        ensureActivationTable();
+        if (req.newPassword().length() < 6) {
+            throw ApiException.badRequest("Mật khẩu mới phải có ít nhất 6 ký tự.");
+        }
+        String tokenHash = sha256Hex(req.token().trim());
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT id, account_id FROM customer_activation_tokens WHERE token_hash = ? AND used_at IS NULL AND expires_at > CURRENT_TIMESTAMP FOR UPDATE",
+                tokenHash
+        );
+        if (rows.isEmpty()) {
+            throw ApiException.badRequest("Liên kết/mã kích hoạt không hợp lệ hoặc đã hết hạn.");
+        }
+        Long tokenId = ((Number) rows.get(0).get("id")).longValue();
+        Long accountId = ((Number) rows.get(0).get("account_id")).longValue();
+        jdbc.update("UPDATE user_accounts SET password_hash = ?, status = 'ACTIVE', updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                passwordEncoder.encode(req.newPassword()), accountId);
+        jdbc.update("UPDATE customer_activation_tokens SET used_at = CURRENT_TIMESTAMP WHERE id = ?", tokenId);
+        return ApiResponse.ok(Map.of("updated", true));
+    }
+
+    private void ensureActivationTable() {
+        jdbc.execute(
+                """
+                CREATE TABLE IF NOT EXISTS customer_activation_tokens (
+                    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                    account_id BIGINT NOT NULL,
+                    token_hash VARCHAR(128) NOT NULL UNIQUE,
+                    expires_at TIMESTAMPTZ NOT NULL,
+                    used_at TIMESTAMPTZ NULL,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+                """
+        );
+    }
+
+    private static String sha256Hex(String input) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] digest = md.digest(input.getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            for (byte b : digest) sb.append(String.format("%02x", b));
+            return sb.toString();
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 }

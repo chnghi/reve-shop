@@ -1,12 +1,22 @@
 package com.reve.shop.security;
 
 import com.reve.shop.common.ApiException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
+import java.util.Map;
+
 @Component
 public class ScopeContext {
+
+    private final JdbcTemplate jdbc;
+
+    public ScopeContext(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
 
     public UserPrincipal currentUser() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
@@ -40,7 +50,9 @@ public class ScopeContext {
     }
 
     /**
-     * Resolves effective branch filter. Rejects with 403 if a BRANCH user requests another branch.
+     * Resolves effective branch filter.
+     * - BRANCH user: rejects any branch other than their assigned branch.
+     * - MARKET user: verifies requested branch actually belongs to their granted market.
      */
     public String resolveBranchCode(String requestedBranch) {
         UserPrincipal user = currentUser();
@@ -54,6 +66,9 @@ public class ScopeContext {
                 throw ApiException.forbidden("Không được phép truy cập chi nhánh ngoài phạm vi: " + req);
             }
             return assignedBranch;
+        }
+        if (user.isMarketScope() && req != null) {
+            assertBranchCodeInMarket(req, user.getMarketCode());
         }
         return req;
     }
@@ -69,6 +84,9 @@ public class ScopeContext {
             }
             return user.getBranchId();
         }
+        if (user.isMarketScope() && requestedBranchId != null) {
+            assertBranchIdInMarket(requestedBranchId, user.getMarketId());
+        }
         return requestedBranchId;
     }
 
@@ -81,6 +99,45 @@ public class ScopeContext {
             throw ApiException.forbidden("Không được phép thao tác trên thị trường khác.");
         }
         return user.getMarketId();
+    }
+
+    public void assertBranchInScope(Long branchId) {
+        if (branchId == null) return;
+        UserPrincipal user = currentUser();
+        if (user.isGlobalScope()) return;
+        if (user.isBranchScope()) {
+            if (!branchId.equals(user.getBranchId())) {
+                throw ApiException.forbidden("Không được phép thao tác trên chi nhánh ngoài phạm vi #" + branchId);
+            }
+            return;
+        }
+        if (user.isMarketScope()) {
+            assertBranchIdInMarket(branchId, user.getMarketId());
+        }
+    }
+
+    private void assertBranchCodeInMarket(String branchCode, String marketCode) {
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT m.code AS market_code FROM branches b JOIN markets m ON m.id = b.market_id WHERE UPPER(b.code) = UPPER(?)",
+                branchCode
+        );
+        if (rows.isEmpty()) {
+            throw ApiException.notFound("Không tìm thấy chi nhánh: " + branchCode);
+        }
+        String branchMarket = String.valueOf(rows.get(0).get("market_code"));
+        if (marketCode == null || !branchMarket.equalsIgnoreCase(marketCode)) {
+            throw ApiException.forbidden("Chi nhánh " + branchCode + " không thuộc thị trường được cấp quyền.");
+        }
+    }
+
+    private void assertBranchIdInMarket(Long branchId, Long marketId) {
+        List<Long> mIds = jdbc.queryForList("SELECT market_id FROM branches WHERE id = ?", Long.class, branchId);
+        if (mIds.isEmpty()) {
+            throw ApiException.notFound("Không tìm thấy chi nhánh #" + branchId);
+        }
+        if (marketId == null || !mIds.get(0).equals(marketId)) {
+            throw ApiException.forbidden("Chi nhánh #" + branchId + " không thuộc thị trường được cấp quyền.");
+        }
     }
 
     private String normalizeFilter(String value) {

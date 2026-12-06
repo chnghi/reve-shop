@@ -1,9 +1,12 @@
 package com.reve.shop.controller.storefront;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.reve.shop.common.ApiException;
 import com.reve.shop.common.ApiResponse;
 import com.reve.shop.security.UserPrincipal;
 import com.reve.shop.service.OrderInventoryService;
+import com.reve.shop.service.PricingService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
@@ -24,10 +27,15 @@ public class StorefrontOrderController {
 
     private final JdbcTemplate jdbc;
     private final OrderInventoryService orderInventoryService;
+    private final PricingService pricingService;
+    private final ObjectMapper objectMapper;
 
-    public StorefrontOrderController(JdbcTemplate jdbc, OrderInventoryService orderInventoryService) {
+    public StorefrontOrderController(JdbcTemplate jdbc, OrderInventoryService orderInventoryService,
+                                     PricingService pricingService, ObjectMapper objectMapper) {
         this.jdbc = jdbc;
         this.orderInventoryService = orderInventoryService;
+        this.pricingService = pricingService;
+        this.objectMapper = objectMapper;
     }
 
     public record OrderItemInput(
@@ -54,7 +62,31 @@ public class StorefrontOrderController {
             Integer redeemPoints,
             String paymentMethod,
             String orderNote,
+            String idempotencyKey,
             @NotEmpty List<@Valid OrderItemInput> items
+    ) {}
+
+    private record OrderCalculation(
+            Map<String, Object> branch,
+            Long marketId,
+            Long channelId,
+            String channelCode,
+            Long customerId,
+            String fulfillment,
+            List<ResolvedLine> resolvedLines,
+            BigDecimal subtotal,
+            BigDecimal shippingFee,
+            String appliedVoucherCode,
+            String voucherAppliesTo,
+            BigDecimal voucherDiscount,
+            int actualRedeemPoints,
+            BigDecimal pointsDiscount,
+            BigDecimal subtotalDiscount,
+            BigDecimal totalDiscount,
+            BigDecimal taxRate,
+            BigDecimal preTax,
+            BigDecimal taxAmount,
+            BigDecimal totalAmount
     ) {}
 
     private record ResolvedLine(
@@ -102,155 +134,94 @@ public class StorefrontOrderController {
             BigDecimal unitCost
     ) {}
 
+    @PostMapping("/quote")
+    @Transactional(readOnly = true)
+    public ApiResponse<Map<String, Object>> quoteOrder(@Valid @RequestBody CreateOrderRequest req) {
+        OrderCalculation calc = calculateOrder(req, false);
+        List<Map<String, Object>> itemSummaries = new ArrayList<>();
+        for (ResolvedLine l : calc.resolvedLines()) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("lineType", l.lineType());
+            m.put("productName", l.productName());
+            m.put("skuCode", l.skuCode());
+            m.put("quantity", l.quantity());
+            m.put("catalogUnitPrice", l.catalogUnitPrice());
+            m.put("unitPrice", l.unitPrice());
+            m.put("lineSubtotal", l.lineSubtotal());
+            m.put("flashSaleItemId", l.flashSaleItemId());
+            itemSummaries.add(m);
+        }
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("branchId", req.branchId());
+        data.put("channelCode", calc.channelCode());
+        data.put("fulfillmentType", calc.fulfillment());
+        data.put("subtotal", calc.subtotal());
+        data.put("shippingFee", calc.shippingFee());
+        data.put("appliedVoucherCode", calc.appliedVoucherCode());
+        data.put("voucherDiscount", calc.voucherDiscount());
+        data.put("actualRedeemPoints", calc.actualRedeemPoints());
+        data.put("pointsDiscount", calc.pointsDiscount());
+        data.put("discount", calc.totalDiscount());
+        data.put("taxAmount", calc.taxAmount());
+        data.put("totalAmount", calc.totalAmount());
+        data.put("items", itemSummaries);
+        return ApiResponse.ok(data);
+    }
+
     @PostMapping
     @Transactional
-    public ApiResponse<Map<String, Object>> createOrder(@Valid @RequestBody CreateOrderRequest req) {
-        List<Map<String, Object>> branches = jdbc.queryForList(
-                "SELECT id, market_id, code, name, province_code, ward_code, ward_name_snapshot, province_name_snapshot FROM branches WHERE id = ? AND status = 'ACTIVE'",
-                req.branchId()
-        );
-        if (branches.isEmpty()) {
-            throw ApiException.badRequest("Chi nhánh không tồn tại hoặc đã ngừng hoạt động.");
-        }
-        Map<String, Object> branch = branches.get(0);
-        Long marketId = ((Number) branch.get("market_id")).longValue();
-
-        String requestedChannel = (req.channelCode() == null || req.channelCode().isBlank()) ? "ONLINE_WEB" : req.channelCode().trim().toUpperCase();
-        List<Long> channelIds = jdbc.queryForList(
-                "SELECT id FROM sales_channels WHERE code = ? AND is_active = true LIMIT 1",
-                Long.class, requestedChannel
-        );
-        if (channelIds.isEmpty()) {
-            channelIds = jdbc.queryForList(
-                    "SELECT id FROM sales_channels WHERE is_active = true ORDER BY CASE WHEN code = 'ONLINE_WEB' THEN 0 ELSE 1 END, id LIMIT 1",
-                    Long.class
+    public ApiResponse<Map<String, Object>> createOrder(
+            @RequestHeader(value = "Idempotency-Key", required = false) String headerIdempotencyKey,
+            @Valid @RequestBody CreateOrderRequest req
+    ) {
+        String idemKey = (headerIdempotencyKey != null && !headerIdempotencyKey.isBlank())
+                ? headerIdempotencyKey.trim()
+                : (req.idempotencyKey() != null && !req.idempotencyKey().isBlank() ? req.idempotencyKey().trim() : null);
+        if (idemKey != null) {
+            ensureIdempotencyTable();
+            List<Map<String, Object>> existing = jdbc.queryForList(
+                    "SELECT response_json FROM order_idempotency_keys WHERE idempotency_key = ?",
+                    idemKey
             );
-        }
-        if (channelIds.isEmpty()) {
-            throw ApiException.badRequest("Không tìm thấy kênh bán hàng hợp lệ.");
-        }
-        Long channelId = channelIds.get(0);
-
-        Long customerId = null;
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth != null && auth.getPrincipal() instanceof UserPrincipal up && up.getCustomerId() != null) {
-            customerId = up.getCustomerId();
-        }
-
-        String fulfillment = req.fulfillmentType() == null || req.fulfillmentType().isBlank()
-                ? "DELIVERY" : req.fulfillmentType().trim().toUpperCase();
-        if ("DELIVERY".equals(fulfillment) && (req.shippingAddress() == null || req.shippingAddress().isBlank())) {
-            throw ApiException.badRequest("Vui lòng nhập địa chỉ giao hàng.");
-        }
-
-        List<ResolvedLine> resolvedLines = new ArrayList<>();
-        BigDecimal subtotal = BigDecimal.ZERO;
-
-        for (OrderItemInput input : req.items()) {
-            ResolvedLine line = resolveOrderLine(input, marketId, req.branchId(), channelId);
-            resolvedLines.add(line);
-            subtotal = subtotal.add(line.lineSubtotal());
-        }
-
-        BigDecimal shippingFee = "DELIVERY".equals(fulfillment) ? new BigDecimal("15000.00") : BigDecimal.ZERO;
-
-        // Voucher validation & discount calculation
-        String appliedVoucherCode = null;
-        String voucherAppliesTo = "SUBTOTAL";
-        BigDecimal voucherDiscount = BigDecimal.ZERO;
-        if (req.voucherCode() != null && !req.voucherCode().isBlank()) {
-            List<Map<String, Object>> vouchers = jdbc.queryForList(
-                    """
-                    SELECT code, discount_type, discount_value, min_order_value, max_discount,
-                           usage_limit, used_count, per_customer_limit, is_active, start_date, end_date
-                    FROM vouchers
-                    WHERE UPPER(code) = UPPER(?) AND is_active = true
-                      AND CURRENT_TIMESTAMP BETWEEN start_date AND end_date
-                    FOR UPDATE
-                    """,
-                    req.voucherCode().trim()
-            );
-            if (vouchers.isEmpty()) {
-                throw ApiException.badRequest("Mã voucher không hợp lệ hoặc đã hết hạn.");
-            }
-            Map<String, Object> v = vouchers.get(0);
-            appliedVoucherCode = String.valueOf(v.get("code"));
-            int usageLimit = ((Number) v.get("usage_limit")).intValue();
-            int usedCount = ((Number) v.get("used_count")).intValue();
-            if (usedCount >= usageLimit) {
-                throw ApiException.badRequest("Mã voucher đã hết lượt sử dụng.");
-            }
-            BigDecimal minOrder = v.get("min_order_value") == null ? BigDecimal.ZERO : new BigDecimal(String.valueOf(v.get("min_order_value")));
-            if (subtotal.compareTo(minOrder) < 0) {
-                throw ApiException.badRequest("Đơn hàng chưa đạt giá trị tối thiểu để áp dụng voucher.");
-            }
-            if (v.get("per_customer_limit") != null && (customerId != null || (req.customerPhone() != null && !req.customerPhone().isBlank()))) {
-                int perLimit = ((Number) v.get("per_customer_limit")).intValue();
-                Integer usedByCustomer = jdbc.queryForObject(
-                        """
-                        SELECT count(*) FROM voucher_usages
-                        WHERE voucher_code = ? AND status <> 'RELEASED'
-                          AND ((?::bigint IS NOT NULL AND customer_id = ?) OR (? <> '' AND customer_phone_snapshot = ?))
-                        """,
-                        Integer.class,
-                        appliedVoucherCode, customerId, customerId,
-                        req.customerPhone() == null ? "" : req.customerPhone().trim(),
-                        req.customerPhone() == null ? "" : req.customerPhone().trim()
-                );
-                if (usedByCustomer != null && usedByCustomer >= perLimit) {
-                    throw ApiException.badRequest("Bạn đã vượt quá giới hạn sử dụng voucher này.");
+            if (!existing.isEmpty()) {
+                try {
+                    Map<String, Object> cached = objectMapper.readValue(
+                            String.valueOf(existing.get(0).get("response_json")),
+                            new TypeReference<>() {}
+                    );
+                    return ApiResponse.ok(cached);
+                } catch (Exception ignored) {
+                    // fall through if cached json is unreadable
                 }
             }
-
-            String dtype = String.valueOf(v.get("discount_type")).toUpperCase();
-            BigDecimal dval = new BigDecimal(String.valueOf(v.get("discount_value")));
-            if ("FREESHIP".equals(dtype)) {
-                voucherAppliesTo = "SHIPPING_FEE";
-                voucherDiscount = shippingFee.min(dval.compareTo(BigDecimal.ZERO) > 0 ? dval : shippingFee);
-            } else if ("PERCENT".equals(dtype) || "PERCENTAGE".equals(dtype)) {
-                voucherDiscount = subtotal.multiply(dval).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-                if (v.get("max_discount") != null) {
-                    BigDecimal maxD = new BigDecimal(String.valueOf(v.get("max_discount")));
-                    if (voucherDiscount.compareTo(maxD) > 0) {
-                        voucherDiscount = maxD;
-                    }
-                }
-                voucherDiscount = voucherDiscount.min(subtotal);
-            } else {
-                voucherDiscount = dval.min(subtotal);
-            }
         }
 
-        // Loyalty points redemption (1 point = 100 VND)
-        int redeemPoints = req.redeemPoints() != null && req.redeemPoints() > 0 ? req.redeemPoints() : 0;
-        BigDecimal pointsDiscount = BigDecimal.ZERO;
-        if (redeemPoints > 0) {
-            if (customerId == null) {
-                throw ApiException.badRequest("Cần đăng nhập để sử dụng điểm thưởng.");
-            }
-            Integer currentPoints = jdbc.queryForObject(
-                    "SELECT current_points FROM customers WHERE id = ? FOR UPDATE",
-                    Integer.class, customerId
-            );
-            if (currentPoints == null || currentPoints < redeemPoints) {
-                throw ApiException.badRequest("Số điểm tích lũy không đủ.");
-            }
-            BigDecimal maxRedeemable = subtotal.subtract("SUBTOTAL".equals(voucherAppliesTo) ? voucherDiscount : BigDecimal.ZERO).max(BigDecimal.ZERO);
-            pointsDiscount = BigDecimal.valueOf(redeemPoints).multiply(BigDecimal.valueOf(100)).min(maxRedeemable);
-        }
-
-        BigDecimal subtotalDiscount = ("SUBTOTAL".equals(voucherAppliesTo) ? voucherDiscount : BigDecimal.ZERO).add(pointsDiscount);
-        BigDecimal totalDiscount = voucherDiscount.add(pointsDiscount);
-        BigDecimal taxableBase = subtotal.subtract(subtotalDiscount).max(BigDecimal.ZERO);
-        BigDecimal taxRate = new BigDecimal("0.0800");
-        BigDecimal preTax = taxableBase.divide(BigDecimal.ONE.add(taxRate), 2, RoundingMode.HALF_UP);
-        BigDecimal taxAmount = taxableBase.subtract(preTax);
-        BigDecimal effectiveShipping = shippingFee.subtract("SHIPPING_FEE".equals(voucherAppliesTo) ? voucherDiscount : BigDecimal.ZERO).max(BigDecimal.ZERO);
-        BigDecimal totalAmount = taxableBase.add(effectiveShipping);
+        OrderCalculation calc = calculateOrder(req, true);
+        Map<String, Object> branch = calc.branch();
+        Long marketId = calc.marketId();
+        Long channelId = calc.channelId();
+        String requestedChannel = calc.channelCode();
+        Long customerId = calc.customerId();
+        String fulfillment = calc.fulfillment();
+        List<ResolvedLine> resolvedLines = calc.resolvedLines();
+        BigDecimal subtotal = calc.subtotal();
+        BigDecimal shippingFee = calc.shippingFee();
+        String appliedVoucherCode = calc.appliedVoucherCode();
+        String voucherAppliesTo = calc.voucherAppliesTo();
+        BigDecimal voucherDiscount = calc.voucherDiscount();
+        int redeemPoints = calc.actualRedeemPoints();
+        BigDecimal pointsDiscount = calc.pointsDiscount();
+        BigDecimal subtotalDiscount = calc.subtotalDiscount();
+        BigDecimal totalDiscount = calc.totalDiscount();
+        BigDecimal taxRate = calc.taxRate();
+        BigDecimal preTax = calc.preTax();
+        BigDecimal taxAmount = calc.taxAmount();
+        BigDecimal totalAmount = calc.totalAmount();
 
         String payMethod = normalizePaymentMethod(req.paymentMethod());
         String orderCode = "ORD-" + System.currentTimeMillis();
 
+        String initialPayStatus = totalAmount.compareTo(BigDecimal.ZERO) == 0 ? "PAID" : "UNPAID";
         Long orderId = jdbc.queryForObject(
                 """
                 INSERT INTO orders (
@@ -267,7 +238,7 @@ public class StorefrontOrderController {
                     ?, ?, ?,
                     ?, ?, ?,
                     ?, ?,
-                    'PENDING_CONFIRM', 'UNPAID', 'RESERVED',
+                    'PENDING_CONFIRM', ?, 'RESERVED',
                     ?, ?, ?, ?, ?,
                     ?, ?, 0, 0, 0,
                     0, ?, false
@@ -281,6 +252,7 @@ public class StorefrontOrderController {
                 "DELIVERY".equals(fulfillment) ? req.shippingAddress() : null,
                 "DELIVERY".equals(fulfillment) ? branch.get("ward_name_snapshot") : null,
                 "DELIVERY".equals(fulfillment) ? branch.get("province_name_snapshot") : null,
+                initialPayStatus,
                 subtotal, shippingFee, totalDiscount, taxRate, taxAmount,
                 preTax, totalAmount, req.orderNote()
         );
@@ -425,14 +397,16 @@ public class StorefrontOrderController {
             );
         }
 
-        // Order payment intent
-        jdbc.update(
-                """
-                INSERT INTO order_payments (payment_code, order_id, payment_type, payment_method, amount, status, note, is_simulated)
-                VALUES (?, ?, 'PAYMENT', ?, ?, 'PENDING', ?, false)
-                """,
-                "PAY-" + orderCode, orderId, payMethod, totalAmount, "Khởi tạo thanh toán " + payMethod
-        );
+        // Order payment intent (only when totalAmount > 0)
+        if (totalAmount.compareTo(BigDecimal.ZERO) > 0) {
+            jdbc.update(
+                    """
+                    INSERT INTO order_payments (payment_code, order_id, payment_type, payment_method, amount, status, note, is_simulated)
+                    VALUES (?, ?, 'PAYMENT', ?, ?, 'PENDING', ?, false)
+                    """,
+                    "PAY-" + orderCode, orderId, payMethod, totalAmount, "Khởi tạo thanh toán " + payMethod
+            );
+        }
 
         // Order status history
         jdbc.update(
@@ -448,18 +422,277 @@ public class StorefrontOrderController {
         data.put("orderCode", orderCode);
         data.put("channelCode", requestedChannel);
         data.put("orderStatus", "PENDING_CONFIRM");
-        data.put("paymentStatus", "UNPAID");
+        data.put("paymentStatus", initialPayStatus);
         data.put("paymentMethod", payMethod);
         data.put("inventoryStatus", "RESERVED");
         data.put("subtotal", subtotal);
         data.put("shippingFee", shippingFee);
         data.put("discount", totalDiscount);
+        data.put("actualRedeemPoints", redeemPoints);
         data.put("taxAmount", taxAmount);
         data.put("totalAmount", totalAmount);
+        if (idemKey != null) {
+            try {
+                String json = objectMapper.writeValueAsString(data);
+                jdbc.update(
+                        "INSERT INTO order_idempotency_keys (idempotency_key, order_id, response_json) VALUES (?, ?, ?) ON CONFLICT (idempotency_key) DO NOTHING",
+                        idemKey, orderId, json
+                );
+            } catch (Exception ignored) {
+            }
+        }
         return ApiResponse.created(data);
     }
 
-    private ResolvedLine resolveOrderLine(OrderItemInput input, Long marketId, Long branchId, Long channelId) {
+    private void ensureIdempotencyTable() {
+        jdbc.execute(
+                """
+                CREATE TABLE IF NOT EXISTS order_idempotency_keys (
+                    idempotency_key VARCHAR(120) PRIMARY KEY,
+                    order_id BIGINT NOT NULL,
+                    response_json TEXT NOT NULL,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+                """
+        );
+    }
+
+    private OrderCalculation calculateOrder(CreateOrderRequest req, boolean mutateState) {
+        List<Map<String, Object>> branches = jdbc.queryForList(
+                "SELECT id, market_id, code, name, province_code, ward_code, ward_name_snapshot, province_name_snapshot FROM branches WHERE id = ? AND status = 'ACTIVE'",
+                req.branchId()
+        );
+        if (branches.isEmpty()) {
+            throw ApiException.badRequest("Chi nhánh không tồn tại hoặc đã ngừng hoạt động.");
+        }
+        Map<String, Object> branch = branches.get(0);
+        Long marketId = ((Number) branch.get("market_id")).longValue();
+
+        String requestedChannel = (req.channelCode() == null || req.channelCode().isBlank()) ? "ONLINE_WEB" : req.channelCode().trim().toUpperCase();
+        List<Long> channelIds = jdbc.queryForList(
+                "SELECT id FROM sales_channels WHERE code = ? AND is_active = true LIMIT 1",
+                Long.class, requestedChannel
+        );
+        if (channelIds.isEmpty()) {
+            channelIds = jdbc.queryForList(
+                    "SELECT id FROM sales_channels WHERE is_active = true ORDER BY CASE WHEN code = 'ONLINE_WEB' THEN 0 ELSE 1 END, id LIMIT 1",
+                    Long.class
+            );
+        }
+        if (channelIds.isEmpty()) {
+            throw ApiException.badRequest("Không tìm thấy kênh bán hàng hợp lệ.");
+        }
+        Long channelId = channelIds.get(0);
+
+        Long customerId = null;
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getPrincipal() instanceof UserPrincipal up && up.getCustomerId() != null) {
+            customerId = up.getCustomerId();
+        }
+
+        String rawFulfillment = req.fulfillmentType() == null || req.fulfillmentType().isBlank()
+                ? "DELIVERY" : req.fulfillmentType().trim().toUpperCase();
+        String fulfillment = switch (rawFulfillment) {
+            case "PICKUP", "STORE_PICKUP" -> "STORE_PICKUP";
+            case "DINE_IN", "TAKEAWAY", "DELIVERY" -> rawFulfillment;
+            default -> throw ApiException.badRequest("Hình thức nhận hàng không hợp lệ: " + rawFulfillment);
+        };
+        if (mutateState && "DELIVERY".equals(fulfillment) && (req.shippingAddress() == null || req.shippingAddress().isBlank())) {
+            throw ApiException.badRequest("Vui lòng nhập địa chỉ giao hàng.");
+        }
+
+        List<ResolvedLine> resolvedLines = new ArrayList<>();
+        BigDecimal subtotal = BigDecimal.ZERO;
+        for (OrderItemInput input : req.items()) {
+            ResolvedLine line = resolveOrderLine(input, marketId, req.branchId(), channelId, mutateState);
+            resolvedLines.add(line);
+            subtotal = subtotal.add(line.lineSubtotal());
+        }
+
+        BigDecimal shippingFee = "DELIVERY".equals(fulfillment) ? new BigDecimal("15000.00") : BigDecimal.ZERO;
+
+        String appliedVoucherCode = null;
+        String voucherAppliesTo = "SUBTOTAL";
+        BigDecimal voucherDiscount = BigDecimal.ZERO;
+        if (req.voucherCode() != null && !req.voucherCode().isBlank()) {
+            String lockClause = mutateState ? " FOR UPDATE" : "";
+            List<Map<String, Object>> vouchers = jdbc.queryForList(
+                    """
+                    SELECT code, discount_type, discount_value, min_order_value, max_discount,
+                           usage_limit, used_count, per_customer_limit, is_new_customer_only, is_active, start_date, end_date
+                    FROM vouchers
+                    WHERE UPPER(code) = UPPER(?) AND is_active = true
+                      AND CURRENT_TIMESTAMP BETWEEN start_date AND end_date
+                    """ + lockClause,
+                    req.voucherCode().trim()
+            );
+            if (vouchers.isEmpty()) {
+                throw ApiException.badRequest("Mã voucher không hợp lệ hoặc đã hết hạn.");
+            }
+            Map<String, Object> v = vouchers.get(0);
+            appliedVoucherCode = String.valueOf(v.get("code"));
+            int usageLimit = ((Number) v.get("usage_limit")).intValue();
+            int usedCount = ((Number) v.get("used_count")).intValue();
+            if (usedCount >= usageLimit) {
+                throw ApiException.badRequest("Mã voucher đã hết lượt sử dụng.");
+            }
+            BigDecimal minOrder = v.get("min_order_value") == null ? BigDecimal.ZERO : new BigDecimal(String.valueOf(v.get("min_order_value")));
+            if (subtotal.compareTo(minOrder) < 0) {
+                throw ApiException.badRequest("Đơn hàng chưa đạt giá trị tối thiểu để áp dụng voucher.");
+            }
+            if (Boolean.TRUE.equals(v.get("is_new_customer_only"))) {
+                Integer priorOrders = jdbc.queryForObject(
+                        """
+                        SELECT count(*) FROM orders
+                        WHERE order_status <> 'CANCELLED'
+                          AND ((?::bigint IS NOT NULL AND customer_id = ?) OR (? <> '' AND customer_phone_snapshot = ?))
+                        """,
+                        Integer.class,
+                        customerId, customerId,
+                        req.customerPhone() == null ? "" : req.customerPhone().trim(),
+                        req.customerPhone() == null ? "" : req.customerPhone().trim()
+                );
+                if (priorOrders != null && priorOrders > 0) {
+                    throw ApiException.badRequest("Voucher chỉ áp dụng cho khách hàng mới.");
+                }
+            }
+            validateVoucherScopes(appliedVoucherCode, marketId, req.branchId(), channelId, resolvedLines);
+            if (v.get("per_customer_limit") != null && (customerId != null || (req.customerPhone() != null && !req.customerPhone().isBlank()))) {
+                int perLimit = ((Number) v.get("per_customer_limit")).intValue();
+                Integer usedByCustomer = jdbc.queryForObject(
+                        """
+                        SELECT count(*) FROM voucher_usages
+                        WHERE voucher_code = ? AND status <> 'RELEASED'
+                          AND ((?::bigint IS NOT NULL AND customer_id = ?) OR (? <> '' AND customer_phone_snapshot = ?))
+                        """,
+                        Integer.class,
+                        appliedVoucherCode, customerId, customerId,
+                        req.customerPhone() == null ? "" : req.customerPhone().trim(),
+                        req.customerPhone() == null ? "" : req.customerPhone().trim()
+                );
+                if (usedByCustomer != null && usedByCustomer >= perLimit) {
+                    throw ApiException.badRequest("Bạn đã vượt quá giới hạn sử dụng voucher này.");
+                }
+            }
+
+            String dtype = String.valueOf(v.get("discount_type")).toUpperCase();
+            BigDecimal dval = new BigDecimal(String.valueOf(v.get("discount_value")));
+            if ("FREESHIP".equals(dtype)) {
+                voucherAppliesTo = "SHIPPING_FEE";
+                voucherDiscount = shippingFee.min(dval.compareTo(BigDecimal.ZERO) > 0 ? dval : shippingFee);
+            } else if ("PERCENT".equals(dtype) || "PERCENTAGE".equals(dtype)) {
+                voucherDiscount = subtotal.multiply(dval).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+                if (v.get("max_discount") != null) {
+                    BigDecimal maxD = new BigDecimal(String.valueOf(v.get("max_discount")));
+                    if (voucherDiscount.compareTo(maxD) > 0) {
+                        voucherDiscount = maxD;
+                    }
+                }
+                voucherDiscount = voucherDiscount.min(subtotal);
+            } else {
+                voucherDiscount = dval.min(subtotal);
+            }
+        }
+
+        int requestedRedeem = req.redeemPoints() != null && req.redeemPoints() > 0 ? req.redeemPoints() : 0;
+        int actualRedeemPoints = 0;
+        BigDecimal pointsDiscount = BigDecimal.ZERO;
+        if (requestedRedeem > 0) {
+            if (customerId == null) {
+                throw ApiException.badRequest("Cần đăng nhập để sử dụng điểm thưởng.");
+            }
+            String lockClause = mutateState ? " FOR UPDATE" : "";
+            Integer currentPoints = jdbc.queryForObject(
+                    "SELECT current_points FROM customers WHERE id = ?" + lockClause,
+                    Integer.class, customerId
+            );
+            if (currentPoints == null || currentPoints < requestedRedeem) {
+                throw ApiException.badRequest("Số điểm tích lũy không đủ.");
+            }
+            BigDecimal maxRedeemable = subtotal.subtract("SUBTOTAL".equals(voucherAppliesTo) ? voucherDiscount : BigDecimal.ZERO).max(BigDecimal.ZERO);
+            int maxPointsAllowed = maxRedeemable.divide(BigDecimal.valueOf(100), 0, RoundingMode.FLOOR).intValue();
+            actualRedeemPoints = Math.min(requestedRedeem, maxPointsAllowed);
+            pointsDiscount = BigDecimal.valueOf(actualRedeemPoints).multiply(BigDecimal.valueOf(100));
+        }
+
+        BigDecimal subtotalDiscount = ("SUBTOTAL".equals(voucherAppliesTo) ? voucherDiscount : BigDecimal.ZERO).add(pointsDiscount);
+        BigDecimal totalDiscount = voucherDiscount.add(pointsDiscount);
+        BigDecimal taxableBase = subtotal.subtract(subtotalDiscount).max(BigDecimal.ZERO);
+        BigDecimal taxRate = new BigDecimal("0.0800");
+        BigDecimal preTax = taxableBase.divide(BigDecimal.ONE.add(taxRate), 2, RoundingMode.HALF_UP);
+        BigDecimal taxAmount = taxableBase.subtract(preTax);
+        BigDecimal effectiveShipping = shippingFee.subtract("SHIPPING_FEE".equals(voucherAppliesTo) ? voucherDiscount : BigDecimal.ZERO).max(BigDecimal.ZERO);
+        BigDecimal totalAmount = taxableBase.add(effectiveShipping);
+
+        return new OrderCalculation(
+                branch, marketId, channelId, requestedChannel, customerId, fulfillment,
+                resolvedLines, subtotal, shippingFee, appliedVoucherCode, voucherAppliesTo,
+                voucherDiscount, actualRedeemPoints, pointsDiscount, subtotalDiscount, totalDiscount,
+                taxRate, preTax, taxAmount, totalAmount
+        );
+    }
+
+    private void validateVoucherScopes(String voucherCode, Long marketId, Long branchId, Long channelId, List<ResolvedLine> lines) {
+        List<Map<String, Object>> scopes = jdbc.queryForList(
+                "SELECT scope_type, market_id, branch_id, channel_id, category_id, product_id FROM voucher_scopes WHERE voucher_code = ?",
+                voucherCode
+        );
+        if (scopes.isEmpty()) return;
+
+        Set<String> presentTypes = new HashSet<>();
+        for (Map<String, Object> s : scopes) {
+            presentTypes.add(String.valueOf(s.get("scope_type")).toUpperCase());
+        }
+        if (presentTypes.contains("MARKET")) {
+            boolean ok = scopes.stream().anyMatch(s -> "MARKET".equalsIgnoreCase(String.valueOf(s.get("scope_type")))
+                    && s.get("market_id") != null && ((Number) s.get("market_id")).longValue() == marketId);
+            if (!ok) throw ApiException.badRequest("Voucher không áp dụng cho thị trường này.");
+        }
+        if (presentTypes.contains("BRANCH")) {
+            boolean ok = scopes.stream().anyMatch(s -> "BRANCH".equalsIgnoreCase(String.valueOf(s.get("scope_type")))
+                    && s.get("branch_id") != null && ((Number) s.get("branch_id")).longValue() == branchId);
+            if (!ok) throw ApiException.badRequest("Voucher không áp dụng cho chi nhánh này.");
+        }
+        if (presentTypes.contains("CHANNEL")) {
+            boolean ok = scopes.stream().anyMatch(s -> "CHANNEL".equalsIgnoreCase(String.valueOf(s.get("scope_type")))
+                    && s.get("channel_id") != null && ((Number) s.get("channel_id")).longValue() == channelId);
+            if (!ok) throw ApiException.badRequest("Voucher không áp dụng cho kênh bán hàng này.");
+        }
+        if (presentTypes.contains("PRODUCT")) {
+            boolean ok = scopes.stream().anyMatch(s -> "PRODUCT".equalsIgnoreCase(String.valueOf(s.get("scope_type")))
+                    && s.get("product_id") != null
+                    && lines.stream().anyMatch(l -> Objects.equals(l.productId(), ((Number) s.get("product_id")).longValue())));
+            if (!ok) throw ApiException.badRequest("Voucher không áp dụng cho sản phẩm trong giỏ hàng.");
+        }
+        if (presentTypes.contains("CATEGORY")) {
+            Set<Long> lineProductIds = new HashSet<>();
+            for (ResolvedLine l : lines) {
+                if (l.productId() != null) lineProductIds.add(l.productId());
+            }
+            boolean ok = false;
+            if (!lineProductIds.isEmpty()) {
+                for (Map<String, Object> s : scopes) {
+                    if ("CATEGORY".equalsIgnoreCase(String.valueOf(s.get("scope_type"))) && s.get("category_id") != null) {
+                        Long catId = ((Number) s.get("category_id")).longValue();
+                        for (Long pid : lineProductIds) {
+                            Integer match = jdbc.queryForObject(
+                                    "SELECT count(*) FROM products WHERE id = ? AND category_id = ?",
+                                    Integer.class, pid, catId
+                            );
+                            if (match != null && match > 0) {
+                                ok = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (ok) break;
+                }
+            }
+            if (!ok) throw ApiException.badRequest("Voucher không áp dụng cho danh mục sản phẩm trong giỏ hàng.");
+        }
+    }
+
+    private ResolvedLine resolveOrderLine(OrderItemInput input, Long marketId, Long branchId, Long channelId, boolean mutateState) {
         if (input.comboId() != null) {
             List<Map<String, Object>> combos = jdbc.queryForList(
                     "SELECT id, code, name_vi, default_combo_price, is_active FROM combos WHERE id = ? AND is_active = true",
@@ -540,50 +773,28 @@ public class StorefrontOrderController {
         Map<String, Object> sku = skuRows.get(0);
         Long productId = ((Number) sku.get("product_id")).longValue();
 
-        // Price book lookup (market & channel aware)
-        List<Map<String, Object>> priceRows = jdbc.queryForList(
-                """
-                SELECT pbi.price_book_id, pbi.selling_price
-                FROM price_book_items pbi
-                JOIN price_books pb ON pb.id = pbi.price_book_id
-                WHERE pbi.product_sku_id = ? AND pb.is_active = true
-                  AND (pb.market_id IS NULL OR pb.market_id = ?)
-                  AND (pb.channel_id IS NULL OR pb.channel_id = ?)
-                ORDER BY pb.priority DESC, pbi.id ASC
-                LIMIT 1
-                """,
-                skuId, marketId, channelId
-        );
-        Long priceBookId = priceRows.isEmpty() ? null : ((Number) priceRows.get(0).get("price_book_id")).longValue();
-        BigDecimal catalogPrice = priceRows.isEmpty() ? BigDecimal.ZERO : new BigDecimal(String.valueOf(priceRows.get(0).get("selling_price")));
+        PricingService.SkuPriceResult pr = pricingService.resolveSkuPrice(skuId, marketId, branchId, channelId, mutateState);
+        Long priceBookId = pr.priceBookId();
+        BigDecimal catalogPrice = pr.catalogPrice();
         BigDecimal finalUnitPrice = catalogPrice;
-
-        // Flash sale check
         Long flashSaleItemId = null;
-        List<Map<String, Object>> fsRows = jdbc.queryForList(
-                """
-                SELECT fsi.id, fsi.sale_price, fsi.stock_quota, fsi.used_quota, fsi.max_qty_per_order
-                FROM flash_sale_items fsi
-                JOIN flash_sales fs ON fs.id = fsi.flash_sale_id
-                WHERE fsi.product_sku_id = ? AND fs.is_active = true
-                  AND CURRENT_TIMESTAMP BETWEEN fs.start_time AND fs.end_time
-                  AND (fs.market_id IS NULL OR fs.market_id = ?)
-                  AND (fs.branch_id IS NULL OR fs.branch_id = ?)
-                  AND (fs.channel_id IS NULL OR fs.channel_id = ?)
-                ORDER BY fsi.sale_price ASC LIMIT 1
-                FOR UPDATE OF fsi
-                """,
-                skuId, marketId, branchId, channelId
-        );
-        if (!fsRows.isEmpty()) {
-            Map<String, Object> fs = fsRows.get(0);
-            Integer maxPerOrder = fs.get("max_qty_per_order") == null ? null : ((Number) fs.get("max_qty_per_order")).intValue();
-            Integer quota = fs.get("stock_quota") == null ? null : ((Number) fs.get("stock_quota")).intValue();
-            int used = ((Number) fs.get("used_quota")).intValue();
-            if ((maxPerOrder == null || input.quantity() <= maxPerOrder) && (quota == null || used + input.quantity() <= quota)) {
-                flashSaleItemId = ((Number) fs.get("id")).longValue();
-                finalUnitPrice = new BigDecimal(String.valueOf(fs.get("sale_price")));
-                jdbc.update("UPDATE flash_sale_items SET used_quota = used_quota + ? WHERE id = ?", input.quantity(), flashSaleItemId);
+        if (pr.flashSaleItemId() != null) {
+            boolean maxOk = pr.flashSaleMaxQty() == null || input.quantity() <= pr.flashSaleMaxQty();
+            boolean quotaOk = pr.flashSaleRemainingQuota() == null || input.quantity() <= pr.flashSaleRemainingQuota();
+            if (maxOk && quotaOk) {
+                if (mutateState) {
+                    int updated = jdbc.update(
+                            "UPDATE flash_sale_items SET used_quota = used_quota + ? WHERE id = ? AND (stock_quota IS NULL OR used_quota + ? <= stock_quota)",
+                            input.quantity(), pr.flashSaleItemId(), input.quantity()
+                    );
+                    if (updated > 0) {
+                        flashSaleItemId = pr.flashSaleItemId();
+                        finalUnitPrice = pr.effectivePrice();
+                    }
+                } else {
+                    flashSaleItemId = pr.flashSaleItemId();
+                    finalUnitPrice = pr.effectivePrice();
+                }
             }
         }
 
@@ -594,29 +805,16 @@ public class StorefrontOrderController {
             for (String tid : input.toppingIds()) {
                 if (tid == null || tid.isBlank()) continue;
                 List<Map<String, Object>> tRows = jdbc.queryForList(
-                        """
-                        SELECT t.id, t.name,
-                               (SELECT pbi.price_book_id FROM price_book_items pbi JOIN price_books pb ON pb.id = pbi.price_book_id
-                                WHERE pbi.topping_id = t.id AND pb.is_active = true
-                                  AND (pb.market_id IS NULL OR pb.market_id = ?)
-                                  AND (pb.channel_id IS NULL OR pb.channel_id = ?)
-                                ORDER BY pb.priority DESC, pbi.id ASC LIMIT 1) AS price_book_id,
-                               COALESCE((SELECT pbi.selling_price FROM price_book_items pbi JOIN price_books pb ON pb.id = pbi.price_book_id
-                                         WHERE pbi.topping_id = t.id AND pb.is_active = true
-                                           AND (pb.market_id IS NULL OR pb.market_id = ?)
-                                           AND (pb.channel_id IS NULL OR pb.channel_id = ?)
-                                         ORDER BY pb.priority DESC, pbi.id ASC LIMIT 1), 0) AS selling_price
-                        FROM toppings t
-                        WHERE t.id = ? AND t.is_active = true
-                        """,
-                        marketId, channelId, marketId, channelId, tid.trim()
+                        "SELECT id, name FROM toppings WHERE id = ? AND is_active = true",
+                        tid.trim()
                 );
                 if (tRows.isEmpty()) {
                     throw ApiException.badRequest("Topping không hợp lệ: " + tid);
                 }
                 Map<String, Object> tr = tRows.get(0);
-                Long tpPbId = tr.get("price_book_id") == null ? null : ((Number) tr.get("price_book_id")).longValue();
-                BigDecimal tpPrice = new BigDecimal(String.valueOf(tr.get("selling_price")));
+                Map<String, Object> tpr = pricingService.resolveToppingPrice(tid.trim(), marketId, channelId);
+                Long tpPbId = tpr.get("price_book_id") == null ? null : ((Number) tpr.get("price_book_id")).longValue();
+                BigDecimal tpPrice = new BigDecimal(String.valueOf(tpr.get("selling_price")));
                 BigDecimal tpCost = orderInventoryService.computeEstimatedToppingCost(branchId, tid.trim());
                 toppingUnitSum = toppingUnitSum.add(tpPrice);
                 toppings.add(new ResolvedTopping(tid.trim(), tpPbId, String.valueOf(tr.get("name")), tpPrice, tpCost));

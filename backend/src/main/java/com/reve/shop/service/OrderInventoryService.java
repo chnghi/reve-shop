@@ -96,8 +96,19 @@ public class OrderInventoryService {
             BigDecimal onHand = new BigDecimal(String.valueOf(invRows.get(0).get("on_hand_qty")));
             BigDecimal reserved = new BigDecimal(String.valueOf(invRows.get(0).get("reserved_qty")));
             BigDecimal available = onHand.subtract(reserved);
-            if (available.compareTo(needed) < 0) {
-                throw ApiException.badRequest("Không đủ tồn kho khả dụng cho nguyên liệu: " + row.get("item_name"));
+            BigDecimal usableBatchQty = jdbc.queryForObject(
+                    """
+                    SELECT COALESCE(SUM(remaining_qty), 0)
+                    FROM inventory_batches
+                    WHERE branch_id = ? AND inventory_item_id = ? AND remaining_qty > 0
+                      AND (expired_at IS NULL OR expired_at >= CURRENT_DATE)
+                    """,
+                    BigDecimal.class,
+                    branchId, itemId
+            );
+            BigDecimal effectiveAvailable = available.min(usableBatchQty == null ? BigDecimal.ZERO : usableBatchQty);
+            if (effectiveAvailable.compareTo(needed) < 0) {
+                throw ApiException.badRequest("Không đủ tồn kho khả dụng (hoặc lô còn hạn) cho nguyên liệu: " + row.get("item_name"));
             }
 
             jdbc.update(
@@ -132,39 +143,40 @@ public class OrderInventoryService {
                     "SELECT on_hand_qty, reserved_qty, moving_avg_cost FROM branch_inventory WHERE branch_id = ? AND inventory_item_id = ? FOR UPDATE",
                     branchId, itemId
             );
-            if (!invRows.isEmpty()) {
-                BigDecimal beforeOnHand = new BigDecimal(String.valueOf(invRows.get(0).get("on_hand_qty")));
-                BigDecimal unitCost = new BigDecimal(String.valueOf(invRows.get(0).get("moving_avg_cost")));
-                BigDecimal deductQty = qty.min(beforeOnHand);
-                BigDecimal afterOnHand = beforeOnHand.subtract(deductQty);
-
-                jdbc.update(
-                        """
-                        UPDATE branch_inventory
-                        SET on_hand_qty = GREATEST(0, on_hand_qty - ?),
-                            reserved_qty = GREATEST(0, reserved_qty - ?),
-                            updated_at = CURRENT_TIMESTAMP
-                        WHERE branch_id = ? AND inventory_item_id = ?
-                        """,
-                        deductQty, qty, branchId, itemId
-                );
-                if (deductQty.compareTo(BigDecimal.ZERO) > 0) {
-                    deductFefoBatches(branchId, itemId, deductQty);
-                    BigDecimal totalCost = unitCost.multiply(deductQty).setScale(2, RoundingMode.HALF_UP);
-                    jdbc.update(
-                            """
-                            INSERT INTO inventory_transactions (
-                                branch_id, inventory_item_id, txn_type, qty_change, unit_cost, cost_source,
-                                total_cost, before_on_hand, after_on_hand, ref_type, ref_id, idempotency_key,
-                                note, created_by, is_simulated
-                            ) VALUES (?, ?, 'SALE_EXPORT', ?, ?, 'ACTUAL_MOVING_AVG', ?, ?, ?, 'ORDER', ?, ?, ?, ?, false)
-                            """,
-                            branchId, itemId, deductQty.negate(), unitCost, totalCost,
-                            beforeOnHand, afterOnHand, orderId, "ORDER-DEDUCT-" + resId,
-                            "Xuất kho pha chế cho đơn " + orderCode, actorEmployeeId
-                    );
-                }
+            if (invRows.isEmpty()) {
+                throw ApiException.badRequest("Không tìm thấy tồn kho cho nguyên liệu #" + itemId + " tại chi nhánh.");
             }
+            BigDecimal beforeOnHand = new BigDecimal(String.valueOf(invRows.get(0).get("on_hand_qty")));
+            if (beforeOnHand.compareTo(qty) < 0) {
+                throw ApiException.badRequest("Không đủ tồn kho để xuất nguyên liệu #" + itemId + " (cần " + qty + ", hiện có " + beforeOnHand + ").");
+            }
+            BigDecimal unitCost = new BigDecimal(String.valueOf(invRows.get(0).get("moving_avg_cost")));
+            BigDecimal afterOnHand = beforeOnHand.subtract(qty);
+
+            deductFefoBatches(branchId, itemId, qty);
+            jdbc.update(
+                    """
+                    UPDATE branch_inventory
+                    SET on_hand_qty = on_hand_qty - ?,
+                        reserved_qty = GREATEST(0, reserved_qty - ?),
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE branch_id = ? AND inventory_item_id = ?
+                    """,
+                    qty, qty, branchId, itemId
+            );
+            BigDecimal totalCost = unitCost.multiply(qty).setScale(2, RoundingMode.HALF_UP);
+            jdbc.update(
+                    """
+                    INSERT INTO inventory_transactions (
+                        branch_id, inventory_item_id, txn_type, qty_change, unit_cost, cost_source,
+                        total_cost, before_on_hand, after_on_hand, ref_type, ref_id, idempotency_key,
+                        note, created_by, is_simulated
+                    ) VALUES (?, ?, 'SALE_EXPORT', ?, ?, 'ACTUAL_MOVING_AVG', ?, ?, ?, 'ORDER', ?, ?, ?, ?, false)
+                    """,
+                    branchId, itemId, qty.negate(), unitCost, totalCost,
+                    beforeOnHand, afterOnHand, orderId, "ORDER-DEDUCT-" + resId,
+                    "Xuất kho pha chế cho đơn " + orderCode, actorEmployeeId
+            );
             jdbc.update("UPDATE inventory_reservations SET status = 'CONSUMED', resolved_at = CURRENT_TIMESTAMP WHERE id = ?", resId);
         }
         jdbc.update("UPDATE orders SET inventory_status = 'DEDUCTED', updated_at = CURRENT_TIMESTAMP WHERE id = ?", orderId);
@@ -210,9 +222,70 @@ public class OrderInventoryService {
             Long batchId = ((Number) b.get("id")).longValue();
             BigDecimal batchQty = new BigDecimal(String.valueOf(b.get("remaining_qty")));
             BigDecimal take = remaining.min(batchQty);
-            jdbc.update("UPDATE inventory_batches SET remaining_qty = remaining_qty - ? WHERE id = ?", take, batchId);
+            jdbc.update(
+                    "UPDATE inventory_batches SET remaining_qty = remaining_qty - ?, status = CASE WHEN remaining_qty - ? <= 0 THEN 'DEPLETED' ELSE status END WHERE id = ?",
+                    take, take, batchId
+            );
             remaining = remaining.subtract(take);
         }
+        if (remaining.compareTo(BigDecimal.ZERO) > 0) {
+            throw ApiException.badRequest("Không đủ lô hàng còn hạn sử dụng cho nguyên liệu #" + itemId + " (thiếu " + remaining + ").");
+        }
+    }
+
+    public int revertLoyaltyPointsForOrder(Long orderId, Long customerId, String orderCode, boolean revertEarned, boolean revertRedeemed) {
+        if (customerId == null || orderId == null) {
+            return 0;
+        }
+        int delta = 0;
+        if (revertRedeemed) {
+            Integer redeemed = jdbc.queryForObject(
+                    "SELECT COALESCE(SUM(-points_delta), 0) FROM point_transactions WHERE order_id = ? AND txn_type = 'REDEEM_DISCOUNT'",
+                    Integer.class, orderId
+            );
+            Integer alreadyRevertedRedeem = jdbc.queryForObject(
+                    "SELECT count(*) FROM point_transactions WHERE order_id = ? AND txn_type = 'REFUND_REVERT' AND points_delta > 0",
+                    Integer.class, orderId
+            );
+            if (redeemed != null && redeemed > 0 && (alreadyRevertedRedeem == null || alreadyRevertedRedeem == 0)) {
+                delta += redeemed;
+            }
+        }
+        if (revertEarned) {
+            Integer earned = jdbc.queryForObject(
+                    "SELECT COALESCE(SUM(points_delta), 0) FROM point_transactions WHERE order_id = ? AND txn_type = 'EARN_ORDER'",
+                    Integer.class, orderId
+            );
+            Integer alreadyRevertedEarn = jdbc.queryForObject(
+                    "SELECT count(*) FROM point_transactions WHERE order_id = ? AND txn_type = 'REFUND_REVERT' AND points_delta < 0",
+                    Integer.class, orderId
+            );
+            if (earned != null && earned > 0 && (alreadyRevertedEarn == null || alreadyRevertedEarn == 0)) {
+                delta -= earned;
+            }
+        }
+        if (delta == 0) {
+            return 0;
+        }
+        Integer currentPoints = jdbc.queryForObject(
+                "SELECT current_points FROM customers WHERE id = ? FOR UPDATE",
+                Integer.class, customerId
+        );
+        int current = currentPoints == null ? 0 : currentPoints;
+        int balanceAfter = Math.max(0, current + delta);
+        int actualDelta = balanceAfter - current;
+        if (actualDelta == 0) {
+            return 0;
+        }
+        jdbc.update("UPDATE customers SET current_points = ? WHERE id = ?", balanceAfter, customerId);
+        jdbc.update(
+                """
+                INSERT INTO point_transactions (customer_id, txn_type, points_delta, balance_after, order_id, note, is_simulated)
+                VALUES (?, 'REFUND_REVERT', ?, ?, ?, ?, false)
+                """,
+                customerId, actualDelta, balanceAfter, orderId, "Hoàn/thu hồi điểm đơn " + orderCode
+        );
+        return actualDelta;
     }
 
     public int awardLoyaltyPointsForCompletedOrder(Long orderId, Long customerId, BigDecimal totalAmount, String orderCode) {

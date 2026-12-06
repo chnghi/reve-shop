@@ -1,0 +1,11 @@
+spring:
+  datasource:
+    url: ${TEST_DATASOURCE_URL:jdbc:postgresql://localhost:5432/reve_shop_v2_test}
+    username: ${TEST_DATASOURCE_USERNAME:postgres}
+    password: ${TEST_DATASOURCE_PASSWORD:12345678}
+
+reve:
+  bootstrap:
+    activate-demo-accounts: true
+  seed:
+    test-orders: true

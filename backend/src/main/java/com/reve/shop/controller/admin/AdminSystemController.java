@@ -172,7 +172,7 @@ public class AdminSystemController {
         return ApiResponse.ok(PageResponse.of(items, safePage, safeSize, total == null ? 0 : total));
     }
 
-    private final Map<String, Object> runtimeSettings = new java.util.concurrent.ConcurrentHashMap<>(Map.of(
+    private static final Map<String, Object> DEFAULT_SETTINGS = Map.of(
             "brandName", "Rêve Café & Tea",
             "defaultTaxRate", 0.08,
             "shippingFee", 15000,
@@ -180,21 +180,80 @@ public class AdminSystemController {
             "paymentBank", "MBBANK",
             "currency", "VND",
             "timezone", "Asia/Ho_Chi_Minh"
-    ));
+    );
+
+    private final com.fasterxml.jackson.databind.ObjectMapper objectMapper = new com.fasterxml.jackson.databind.ObjectMapper();
+
+    private void ensureSettingsTable() {
+        jdbc.execute(
+                """
+                CREATE TABLE IF NOT EXISTS system_settings (
+                    setting_key VARCHAR(100) PRIMARY KEY,
+                    setting_value_json TEXT NOT NULL,
+                    updated_by BIGINT NULL,
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+                """
+        );
+        DEFAULT_SETTINGS.forEach((k, v) -> {
+            try {
+                jdbc.update(
+                        "INSERT INTO system_settings (setting_key, setting_value_json) VALUES (?, ?) ON CONFLICT (setting_key) DO NOTHING",
+                        k, objectMapper.writeValueAsString(v)
+                );
+            } catch (Exception ignored) {
+            }
+        });
+    }
+
+    private Map<String, Object> loadSettingsFromDb() {
+        ensureSettingsTable();
+        List<Map<String, Object>> rows = jdbc.queryForList("SELECT setting_key, setting_value_json FROM system_settings ORDER BY setting_key");
+        Map<String, Object> out = new java.util.LinkedHashMap<>(DEFAULT_SETTINGS);
+        for (Map<String, Object> r : rows) {
+            String k = String.valueOf(r.get("setting_key"));
+            String json = String.valueOf(r.get("setting_value_json"));
+            try {
+                out.put(k, objectMapper.readValue(json, Object.class));
+            } catch (Exception e) {
+                out.put(k, json);
+            }
+        }
+        return out;
+    }
 
     @GetMapping("/settings")
     public ApiResponse<Map<String, Object>> getSettings() {
         scopeContext.requirePermission("SYSTEM.VIEW");
-        return ApiResponse.ok(new java.util.LinkedHashMap<>(runtimeSettings));
+        return ApiResponse.ok(loadSettingsFromDb());
     }
 
     @PutMapping("/settings")
+    @Transactional
     public ApiResponse<Map<String, Object>> saveSettings(@RequestBody Map<String, Object> body) {
         scopeContext.requirePermission("SYSTEM.EDIT");
         UserPrincipal actor = scopeContext.currentUser();
+        ensureSettingsTable();
         if (body != null) {
             body.forEach((k, v) -> {
-                if (v != null) runtimeSettings.put(k, v);
+                if (k != null && !k.isBlank() && v != null) {
+                    try {
+                        String json = objectMapper.writeValueAsString(v);
+                        jdbc.update(
+                                """
+                                INSERT INTO system_settings (setting_key, setting_value_json, updated_by, updated_at)
+                                VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+                                ON CONFLICT (setting_key) DO UPDATE
+                                SET setting_value_json = EXCLUDED.setting_value_json,
+                                    updated_by = EXCLUDED.updated_by,
+                                    updated_at = CURRENT_TIMESTAMP
+                                """,
+                                k.trim(), json, actor.getAccountId()
+                        );
+                    } catch (Exception e) {
+                        throw ApiException.badRequest("Giá trị cấu hình không hợp lệ cho key: " + k);
+                    }
+                }
             });
         }
         jdbc.update(
@@ -204,7 +263,7 @@ public class AdminSystemController {
                 """,
                 actor.getAccountId(), actor.getRoleCode()
         );
-        return ApiResponse.ok(new java.util.LinkedHashMap<>(runtimeSettings));
+        return ApiResponse.ok(loadSettingsFromDb());
     }
 
     @DeleteMapping("/{resource}/{id}")
