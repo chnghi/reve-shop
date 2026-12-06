@@ -43,8 +43,8 @@ public class StorefrontCatalogController {
 
         StringBuilder where = new StringBuilder(" WHERE p.status = 'ACTIVE'");
         List<Object> params = new ArrayList<>();
-        if (categoryId != null && !categoryId.isBlank()) {
-            where.append(" AND (p.category_id = ? OR c.slug = ?)");
+        if (categoryId != null && !categoryId.isBlank() && !"all".equalsIgnoreCase(categoryId)) {
+            where.append(" AND (p.category_id::text = ? OR c.slug = ?)");
             params.add(categoryId.trim());
             params.add(categoryId.trim());
         }
@@ -55,7 +55,10 @@ public class StorefrontCatalogController {
             params.add(kw);
         }
 
-        Long total = jdbc.queryForObject("SELECT count(*) FROM products p" + where, Long.class, params.toArray());
+        Long total = jdbc.queryForObject(
+                "SELECT count(*) FROM products p LEFT JOIN categories c ON c.id = p.category_id" + where,
+                Long.class, params.toArray()
+        );
 
         List<Object> queryParams = new ArrayList<>(params);
         queryParams.add(safeSize);

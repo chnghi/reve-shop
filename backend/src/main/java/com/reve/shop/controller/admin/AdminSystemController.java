@@ -5,8 +5,10 @@ import com.reve.shop.common.ApiResponse;
 import com.reve.shop.common.PageResponse;
 import com.reve.shop.security.ScopeContext;
 import com.reve.shop.security.UserAccountPrincipalService;
+import com.reve.shop.security.UserPrincipal;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
@@ -85,11 +87,55 @@ public class AdminSystemController {
         return ApiResponse.ok(Map.of("roles", roles, "permissions", permissions, "rolePermissions", rolePerms));
     }
 
+    @PutMapping("/roles/{roleCode}/permissions")
+    @Transactional
+    public ApiResponse<Map<String, Object>> updateRolePermissions(
+            @PathVariable String roleCode,
+            @RequestBody Map<String, Object> body
+    ) {
+        scopeContext.requirePermission("SYSTEM.EDIT");
+        UserPrincipal actor = scopeContext.currentUser();
+        String code = roleCode.trim().toUpperCase();
+        if ("SUPER_ADMIN".equals(code)) {
+            throw ApiException.forbidden("Không thể thay đổi phân quyền của SUPER_ADMIN.");
+        }
+        List<Map<String, Object>> roleRows = jdbc.queryForList("SELECT id FROM roles WHERE code = ?", code);
+        if (roleRows.isEmpty()) throw ApiException.notFound("Không tìm thấy vai trò: " + code);
+        Long roleId = ((Number) roleRows.get(0).get("id")).longValue();
+
+        @SuppressWarnings("unchecked")
+        List<String> permissionCodes = body.get("permissionCodes") instanceof List<?> list
+                ? list.stream().map(String::valueOf).toList()
+                : List.of();
+
+        jdbc.update("DELETE FROM role_permissions WHERE role_id = ?", roleId);
+        int inserted = 0;
+        for (String pCode : permissionCodes) {
+            List<Long> pIds = jdbc.queryForList("SELECT id FROM permissions WHERE code = ?", Long.class, pCode);
+            if (!pIds.isEmpty()) {
+                jdbc.update("INSERT INTO role_permissions (role_id, permission_id) VALUES (?, ?) ON CONFLICT DO NOTHING", roleId, pIds.get(0));
+                inserted++;
+            }
+        }
+        principalService.evictCache();
+        jdbc.update(
+                """
+                INSERT INTO audit_logs (actor_account_id, actor_role_snapshot, action, entity_type, entity_id, entity_name_snapshot, result_status, reason)
+                VALUES (?, ?, 'RBAC_UPDATE', 'SYSTEM', ?, ?, 'SUCCESS', ?)
+                """,
+                actor.getAccountId(), actor.getRoleCode(), String.valueOf(roleId), code,
+                "Cập nhật " + inserted + " quyền cho vai trò " + code
+        );
+        return ApiResponse.ok(Map.of("roleCode", code, "updatedPermissions", inserted));
+    }
+
     @GetMapping("/audit-logs")
     public ApiResponse<PageResponse<Map<String, Object>>> auditLogs(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
-            @RequestParam(required = false) String module
+            @RequestParam(required = false) String module,
+            @RequestParam(required = false) String action,
+            @RequestParam(required = false) String q
     ) {
         scopeContext.requirePermission("SYSTEM.VIEW");
         int safePage = Math.max(0, page);
@@ -97,36 +143,68 @@ public class AdminSystemController {
 
         StringBuilder where = new StringBuilder(" WHERE 1=1");
         List<Object> params = new ArrayList<>();
-        if (module != null && !module.isBlank()) {
+        if (module != null && !module.isBlank() && !"ALL".equalsIgnoreCase(module)) {
             where.append(" AND al.entity_type = ?");
             params.add(module.trim().toUpperCase());
         }
-        Long total = jdbc.queryForObject("SELECT count(*) FROM audit_logs al" + where, Long.class, params.toArray());
+        if (action != null && !action.isBlank() && !"ALL".equalsIgnoreCase(action)) {
+            where.append(" AND al.action = ?");
+            params.add(action.trim().toUpperCase());
+        }
+        if (q != null && !q.isBlank()) {
+            where.append(" AND (COALESCE(al.reason, '') ILIKE ? OR COALESCE(al.entity_name_snapshot, '') ILIKE ? OR COALESCE(ua.username, '') ILIKE ?)");
+            String kw = "%" + q.trim() + "%";
+            params.add(kw);
+            params.add(kw);
+            params.add(kw);
+        }
+        String fromJoin = " FROM audit_logs al LEFT JOIN user_accounts ua ON ua.id = al.actor_account_id LEFT JOIN branches b ON b.id = al.branch_id ";
+        Long total = jdbc.queryForObject("SELECT count(*)" + fromJoin + where, Long.class, params.toArray());
         List<Object> qParams = new ArrayList<>(params);
         qParams.add(safeSize);
         qParams.add(safePage * safeSize);
 
         List<Map<String, Object>> items = jdbc.queryForList(
-                """
-                SELECT al.*, ua.username AS actor_username, b.code AS branch_code
-                FROM audit_logs al
-                LEFT JOIN user_accounts ua ON ua.id = al.actor_account_id
-                LEFT JOIN branches b ON b.id = al.branch_id
-                """ + where + " ORDER BY al.created_at DESC LIMIT ? OFFSET ?",
+                "SELECT al.*, ua.username AS actor_username, b.code AS branch_code" +
+                        fromJoin + where + " ORDER BY al.created_at DESC LIMIT ? OFFSET ?",
                 qParams.toArray()
         );
         return ApiResponse.ok(PageResponse.of(items, safePage, safeSize, total == null ? 0 : total));
     }
 
+    private final Map<String, Object> runtimeSettings = new java.util.concurrent.ConcurrentHashMap<>(Map.of(
+            "brandName", "Rêve Café & Tea",
+            "defaultTaxRate", 0.08,
+            "shippingFee", 15000,
+            "freeShippingMinOrder", 150000,
+            "paymentBank", "MBBANK",
+            "currency", "VND",
+            "timezone", "Asia/Ho_Chi_Minh"
+    ));
+
     @GetMapping("/settings")
     public ApiResponse<Map<String, Object>> getSettings() {
         scopeContext.requirePermission("SYSTEM.VIEW");
-        return ApiResponse.ok(Map.of(
-                "brandName", "Rêve Café & Tea",
-                "defaultTaxRate", 0.08,
-                "currency", "VND",
-                "timezone", "Asia/Ho_Chi_Minh"
-        ));
+        return ApiResponse.ok(new java.util.LinkedHashMap<>(runtimeSettings));
+    }
+
+    @PutMapping("/settings")
+    public ApiResponse<Map<String, Object>> saveSettings(@RequestBody Map<String, Object> body) {
+        scopeContext.requirePermission("SYSTEM.EDIT");
+        UserPrincipal actor = scopeContext.currentUser();
+        if (body != null) {
+            body.forEach((k, v) -> {
+                if (v != null) runtimeSettings.put(k, v);
+            });
+        }
+        jdbc.update(
+                """
+                INSERT INTO audit_logs (actor_account_id, actor_role_snapshot, action, entity_type, entity_id, entity_name_snapshot, result_status, reason)
+                VALUES (?, ?, 'SETTINGS_UPDATE', 'SYSTEM', 'SYSTEM_SETTINGS', 'Cấu hình hệ thống', 'SUCCESS', 'Cập nhật cấu hình vận hành & thanh toán')
+                """,
+                actor.getAccountId(), actor.getRoleCode()
+        );
+        return ApiResponse.ok(new java.util.LinkedHashMap<>(runtimeSettings));
     }
 
     @DeleteMapping("/{resource}/{id}")

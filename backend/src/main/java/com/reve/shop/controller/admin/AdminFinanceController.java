@@ -215,6 +215,73 @@ public class AdminFinanceController {
         return ApiResponse.ok(Map.of("id", id, "updated", true));
     }
 
+    @GetMapping("/expense-categories")
+    public ApiResponse<List<Map<String, Object>>> expenseCategories() {
+        UserPrincipal actor = scopeContext.currentUser();
+        if (!actor.hasPermission("FINANCE_BI.VIEW") && !actor.hasPermission("COSTS.CREATE")) {
+            throw ApiException.forbidden("Thiếu quyền xem danh mục chi phí.");
+        }
+        return ApiResponse.ok(jdbc.queryForList("SELECT * FROM expense_categories ORDER BY id"));
+    }
+
+    @GetMapping("/benchmark")
+    public ApiResponse<Map<String, Object>> benchmark(
+            @RequestParam(required = false) String from,
+            @RequestParam(required = false) String to
+    ) {
+        scopeContext.requirePermission("FINANCE_BI.VIEW");
+        String effectiveMarket = scopeContext.resolveMarketCode(null);
+        String effectiveBranch = scopeContext.resolveBranchCode(null);
+
+        StringBuilder where = new StringBuilder(" WHERE 1=1");
+        List<Object> params = new ArrayList<>();
+        if (effectiveMarket != null) {
+            where.append(" AND m.code = ?");
+            params.add(effectiveMarket);
+        }
+        if (effectiveBranch != null) {
+            where.append(" AND b.code = ?");
+            params.add(effectiveBranch);
+        }
+
+        String dateFilter = "";
+        List<Object> dateParams = new ArrayList<>();
+        if (from != null && !from.isBlank()) {
+            dateFilter += " AND o.created_at >= ?::date";
+            dateParams.add(from.trim());
+        }
+        if (to != null && !to.isBlank()) {
+            dateFilter += " AND o.created_at < (?::date + INTERVAL '1 day')";
+            dateParams.add(to.trim());
+        }
+
+        List<Object> allParams = new ArrayList<>();
+        allParams.addAll(dateParams);
+        allParams.addAll(params);
+
+        List<Map<String, Object>> branches = jdbc.queryForList(
+                """
+                SELECT b.id AS branch_id, b.code AS branch_code, b.name AS branch_name, m.code AS market_code,
+                       COUNT(o.id) FILTER (WHERE o.order_status = 'COMPLETED') AS completed_orders,
+                       COALESCE(SUM(o.total_amount - o.refunded_amount - o.returned_amount)
+                           FILTER (WHERE o.order_status <> 'CANCELLED'), 0) AS net_revenue,
+                       COALESCE(SUM(o.total_cogs_amount) FILTER (WHERE o.order_status = 'COMPLETED'), 0) AS cogs,
+                       COALESCE((SELECT SUM(oe.amount) FROM operating_expenses oe WHERE oe.branch_id = b.id AND oe.approval_status = 'APPROVED'), 0) AS total_opex
+                FROM branches b
+                JOIN markets m ON m.id = b.market_id
+                LEFT JOIN orders o ON o.branch_id = b.id """ + dateFilter + "\n" +
+                where + " GROUP BY b.id, b.code, b.name, m.code ORDER BY net_revenue DESC",
+                allParams.toArray()
+        );
+        return ApiResponse.ok(Map.of("branches", branches));
+    }
+
+    @GetMapping("/product-margins")
+    public ApiResponse<List<Map<String, Object>>> productMargins() {
+        scopeContext.requirePermission("FINANCE_BI.VIEW");
+        return ApiResponse.ok(jdbc.queryForList("SELECT * FROM v_product_unit_economics ORDER BY gross_margin_pct DESC LIMIT 100"));
+    }
+
     @DeleteMapping("/expenses/{id}")
     public ApiResponse<Void> deleteNotAllowed(@PathVariable Long id) {
         throw ApiException.forbidden("Không cho phép xóa cứng dữ liệu tài chính (FINANCE_BI).");

@@ -2527,7 +2527,7 @@
                             showToast(`Đã xác nhận thanh toán VietQR cho đơn ${order.orderCode}.`, 'success');
                             if (payRes && payRes.autoCreatedAccount && payRes.autoCreatedAccount.created) {
                                 const acc = payRes.autoCreatedAccount;
-                                showToast(`Đã tự động cấp tài khoản thành viên cho ${acc.fullName} (TK: ${acc.username} · MK: ${acc.defaultPassword}).`, 'info');
+                                showToast(`Đã tự động cấp tài khoản thành viên cho ${acc.fullName} (TK: ${acc.username}).`, 'info');
                             }
                             viewOrderDetail(order.orderCode);
                             loadOrders();
@@ -2606,7 +2606,7 @@
             showToast(`Đã cập nhật trạng thái đơn ${orderCode} thành "${newStatus}".`, 'success');
             if (updRes && updRes.autoCreatedAccount && updRes.autoCreatedAccount.created) {
                 const acc = updRes.autoCreatedAccount;
-                showToast(`Đã tự động cấp tài khoản thành viên cho ${acc.fullName} (TK: ${acc.username} · MK: ${acc.defaultPassword}).`, 'info');
+                showToast(`Đã tự động cấp tài khoản thành viên cho ${acc.fullName} (TK: ${acc.username}).`, 'info');
             }
 
             // Tự động tích lũy điểm thưởng thành viên khi đơn đạt trạng thái "Hoàn tất"

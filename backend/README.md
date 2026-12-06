@@ -33,14 +33,34 @@ mvn spring-boot:run
    - Hỗ trợ cập nhật trạng thái đơn (`PATCH /api/admin/orders/{idOrCode}/status`) bằng cả `id` và `orderCode`, nhận diện đơn VietQR chờ xác nhận thanh toán, ghi nhận `order_status_history` và `audit_logs`.
    - Thêm `OrderTestSeedRunner` (`config/OrderTestSeedRunner.java`) tự động tạo 10 đơn hàng mẫu (`TEST-20261204-0001` → `TEST-20261204-0010`) phủ đủ 3 thị trường (`HCM`, `HN`, `DN`), 6 chi nhánh và 6 trạng thái.
 
-5. **Tự động cấp tài khoản sau khi xác nhận thanh toán**
-   - `AdminOrderController.provisionCustomerAccountIfGuest()`: khi đơn hàng của khách vãng lai (`customer_id IS NULL`) chuyển sang `PAID` (xác nhận VietQR hoặc hoàn tất COD), hệ thống tự động tạo `customers` + `user_accounts` (username = SĐT, mật khẩu mặc định BCrypt `reve` + 4 số cuối SĐT) nếu chưa tồn tại và gắn `orders.customer_id`.
+5. **Tự động cấp tài khoản sau khi xác nhận thanh toán (không tạo/trả mật khẩu qua API)**
+   - `AdminOrderController.provisionCustomerAccountIfGuest()`: khi đơn hàng của khách vãng lai (`customer_id IS NULL`) chuyển sang `PAID` (xác nhận VietQR hoặc hoàn tất COD), hệ thống tự động tạo `customers` + `user_accounts` với hash ngẫu nhiên (`UUID` + BCrypt), **không** sinh mật khẩu mặc định và **không** trả mật khẩu qua API (chỉ trả `accountSetupRequired: true`).
    - Cập nhật `frontend/js/pages/checkout.js`, `frontend/pages/checkout.html` (không tạo tài khoản khi đơn chưa thanh toán, chỉ thông báo sẽ kích hoạt sau khi thanh toán) và `frontend/js/pages/auth.js` (`handleLoginSubmit()` gọi `POST /api/v1/auth/login` trước khi fallback local).
 
 6. **Giao diện, UX & Bảo mật phiên**
    - Thay thế toàn bộ hộp thoại gốc trình duyệt (`confirm`, `alert`, `prompt`) trong Admin bằng modal `#modalAdminDialog` (`uiConfirm`, `uiAlert`, `uiPrompt`) tại `frontend/admin/index.html`, `frontend/admin/admin.js`, `frontend/admin/admin-api.js`.
    - Thêm cơ chế tự động đăng xuất sau 5 phút không thao tác cho cả Admin (`admin.js`, `admin-login.js`) và Khách hàng (`auth.js`).
    - Sửa nhãn `"Tài khoản nhận VietQR (cấu hình hiển thị):"` → `"Tài khoản nhận tiền:"` tại `frontend/admin/index.html` và sửa CSS cho các thẻ `<select>` trong `frontend/admin/admin.css` để không bị cắt nét chữ tiếng Việt.
+
+7. **API Đặt hàng Storefront, Giá bán, Voucher, Flash Sale, Tích điểm & Transaction**
+   - `StorefrontOrderController` (`POST /api/v1/orders`) & `OrderInventoryService`: sửa mã trạng thái khởi tạo thành `PENDING_CONFIRM`, `inventory_status = 'RESERVED'`, ánh xạ đúng kênh `ONLINE_WEB` / `IN_STORE`.
+   - Lưu đầy đủ `order_items` (`SINGLE`, `COMBO` + `COMBO_COMPONENT`), `order_item_toppings`, `order_discounts`, `voucher_usages`, `point_transactions` (khi đổi điểm), `order_payments`, `order_status_history`.
+   - Tính giá theo `price_books` (theo thị trường & kênh) và `flash_sales` / `flash_sale_items` (kiểm tra khung giờ, giới hạn đơn, quota `FOR UPDATE`), giữ tồn kho nguyên liệu theo BOM (`recipes` + `recipe_items`) trong `@Transactional` và tự rollback khi có lỗi hoặc thiếu tồn kho.
+
+8. **Vòng đời đơn hàng & Hoàn tiền (`AdminOrderController.java`, `OrderInventoryService.java`)**
+   - Kiểm tra luồng chuyển trạng thái hợp lệ (`PENDING_CONFIRM` → `CONFIRMED` → `PREPARING` → `SHIPPING`/`READY_FOR_PICKUP` → `COMPLETED`, hoặc `CANCELLED`).
+   - Tự động trừ kho FEFO (`DEDUCTED`, ghi `inventory_transactions` `SALE_EXPORT`) khi pha chế/hoàn tất; cộng điểm tích lũy (`EARN_ORDER`) khi `COMPLETED`; giải phóng tồn giữ chỗ (`RELEASED`), hoàn lượt voucher và ghi giao dịch hoàn tiền (`REFUND`, `payment_status = 'REFUNDED'`) khi hủy đơn đã thanh toán.
+
+9. **Sửa lỗi Khóa khách hàng, Lọc danh mục & Phân trang chính xác**
+   - `StorefrontCatalogController`: sửa `count(*)` thiếu `LEFT JOIN categories` và hỗ trợ lọc `categoryId` theo cả `id` và `slug`.
+   - `AdminCustomerPromotionController`: dùng `SELECT count(*)` chính xác thay `estimatedRowCount`, lọc `marketCode` + che thông tin theo quyền `CUSTOMER_CONTACT_READ`; sửa `PATCH /api/admin/customers/{id}/lock` dùng đúng trạng thái `BLOCKED`/`ACTIVE` theo `chk_customers_status` và ghi `audit_logs`.
+   - `AdminOrderController` & `AdminInventoryController`: thay `estimatedRowCount` bằng `SELECT count(*)` theo đúng bộ lọc.
+
+10. **Hoàn thiện API Kho, Dashboard/BI/DSS, Tài chính & Hệ thống**
+    - `AdminInventoryController`: bổ sung `POST /receive`, `POST /issue`, `POST /audit`, `POST /transfers`, `PATCH /transfers/{id}/complete`, `GET /recipes`.
+    - `AdminBiController` & `AdminFinanceController`: bổ sung `byChannel` cho dashboard, `GET /dss/actions`, `GET /finance/benchmark`, `GET /finance/product-margins`, `GET /finance/expense-categories`.
+    - `AdminCatalogController`, `AdminOrgController`, `AdminCustomerPromotionController`: bổ sung `GET /categories`, `PATCH /combos/{id}/status`, `PATCH /vouchers/{code}/status`, `PATCH /branches/{id}/status`, `PATCH /employees/{id}/status`.
+    - `AdminSystemController`: bổ sung `PUT /roles/{roleCode}/permissions`, `PUT /settings` (ghi `audit_logs` đầy đủ `entity_id`), và bộ lọc `q`/`action` cho `GET /audit-logs`.
 
 ## Tài liệu tích hợp
 

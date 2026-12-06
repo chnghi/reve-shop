@@ -31,46 +31,50 @@ public class AdminCustomerPromotionController {
     public ApiResponse<PageResponse<Map<String, Object>>> listCustomers(
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String status,
+            @RequestParam(required = false) String marketCode,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
         scopeContext.requirePermission("CUSTOMERS.VIEW");
+        String effectiveMarket = scopeContext.resolveMarketCode(marketCode);
         int safePage = Math.max(0, page);
         int safeSize = Math.min(100, Math.max(1, size));
 
         StringBuilder where = new StringBuilder(" WHERE 1=1");
         List<Object> params = new ArrayList<>();
+        if (effectiveMarket != null) {
+            where.append(" AND m.code = ?");
+            params.add(effectiveMarket);
+        }
         if (status != null && !status.isBlank() && !"ALL".equalsIgnoreCase(status)) {
             where.append(" AND c.status = ?");
             params.add(status.trim().toUpperCase());
         }
         if (q != null && !q.isBlank()) {
-            where.append(" AND (c.full_name ILIKE ? OR c.phone LIKE ? OR c.customer_code ILIKE ?)");
+            where.append(" AND (c.full_name ILIKE ? OR c.phone LIKE ? OR c.customer_code ILIKE ? OR COALESCE(c.email, '') ILIKE ?)");
             String kw = "%" + q.trim() + "%";
+            params.add(kw);
             params.add(kw);
             params.add(kw);
             params.add(kw);
         }
 
-        Long total = params.isEmpty()
-                ? fastQueryService.estimatedRowCount("customers")
-                : jdbc.queryForObject("SELECT count(*) FROM customers c" + where, Long.class, params.toArray());
+        String fromJoin = " FROM customers c LEFT JOIN markets m ON m.id = c.primary_market_id ";
+        Long total = jdbc.queryForObject("SELECT count(*)" + fromJoin + where, Long.class, params.toArray());
         List<Object> qParams = new ArrayList<>(params);
         qParams.add(safeSize);
         qParams.add(safePage * safeSize);
 
         UserPrincipal actor = scopeContext.currentUser();
-        boolean maskContact = !"SUPER_ADMIN".equals(actor.getRoleCode()) && !"OPS_MANAGER".equals(actor.getRoleCode());
+        boolean maskContact = !"SUPER_ADMIN".equals(actor.getRoleCode()) && !actor.hasPermission("CUSTOMER_CONTACT_READ");
 
         List<Map<String, Object>> items = jdbc.queryForList(
                 """
                 SELECT c.id, c.customer_code, c.full_name,
-                       CASE WHEN ? THEN CONCAT(LEFT(c.phone, 3), '****', RIGHT(c.phone, 3)) ELSE c.phone END AS phone,
+                       CASE WHEN ? THEN CONCAT(LEFT(COALESCE(c.phone, ''), 3), '****', RIGHT(COALESCE(c.phone, ''), 3)) ELSE c.phone END AS phone,
                        CASE WHEN ? THEN '***' ELSE c.email END AS email,
                        m.code AS primary_market_code, c.current_points, c.status, c.created_at
-                FROM customers c
-                LEFT JOIN markets m ON m.id = c.primary_market_id
-                """ + where + " ORDER BY c.id DESC LIMIT ? OFFSET ?",
+                """ + fromJoin + where + " ORDER BY c.id DESC LIMIT ? OFFSET ?",
                 prependBools(maskContact, maskContact, qParams)
         );
         return ApiResponse.ok(PageResponse.of(items, safePage, safeSize, total == null ? 0 : total));
@@ -104,11 +108,29 @@ public class AdminCustomerPromotionController {
     @PatchMapping("/customers/{id}/lock")
     public ApiResponse<Map<String, Object>> toggleLock(@PathVariable Long id, @RequestBody(required = false) Map<String, Object> body) {
         scopeContext.requirePermission("CUSTOMERS.EDIT");
-        String current = jdbc.queryForObject("SELECT status FROM customers WHERE id = ?", String.class, id);
-        if (current == null) throw ApiException.notFound("Không tìm thấy khách hàng #" + id);
-        String next = "ACTIVE".equalsIgnoreCase(current) ? "LOCKED" : "ACTIVE";
+        UserPrincipal actor = scopeContext.currentUser();
+        List<Map<String, Object>> rows = jdbc.queryForList("SELECT id, status, full_name FROM customers WHERE id = ?", id);
+        if (rows.isEmpty()) throw ApiException.notFound("Không tìm thấy khách hàng #" + id);
+        String current = String.valueOf(rows.get(0).get("status"));
+        String requested = body != null && body.get("status") != null ? String.valueOf(body.get("status")).trim().toUpperCase() : null;
+        if ("LOCKED".equals(requested)) requested = "BLOCKED";
+        String next = (requested != null && ("ACTIVE".equals(requested) || "INACTIVE".equals(requested) || "BLOCKED".equals(requested)))
+                ? requested
+                : ("ACTIVE".equalsIgnoreCase(current) ? "BLOCKED" : "ACTIVE");
+        String userAccStatus = "ACTIVE".equals(next) ? "ACTIVE" : "LOCKED";
+        String reason = body != null && body.get("reason") != null ? String.valueOf(body.get("reason")) : "Cập nhật trạng thái tài khoản khách hàng";
+
         jdbc.update("UPDATE customers SET status = ? WHERE id = ?", next, id);
-        return ApiResponse.ok(Map.of("id", id, "status", next));
+        jdbc.update("UPDATE user_accounts SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE customer_id = ? AND account_type = 'CUSTOMER'", userAccStatus, id);
+        jdbc.update(
+                """
+                INSERT INTO audit_logs (actor_account_id, actor_role_snapshot, action, entity_type, entity_id, entity_name_snapshot, result_status, reason)
+                VALUES (?, ?, 'CUSTOMER_STATUS_UPDATE', 'CUSTOMERS', ?, ?, 'SUCCESS', ?)
+                """,
+                actor.getAccountId(), actor.getRoleCode(), String.valueOf(id), String.valueOf(rows.get(0).get("full_name")),
+                current + " -> " + next + " (" + reason + ")"
+        );
+        return ApiResponse.ok(Map.of("id", id, "previousStatus", current, "status", next));
     }
 
     @DeleteMapping("/customers/{id}")
@@ -120,6 +142,16 @@ public class AdminCustomerPromotionController {
     public ApiResponse<List<Map<String, Object>>> listVouchers() {
         scopeContext.requirePermission("PROMOTIONS.VIEW");
         return ApiResponse.ok(jdbc.queryForList("SELECT * FROM vouchers ORDER BY created_at DESC"));
+    }
+
+    @PatchMapping("/vouchers/{code}/status")
+    public ApiResponse<Map<String, Object>> toggleVoucherStatus(@PathVariable String code) {
+        scopeContext.requirePermission("PROMOTIONS.EDIT");
+        List<Map<String, Object>> rows = jdbc.queryForList("SELECT code, is_active FROM vouchers WHERE UPPER(code) = UPPER(?)", code);
+        if (rows.isEmpty()) throw ApiException.notFound("Không tìm thấy voucher: " + code);
+        boolean next = !Boolean.TRUE.equals(rows.get(0).get("is_active"));
+        jdbc.update("UPDATE vouchers SET is_active = ? WHERE code = ?", next, rows.get(0).get("code"));
+        return ApiResponse.ok(Map.of("code", rows.get(0).get("code"), "isActive", next));
     }
 
     @GetMapping("/flash-sales")

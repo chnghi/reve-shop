@@ -28,6 +28,7 @@ public class AdminCatalogController {
     public ApiResponse<PageResponse<Map<String, Object>>> listProducts(
             @RequestParam(required = false) String category,
             @RequestParam(required = false) String status,
+            @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
@@ -37,14 +38,21 @@ public class AdminCatalogController {
 
         StringBuilder where = new StringBuilder(" WHERE 1=1");
         List<Object> params = new ArrayList<>();
-        if (category != null && !category.isBlank()) {
-            where.append(" AND (c.slug = ? OR c.id::text = ?)");
+        if (category != null && !category.isBlank() && !"ALL".equalsIgnoreCase(category)) {
+            where.append(" AND (c.slug = ? OR c.id::text = ? OR p.category_id::text = ?)");
+            params.add(category.trim());
             params.add(category.trim());
             params.add(category.trim());
         }
         if (status != null && !status.isBlank() && !"ALL".equalsIgnoreCase(status)) {
             where.append(" AND p.status = ?");
             params.add(status.trim().toUpperCase());
+        }
+        if (q != null && !q.isBlank()) {
+            where.append(" AND (p.name ILIKE ? OR p.product_code ILIKE ?)");
+            String kw = "%" + q.trim() + "%";
+            params.add(kw);
+            params.add(kw);
         }
         Long total = jdbc.queryForObject(
                 "SELECT count(*) FROM products p LEFT JOIN categories c ON c.id = p.category_id" + where,
@@ -102,10 +110,26 @@ public class AdminCatalogController {
         return ApiResponse.ok(Map.of("id", id, "updated", true));
     }
 
+    @GetMapping("/categories")
+    public ApiResponse<List<Map<String, Object>>> listCategories() {
+        scopeContext.requirePermission("CATALOG.VIEW");
+        return ApiResponse.ok(jdbc.queryForList("SELECT * FROM categories ORDER BY display_order, id"));
+    }
+
     @GetMapping("/combos")
     public ApiResponse<List<Map<String, Object>>> listCombos() {
         scopeContext.requirePermission("CATALOG.VIEW");
         return ApiResponse.ok(jdbc.queryForList("SELECT * FROM combos ORDER BY display_order, id"));
+    }
+
+    @PatchMapping("/combos/{id}/status")
+    public ApiResponse<Map<String, Object>> toggleComboStatus(@PathVariable Long id) {
+        scopeContext.requirePermission("CATALOG.EDIT");
+        List<Map<String, Object>> rows = jdbc.queryForList("SELECT id, is_active FROM combos WHERE id = ?", id);
+        if (rows.isEmpty()) throw ApiException.notFound("Không tìm thấy combo #" + id);
+        boolean next = !Boolean.TRUE.equals(rows.get(0).get("is_active"));
+        jdbc.update("UPDATE combos SET is_active = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", next, id);
+        return ApiResponse.ok(Map.of("id", id, "isActive", next));
     }
 
     @GetMapping("/toppings")

@@ -81,9 +81,24 @@ public class AdminBiController {
                 params.toArray()
         );
 
+        List<Map<String, Object>> byChannel = jdbc.queryForList(
+                """
+                SELECT sc.code AS channel_code, sc.name AS channel_name,
+                       COUNT(*) AS order_count,
+                       COALESCE(SUM(o.total_amount - o.refunded_amount - o.returned_amount)
+                           FILTER (WHERE o.order_status <> 'CANCELLED'), 0) AS net_revenue
+                FROM orders o
+                JOIN branches b ON b.id = o.branch_id
+                JOIN markets m ON m.id = o.market_id
+                JOIN sales_channels sc ON sc.id = o.channel_id
+                """ + where + " GROUP BY sc.code, sc.name ORDER BY net_revenue DESC",
+                params.toArray()
+        );
+
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("kpi", kpi);
         result.put("byBranch", byBranch);
+        result.put("byChannel", byChannel);
         result.put("scope", Map.of(
                 "market", effectiveMarket == null ? "ALL" : effectiveMarket,
                 "branch", effectiveBranch == null ? "ALL" : effectiveBranch
@@ -148,6 +163,36 @@ public class AdminBiController {
         }
         sql.append(" GROUP BY b.code, ii.item_code, ii.name ORDER BY expired_value DESC LIMIT 20");
         return ApiResponse.ok(jdbc.queryForList(sql.toString(), params.toArray()));
+    }
+
+    @GetMapping("/dss/actions")
+    public ApiResponse<Map<String, Object>> dssActions(@RequestParam(required = false) String branch) {
+        scopeContext.requirePermission("FINANCE_BI.VIEW");
+        String effectiveBranch = scopeContext.resolveBranchCode(branch);
+        String effectiveMarket = scopeContext.resolveMarketCode(null);
+
+        StringBuilder where = new StringBuilder(" WHERE bi.available_qty <= bi.min_stock_threshold");
+        List<Object> params = new ArrayList<>();
+        if (effectiveMarket != null) {
+            where.append(" AND m.code = ?");
+            params.add(effectiveMarket);
+        }
+        if (effectiveBranch != null) {
+            where.append(" AND b.code = ?");
+            params.add(effectiveBranch);
+        }
+        List<Map<String, Object>> lowStock = jdbc.queryForList(
+                """
+                SELECT b.code AS branch_code, ii.item_code, ii.name AS item_name,
+                       bi.on_hand_qty, bi.reserved_qty, bi.available_qty, bi.min_stock_threshold
+                FROM branch_inventory bi
+                JOIN branches b ON b.id = bi.branch_id
+                JOIN markets m ON m.id = b.market_id
+                JOIN inventory_items ii ON ii.id = bi.inventory_item_id
+                """ + where + " ORDER BY (bi.min_stock_threshold - bi.available_qty) DESC LIMIT 20",
+                params.toArray()
+        );
+        return ApiResponse.ok(Map.of("lowStockAlerts", lowStock, "expiredAlerts", dssFindings(branch).data()));
     }
 
     @PostMapping("/dss/simulate")

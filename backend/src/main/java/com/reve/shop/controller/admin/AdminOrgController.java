@@ -1,5 +1,6 @@
 package com.reve.shop.controller.admin;
 
+import com.reve.shop.common.ApiException;
 import com.reve.shop.common.ApiResponse;
 import com.reve.shop.common.PageResponse;
 import com.reve.shop.security.ScopeContext;
@@ -163,5 +164,32 @@ public class AdminOrgController {
         }
         sql.append(" ORDER BY esl.id DESC LIMIT 100");
         return ApiResponse.ok(jdbc.queryForList(sql.toString(), params.toArray()));
+    }
+
+    @PatchMapping("/branches/{id}/status")
+    public ApiResponse<Map<String, Object>> toggleBranchStatus(@PathVariable Long id) {
+        scopeContext.requirePermission("BRANCHES.EDIT");
+        scopeContext.resolveBranchId(id);
+        List<Map<String, Object>> rows = jdbc.queryForList("SELECT id, code, status FROM branches WHERE id = ?", id);
+        if (rows.isEmpty()) throw ApiException.notFound("Không tìm thấy chi nhánh #" + id);
+        String current = String.valueOf(rows.get(0).get("status"));
+        String next = "ACTIVE".equalsIgnoreCase(current) ? "INACTIVE" : "ACTIVE";
+        jdbc.update("UPDATE branches SET status = ? WHERE id = ?", next, id);
+        return ApiResponse.ok(Map.of("id", id, "code", rows.get(0).get("code"), "status", next));
+    }
+
+    @PatchMapping("/employees/{id}/status")
+    public ApiResponse<Map<String, Object>> updateEmployeeStatus(
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> body
+    ) {
+        scopeContext.requirePermission("EMPLOYEES.EDIT");
+        List<Map<String, Object>> rows = jdbc.queryForList("SELECT id, status FROM employees WHERE id = ?", id);
+        if (rows.isEmpty()) throw ApiException.notFound("Không tìm thấy nhân viên #" + id);
+        String next = body != null && body.get("status") != null
+                ? String.valueOf(body.get("status")).trim().toUpperCase()
+                : "TERMINATED";
+        jdbc.update("UPDATE employees SET status = ? WHERE id = ?", next, id);
+        return ApiResponse.ok(Map.of("id", id, "status", next));
     }
 }

@@ -5,7 +5,7 @@ import com.reve.shop.common.ApiResponse;
 import com.reve.shop.common.PageResponse;
 import com.reve.shop.security.ScopeContext;
 import com.reve.shop.security.UserPrincipal;
-import com.reve.shop.service.FastQueryService;
+import com.reve.shop.service.OrderInventoryService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -13,6 +13,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.util.*;
 
 @RestController
@@ -21,19 +22,19 @@ public class AdminOrderController {
 
     private final JdbcTemplate jdbc;
     private final ScopeContext scopeContext;
-    private final FastQueryService fastQueryService;
     private final PasswordEncoder passwordEncoder;
+    private final OrderInventoryService orderInventoryService;
 
     public AdminOrderController(
             JdbcTemplate jdbc,
             ScopeContext scopeContext,
-            FastQueryService fastQueryService,
-            PasswordEncoder passwordEncoder
+            PasswordEncoder passwordEncoder,
+            OrderInventoryService orderInventoryService
     ) {
         this.jdbc = jdbc;
         this.scopeContext = scopeContext;
-        this.fastQueryService = fastQueryService;
         this.passwordEncoder = passwordEncoder;
+        this.orderInventoryService = orderInventoryService;
     }
 
     @GetMapping
@@ -85,9 +86,7 @@ public class AdminOrderController {
         }
 
         String fromJoin = " FROM orders o JOIN branches b ON b.id = o.branch_id JOIN markets m ON m.id = o.market_id ";
-        Long total = params.isEmpty()
-                ? fastQueryService.estimatedRowCount("orders")
-                : jdbc.queryForObject("SELECT count(*)" + fromJoin + where, Long.class, params.toArray());
+        Long total = jdbc.queryForObject("SELECT count(*)" + fromJoin + where, Long.class, params.toArray());
 
         List<Object> queryParams = new ArrayList<>(params);
         queryParams.add(safeSize);
@@ -126,6 +125,16 @@ public class AdminOrderController {
 
         Long orderId = ((Number) order.get("id")).longValue();
         order.put("items", jdbc.queryForList("SELECT * FROM order_items WHERE order_id = ?", orderId));
+        order.put("itemToppings", jdbc.queryForList(
+                """
+                SELECT oit.* FROM order_item_toppings oit
+                JOIN order_items oi ON oi.id = oit.order_item_id
+                WHERE oi.order_id = ?
+                """,
+                orderId
+        ));
+        order.put("discounts", jdbc.queryForList("SELECT * FROM order_discounts WHERE order_id = ?", orderId));
+        order.put("payments", jdbc.queryForList("SELECT * FROM order_payments WHERE order_id = ? ORDER BY created_at DESC", orderId));
         order.put("statusHistory", jdbc.queryForList("SELECT * FROM order_status_history WHERE order_id = ? ORDER BY changed_at DESC", orderId));
         return ApiResponse.ok(order);
     }
@@ -159,7 +168,10 @@ public class AdminOrderController {
         scopeContext.resolveBranchCode((String) existing.get("branch_code"));
 
         String newStatus = normalizeOrderStatusCode(req.status());
-        String oldStatus = (String) existing.get("order_status");
+        String oldStatus = String.valueOf(existing.get("order_status"));
+        String orderCode = String.valueOf(existing.get("order_code"));
+
+        validateTransition(oldStatus, newStatus);
 
         if ("CANCELLED".equals(newStatus) && !"SUPER_ADMIN".equals(actor.getRoleCode())
                 && !"OPS_MANAGER".equals(actor.getRoleCode())
@@ -179,30 +191,59 @@ public class AdminOrderController {
                     "UPDATE orders SET order_status = 'CANCELLED', cancel_reason = ?, cancelled_by_employee_id = ?, cancelled_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
                     req.note(), actor.getEmployeeId(), id
             );
+            orderInventoryService.releaseReservationsForOrder(id);
+            releaseOrderVouchersAndDiscounts(id, req.note());
         } else if ("COMPLETED".equals(newStatus)) {
             jdbc.update(
                     "UPDATE orders SET order_status = 'COMPLETED', completed_at = COALESCE(completed_at, CURRENT_TIMESTAMP), updated_at = CURRENT_TIMESTAMP WHERE id = ?",
                     id
             );
+            orderInventoryService.consumeReservationsForOrder(id, actor.getEmployeeId(), orderCode);
+            confirmOrderVouchers(id);
+        } else if ("PREPARING".equals(newStatus)) {
+            jdbc.update(
+                    "UPDATE orders SET order_status = 'PREPARING', prepared_at = COALESCE(prepared_at, CURRENT_TIMESTAMP), updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                    id
+            );
+            orderInventoryService.consumeReservationsForOrder(id, actor.getEmployeeId(), orderCode);
         } else {
             jdbc.update("UPDATE orders SET order_status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", newStatus, id);
         }
 
         boolean becomesPaid = false;
+        String currentPayStatus = String.valueOf(existing.get("payment_status"));
+        BigDecimal totalAmount = new BigDecimal(String.valueOf(existing.get("total_amount")));
         if (req.paymentStatus() != null && !req.paymentStatus().isBlank()) {
             String pay = req.paymentStatus().trim().toUpperCase();
             if ("PAID".equals(pay)) {
                 jdbc.update("UPDATE orders SET payment_status = 'PAID', paid_amount = total_amount, updated_at = CURRENT_TIMESTAMP WHERE id = ?", id);
+                recordPaymentSucceeded(id, orderCode, totalAmount, actor.getEmployeeId());
                 becomesPaid = true;
+            } else if ("REFUNDED".equals(pay) && "PAID".equalsIgnoreCase(currentPayStatus)) {
+                jdbc.update("UPDATE orders SET payment_status = 'REFUNDED', refunded_amount = paid_amount, updated_at = CURRENT_TIMESTAMP WHERE id = ?", id);
+                recordRefundSucceeded(id, orderCode, totalAmount, actor.getEmployeeId(), req.note());
             } else {
                 jdbc.update("UPDATE orders SET payment_status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", pay, id);
             }
-        } else if ("COMPLETED".equals(newStatus) && "UNPAID".equalsIgnoreCase(String.valueOf(existing.get("payment_status")))) {
+        } else if ("COMPLETED".equals(newStatus) && "UNPAID".equalsIgnoreCase(currentPayStatus)) {
             jdbc.update("UPDATE orders SET payment_status = 'PAID', paid_amount = total_amount, updated_at = CURRENT_TIMESTAMP WHERE id = ?", id);
+            recordPaymentSucceeded(id, orderCode, totalAmount, actor.getEmployeeId());
             becomesPaid = true;
+        } else if ("CANCELLED".equals(newStatus) && "PAID".equalsIgnoreCase(currentPayStatus)) {
+            jdbc.update("UPDATE orders SET payment_status = 'REFUNDED', refunded_amount = paid_amount, updated_at = CURRENT_TIMESTAMP WHERE id = ?", id);
+            recordRefundSucceeded(id, orderCode, totalAmount, actor.getEmployeeId(), req.note());
         }
 
         Map<String, Object> autoCreatedAccount = becomesPaid ? provisionCustomerAccountIfGuest(id, existing) : null;
+
+        Long effectiveCustomerId = existing.get("customer_id") != null
+                ? ((Number) existing.get("customer_id")).longValue()
+                : (autoCreatedAccount != null ? ((Number) autoCreatedAccount.get("customerId")).longValue() : null);
+
+        int earnedPoints = 0;
+        if ("COMPLETED".equals(newStatus) && effectiveCustomerId != null) {
+            earnedPoints = orderInventoryService.awardLoyaltyPointsForCompletedOrder(id, effectiveCustomerId, totalAmount, orderCode);
+        }
 
         jdbc.update(
                 """
@@ -218,7 +259,7 @@ public class AdminOrderController {
                 VALUES (?, ?, ?, 'ORDER_STATUS_UPDATE', 'ORDERS', ?, ?, 'SUCCESS', ?)
                 """,
                 actor.getAccountId(), actor.getRoleCode(), ((Number) existing.get("branch_id")).longValue(),
-                String.valueOf(id), (String) existing.get("order_code"),
+                String.valueOf(id), orderCode,
                 oldStatus + " -> " + newStatus + (req.note() != null ? " (" + req.note() + ")" : "")
         );
 
@@ -226,10 +267,91 @@ public class AdminOrderController {
         result.put("id", id);
         result.put("oldStatus", oldStatus);
         result.put("newStatus", newStatus);
+        result.put("earnedPoints", earnedPoints);
         if (autoCreatedAccount != null) {
             result.put("autoCreatedAccount", autoCreatedAccount);
         }
         return ApiResponse.ok(result);
+    }
+
+    private void validateTransition(String from, String to) {
+        if (from.equals(to)) return;
+        if ("CANCELLED".equals(from) || "COMPLETED".equals(from)) {
+            throw ApiException.badRequest("Đơn hàng ở trạng thái " + from + " không thể chuyển sang " + to);
+        }
+        Set<String> allowed = switch (from) {
+            case "PENDING_CONFIRM" -> Set.of("CONFIRMED", "PREPARING", "CANCELLED");
+            case "CONFIRMED" -> Set.of("PREPARING", "SHIPPING", "READY_FOR_PICKUP", "COMPLETED", "CANCELLED");
+            case "PREPARING" -> Set.of("READY_FOR_PICKUP", "SHIPPING", "COMPLETED", "CANCELLED");
+            case "READY_FOR_PICKUP", "SHIPPING" -> Set.of("COMPLETED", "CANCELLED");
+            default -> Set.of();
+        };
+        if (!allowed.contains(to)) {
+            throw ApiException.badRequest("Chuyển trạng thái không hợp lệ: " + from + " -> " + to);
+        }
+    }
+
+    private void confirmOrderVouchers(Long orderId) {
+        jdbc.update(
+                "UPDATE voucher_usages SET status = 'CONFIRMED', confirmed_at = CURRENT_TIMESTAMP WHERE order_id = ? AND status = 'RESERVED'",
+                orderId
+        );
+    }
+
+    private void releaseOrderVouchersAndDiscounts(Long orderId, String reason) {
+        List<Map<String, Object>> reservedVouchers = jdbc.queryForList(
+                "SELECT id, voucher_code FROM voucher_usages WHERE order_id = ? AND status = 'RESERVED' FOR UPDATE",
+                orderId
+        );
+        for (Map<String, Object> vu : reservedVouchers) {
+            jdbc.update(
+                    "UPDATE voucher_usages SET status = 'RELEASED', released_at = CURRENT_TIMESTAMP, release_reason = ? WHERE id = ?",
+                    reason == null ? "Hủy đơn hàng" : reason, vu.get("id")
+            );
+            jdbc.update(
+                    "UPDATE vouchers SET used_count = GREATEST(0, used_count - 1) WHERE code = ?",
+                    vu.get("voucher_code")
+            );
+        }
+        jdbc.update("UPDATE order_discounts SET status = 'REVERTED' WHERE order_id = ? AND status = 'APPLIED'", orderId);
+    }
+
+    private void recordPaymentSucceeded(Long orderId, String orderCode, BigDecimal amount, Long employeeId) {
+        int updated = jdbc.update(
+                """
+                UPDATE order_payments
+                SET status = 'SUCCEEDED', paid_at = CURRENT_TIMESTAMP, verified_by_employee_id = COALESCE(verified_by_employee_id, ?)
+                WHERE order_id = ? AND payment_type = 'PAYMENT' AND status = 'PENDING'
+                """,
+                employeeId, orderId
+        );
+        if (updated == 0 && amount.compareTo(BigDecimal.ZERO) > 0) {
+            Integer existing = jdbc.queryForObject(
+                    "SELECT count(*) FROM order_payments WHERE order_id = ? AND payment_type = 'PAYMENT' AND status = 'SUCCEEDED'",
+                    Integer.class, orderId
+            );
+            if (existing == null || existing == 0) {
+                jdbc.update(
+                        """
+                        INSERT INTO order_payments (payment_code, order_id, payment_type, payment_method, amount, status, verified_by_employee_id, paid_at, note, is_simulated)
+                        VALUES (?, ?, 'PAYMENT', 'COD', ?, 'SUCCEEDED', ?, CURRENT_TIMESTAMP, 'Xác nhận thu tiền', false)
+                        """,
+                        "PAY-" + orderCode + "-" + System.currentTimeMillis(), orderId, amount, employeeId
+                );
+            }
+        }
+    }
+
+    private void recordRefundSucceeded(Long orderId, String orderCode, BigDecimal amount, Long employeeId, String note) {
+        if (amount.compareTo(BigDecimal.ZERO) <= 0) return;
+        jdbc.update(
+                """
+                INSERT INTO order_payments (payment_code, order_id, payment_type, payment_method, amount, status, verified_by_employee_id, paid_at, note, is_simulated)
+                VALUES (?, ?, 'REFUND', 'BANK_TRANSFER', ?, 'SUCCEEDED', ?, CURRENT_TIMESTAMP, ?, false)
+                """,
+                "REF-" + orderCode + "-" + System.currentTimeMillis(), orderId, amount, employeeId,
+                note == null ? "Hoàn tiền hủy đơn" : note
+        );
     }
 
     private Map<String, Object> provisionCustomerAccountIfGuest(Long orderId, Map<String, Object> order) {
@@ -258,8 +380,6 @@ public class AdminOrderController {
         }
 
         String digits = phone.replaceAll("[^0-9]", "");
-        String last4 = digits.length() >= 4 ? digits.substring(digits.length() - 4) : "1234";
-        String defaultPassword = "reve" + last4;
         String username = !phone.isBlank() ? phone : email;
         String accountEmail = !email.isBlank() ? email : (digits + "@reve.vn");
 
@@ -281,23 +401,25 @@ public class AdminOrderController {
                 Long.class, customerCode, fullName, phone.isBlank() ? null : phone, accountEmail
         );
 
-        String hash = passwordEncoder.encode(defaultPassword);
+        // Không tạo mật khẩu mặc định dễ đoán và không bao giờ trả mật khẩu qua API; dùng hash ngẫu nhiên chờ khách thiết lập qua OTP/email.
+        String unguessableHash = passwordEncoder.encode(UUID.randomUUID().toString());
         jdbc.update(
                 """
                 INSERT INTO user_accounts (username, password_hash, email, account_type, customer_id, status)
                 VALUES (?, ?, ?, 'CUSTOMER', ?, 'ACTIVE')
                 """,
-                username, hash, accountEmail, customerId
+                username, unguessableHash, accountEmail, customerId
         );
         jdbc.update("UPDATE orders SET customer_id = ? WHERE id = ?", customerId, orderId);
 
         Map<String, Object> created = new LinkedHashMap<>();
         created.put("created", true);
         created.put("customerId", customerId);
+        created.put("customerCode", customerCode);
         created.put("username", username);
         created.put("email", accountEmail);
         created.put("fullName", fullName);
-        created.put("defaultPassword", defaultPassword);
+        created.put("accountSetupRequired", true);
         return created;
     }
 
