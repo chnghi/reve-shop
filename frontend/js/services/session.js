@@ -78,8 +78,8 @@
         function acceptAdmin(profile, stamp) {
             const s = read('ADMIN');
             if (!s || !isCurrent('ADMIN',stamp) || String(profile.id) !== s.identityId || profile.username !== s.username) throw new Error('INVALID_AUTH_RESPONSE');
-            const safe=Object.fromEntries(['id','username','fullName','email','status','role','roleName','scopeType',
-                'marketId','marketCode','branchId','branchCode','scopeMarket','scopeBranch','permissions']
+            const safe=Object.fromEntries(['id','username','fullName','email','status','roleScopeId','role','roleName','scopeType',
+                'marketId','marketCode','branchId','branchCode','scopeMarket','scopeBranch','permissions','roleScopes']
                 .filter(k=>profile[k]!==undefined).map(k=>[k,profile[k]]));
             verified.set('ADMIN',{...safe,token:s.token,revision:s.revision,serverVerified:mode === 'INTEGRATED'});
             return getSession('ADMIN');

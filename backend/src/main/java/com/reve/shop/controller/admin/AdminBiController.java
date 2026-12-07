@@ -1,10 +1,14 @@
 package com.reve.shop.controller.admin;
 
+import com.reve.shop.common.ApiException;
 import com.reve.shop.common.ApiResponse;
+import com.reve.shop.common.FinancialMetricHelper;
 import com.reve.shop.security.ScopeContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.*;
 
 @RestController
@@ -41,57 +45,59 @@ public class AdminBiController {
             params.add(effectiveBranch);
         }
         if (from != null && !from.isBlank()) {
-            where.append(" AND o.created_at >= ?::date");
+            where.append(" AND o.created_at >= (?::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')");
             params.add(from.trim());
         }
         if (to != null && !to.isBlank()) {
-            where.append(" AND o.created_at < (?::date + INTERVAL '1 day')");
+            where.append(" AND o.created_at < ((?::date + INTERVAL '1 day')::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')");
             params.add(to.trim());
         }
 
         Map<String, Object> kpi = jdbc.queryForMap(
-                """
-                SELECT
-                    COUNT(*) AS total_orders,
-                    COUNT(*) FILTER (WHERE o.order_status = 'COMPLETED') AS completed_orders,
-                    COUNT(*) FILTER (WHERE o.order_status = 'CANCELLED') AS cancelled_orders,
-                    COALESCE(SUM(o.total_amount), 0) AS gross_revenue,
-                    COALESCE(SUM(o.total_amount - o.refunded_amount - o.returned_amount)
-                        FILTER (WHERE o.order_status <> 'CANCELLED'), 0) AS net_revenue,
-                    COALESCE(SUM(o.tax_amount) FILTER (WHERE o.order_status <> 'CANCELLED'), 0) AS vat_amount,
-                    COALESCE(SUM(o.total_cogs_amount) FILTER (WHERE o.order_status = 'COMPLETED'), 0) AS total_cogs,
-                    COALESCE(SUM(o.refunded_amount), 0) AS total_refunded
-                FROM orders o
-                JOIN branches b ON b.id = o.branch_id
-                JOIN markets m ON m.id = o.market_id
-                """ + where,
+                "SELECT "
+                        + "COUNT(*) AS total_orders, "
+                        + "COUNT(*) FILTER (WHERE o.order_status = 'COMPLETED') AS completed_orders, "
+                        + "COUNT(*) FILTER (WHERE o.order_status = 'CANCELLED') AS cancelled_orders, "
+                        + FinancialMetricHelper.GROSS_ACTIVE_REVENUE_EXPR + " AS gross_revenue, "
+                        + "COALESCE(SUM(o.total_amount), 0) AS gross_order_value, "
+                        + FinancialMetricHelper.NET_REVENUE_EXPR + " AS net_revenue, "
+                        + FinancialMetricHelper.ADJUSTED_PRE_TAX_EXPR + " AS pre_tax_revenue, "
+                        + FinancialMetricHelper.ADJUSTED_VAT_EXPR + " AS vat_amount, "
+                        + FinancialMetricHelper.COMPLETED_COGS_EXPR + " AS total_cogs, "
+                        + FinancialMetricHelper.CANCELLATION_WASTE_COGS_EXPR + " AS cancellation_waste_cogs, "
+                        + FinancialMetricHelper.CASH_COLLECTED_EXPR + " AS cash_collected, "
+                        + FinancialMetricHelper.UNPAID_COMPLETED_EXPR + " AS unpaid_completed_amount, "
+                        + FinancialMetricHelper.PENDING_UNPAID_EXPR + " AS pending_unpaid_amount, "
+                        + "COALESCE(SUM(o.refunded_amount) FILTER (WHERE o.order_status <> 'CANCELLED'), 0) AS total_refunded, "
+                        + "COALESCE(SUM(o.returned_amount) FILTER (WHERE o.order_status <> 'CANCELLED'), 0) AS total_returned, "
+                        + "COALESCE(SUM(o.refunded_amount + o.returned_amount) FILTER (WHERE o.order_status <> 'CANCELLED'), 0) AS refunds_and_returns "
+                        + "FROM orders o "
+                        + "JOIN branches b ON b.id = o.branch_id "
+                        + "JOIN markets m ON m.id = o.market_id "
+                        + where,
                 params.toArray()
         );
 
         List<Map<String, Object>> byBranch = jdbc.queryForList(
-                """
-                SELECT b.code AS branch_code, b.name AS branch_name, m.code AS market_code,
-                       COUNT(*) AS order_count,
-                       COALESCE(SUM(o.total_amount - o.refunded_amount - o.returned_amount)
-                           FILTER (WHERE o.order_status <> 'CANCELLED'), 0) AS net_revenue
-                FROM orders o
-                JOIN branches b ON b.id = o.branch_id
-                JOIN markets m ON m.id = o.market_id
-                """ + where + " GROUP BY b.code, b.name, m.code ORDER BY net_revenue DESC",
+                "SELECT b.code AS branch_code, b.name AS branch_name, m.code AS market_code, "
+                        + "COUNT(*) AS order_count, "
+                        + FinancialMetricHelper.NET_REVENUE_EXPR + " AS net_revenue "
+                        + "FROM orders o "
+                        + "JOIN branches b ON b.id = o.branch_id "
+                        + "JOIN markets m ON m.id = o.market_id "
+                        + where + " GROUP BY b.code, b.name, m.code ORDER BY net_revenue DESC",
                 params.toArray()
         );
 
         List<Map<String, Object>> byChannel = jdbc.queryForList(
-                """
-                SELECT sc.code AS channel_code, sc.name AS channel_name,
-                       COUNT(*) AS order_count,
-                       COALESCE(SUM(o.total_amount - o.refunded_amount - o.returned_amount)
-                           FILTER (WHERE o.order_status <> 'CANCELLED'), 0) AS net_revenue
-                FROM orders o
-                JOIN branches b ON b.id = o.branch_id
-                JOIN markets m ON m.id = o.market_id
-                JOIN sales_channels sc ON sc.id = o.channel_id
-                """ + where + " GROUP BY sc.code, sc.name ORDER BY net_revenue DESC",
+                "SELECT sc.code AS channel_code, sc.name AS channel_name, "
+                        + "COUNT(*) AS order_count, "
+                        + FinancialMetricHelper.NET_REVENUE_EXPR + " AS net_revenue "
+                        + "FROM orders o "
+                        + "JOIN branches b ON b.id = o.branch_id "
+                        + "JOIN markets m ON m.id = o.market_id "
+                        + "JOIN sales_channels sc ON sc.id = o.channel_id "
+                        + where + " GROUP BY sc.code, sc.name ORDER BY net_revenue DESC",
                 params.toArray()
         );
 
@@ -142,7 +148,9 @@ public class AdminBiController {
     @GetMapping("/bi/reports/export")
     public org.springframework.http.ResponseEntity<byte[]> exportReport(
             @RequestParam(required = false) String market,
-            @RequestParam(required = false) String branch
+            @RequestParam(required = false) String branch,
+            @RequestParam(required = false) String from,
+            @RequestParam(required = false) String to
     ) {
         scopeContext.requirePermission("FINANCE_BI.EXPORT");
         String effectiveMarket = scopeContext.resolveMarketCode(market);
@@ -158,17 +166,23 @@ public class AdminBiController {
             where.append(" AND b.code = ?");
             params.add(effectiveBranch);
         }
+        if (from != null && !from.isBlank()) {
+            where.append(" AND o.created_at >= (?::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')");
+            params.add(from.trim());
+        }
+        if (to != null && !to.isBlank()) {
+            where.append(" AND o.created_at < ((?::date + INTERVAL '1 day')::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')");
+            params.add(to.trim());
+        }
         List<Map<String, Object>> branchRows = jdbc.queryForList(
-                """
-                SELECT m.code AS market_code, b.code AS branch_code, b.name AS branch_name,
-                       COUNT(*) FILTER (WHERE o.order_status <> 'CANCELLED') AS active_orders,
-                       COALESCE(SUM(o.total_amount - o.refunded_amount - o.returned_amount)
-                           FILTER (WHERE o.order_status <> 'CANCELLED'), 0) AS net_revenue,
-                       COALESCE(SUM(o.total_cogs_amount) FILTER (WHERE o.order_status = 'COMPLETED' AND o.payment_status <> 'REFUNDED'), 0) AS cogs
-                FROM orders o
-                JOIN branches b ON b.id = o.branch_id
-                JOIN markets m ON m.id = o.market_id
-                """ + where + " GROUP BY m.code, b.code, b.name ORDER BY net_revenue DESC",
+                "SELECT m.code AS market_code, b.code AS branch_code, b.name AS branch_name, "
+                        + "COUNT(*) FILTER (WHERE o.order_status = 'COMPLETED') AS active_orders, "
+                        + FinancialMetricHelper.NET_REVENUE_EXPR + " AS net_revenue, "
+                        + FinancialMetricHelper.COMPLETED_COGS_EXPR + " AS cogs "
+                        + "FROM orders o "
+                        + "JOIN branches b ON b.id = o.branch_id "
+                        + "JOIN markets m ON m.id = o.market_id "
+                        + where + " GROUP BY m.code, b.code, b.name ORDER BY net_revenue DESC",
                 params.toArray()
         );
 
@@ -252,23 +266,72 @@ public class AdminBiController {
     }
 
     @PostMapping("/dss/simulate")
-    public ApiResponse<Map<String, Object>> simulate(@RequestBody Map<String, Object> body) {
+    public ApiResponse<Map<String, Object>> simulate(@RequestBody(required = false) Map<String, Object> body) {
         scopeContext.requirePermission("FINANCE_BI.VIEW");
-        double fixedCost = toDouble(body.getOrDefault("fixedCost", 50000000));
-        double avgPrice = toDouble(body.getOrDefault("avgPrice", 55000));
-        double avgVarCost = toDouble(body.getOrDefault("avgVarCost", 22000));
-        double margin = Math.max(1, avgPrice - avgVarCost);
-        long breakEvenUnits = (long) Math.ceil(fixedCost / margin);
-        double breakEvenRevenue = breakEvenUnits * avgPrice;
-        return ApiResponse.ok(Map.of(
-                "breakEvenUnits", breakEvenUnits,
-                "breakEvenRevenue", breakEvenRevenue,
-                "unitContributionMargin", margin
-        ));
+        Map<String, Object> req = body == null ? Map.of() : body;
+        BigDecimal fixedCost = parseDecimal(req.containsKey("fixedCost") ? req.get("fixedCost") : "50000000", "fixedCost");
+        BigDecimal avgPrice = parseDecimal(req.containsKey("avgPrice") ? req.get("avgPrice") : "55000", "avgPrice");
+        BigDecimal avgVarCost = parseDecimal(req.containsKey("avgVarCost") ? req.get("avgVarCost") : "22000", "avgVarCost");
+
+        if (fixedCost.compareTo(BigDecimal.ZERO) < 0) {
+            throw ApiException.badRequest("fixedCost phải >= 0.");
+        }
+        if (avgPrice.compareTo(BigDecimal.ZERO) <= 0) {
+            throw ApiException.badRequest("avgPrice phải > 0.");
+        }
+        if (avgVarCost.compareTo(BigDecimal.ZERO) < 0) {
+            throw ApiException.badRequest("avgVarCost phải >= 0.");
+        }
+
+        BigDecimal margin = avgPrice.subtract(avgVarCost);
+        boolean feasible;
+        String reason;
+        Long breakEvenUnits = null;
+        BigDecimal breakEvenRevenue = null;
+
+        if (margin.compareTo(BigDecimal.ZERO) <= 0) {
+            feasible = false;
+            reason = "NO_BREAK_EVEN_NON_POSITIVE_MARGIN";
+        } else if (fixedCost.compareTo(BigDecimal.ZERO) == 0) {
+            feasible = true;
+            reason = "ZERO_FIXED_COST_POSITIVE_MARGIN";
+            breakEvenUnits = 0L;
+            breakEvenRevenue = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        } else {
+            BigDecimal unitsBd = fixedCost.divide(margin, 0, RoundingMode.CEILING);
+            if (unitsBd.compareTo(BigDecimal.valueOf(1_000_000_000_000L)) > 0) {
+                throw ApiException.badRequest("Số lượng hòa vốn vượt quá giới hạn tính toán hợp lệ.");
+            }
+            feasible = true;
+            reason = "OK";
+            breakEvenUnits = unitsBd.longValueExact();
+            breakEvenRevenue = BigDecimal.valueOf(breakEvenUnits).multiply(avgPrice).setScale(2, RoundingMode.HALF_UP);
+        }
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("feasible", feasible);
+        out.put("reason", reason);
+        out.put("breakEvenUnits", breakEvenUnits);
+        out.put("breakEvenRevenue", breakEvenRevenue);
+        out.put("unitContributionMargin", margin);
+        out.put("fixedCost", fixedCost);
+        out.put("avgPrice", avgPrice);
+        out.put("avgVarCost", avgVarCost);
+        return ApiResponse.ok(out);
     }
 
-    private double toDouble(Object v) {
-        if (v instanceof Number n) return n.doubleValue();
-        try { return Double.parseDouble(String.valueOf(v)); } catch (Exception e) { return 0; }
+    private BigDecimal parseDecimal(Object v, String field) {
+        if (v == null) {
+            throw ApiException.badRequest(field + " không được để trống.");
+        }
+        String raw = String.valueOf(v).trim();
+        if (raw.isEmpty() || "NaN".equalsIgnoreCase(raw) || "Infinity".equalsIgnoreCase(raw) || "-Infinity".equalsIgnoreCase(raw)) {
+            throw ApiException.badRequest(field + " không hợp lệ.");
+        }
+        try {
+            return new BigDecimal(raw);
+        } catch (NumberFormatException e) {
+            throw ApiException.badRequest(field + " phải là số hợp lệ.");
+        }
     }
 }

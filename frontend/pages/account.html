@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
@@ -10,12 +10,10 @@
     <meta name="description" content="Quản lý tài khoản thành viên Rêve Café & Tea - Thông tin cá nhân, đơn hàng, sổ địa chỉ.">
 
     <!-- Font chữ Google Fonts: Be Vietnam Pro -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&display=swap" rel="stylesheet">
+    <link href="/assets/vendor/fonts/fonts.css" rel="stylesheet">
 
     <!-- Bộ icon Font Awesome -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="/assets/vendor/fontawesome/css/all.min.css">
 
     <!-- CSS giao diện & Responsive -->
     <link rel="stylesheet" href="/css/style.css">
@@ -707,15 +705,129 @@
                         : 'Chức năng này đang chờ tích hợp API; chưa có dữ liệu được xác minh để hiển thị.';
                     if(panel.id==='panelProfile') panel.append(notice);else panel.replaceChildren(notice);
                 }
-                document.querySelectorAll('.account-nav-btn').forEach(btn=>btn.addEventListener('click',()=>{
-                    const tab=btn.getAttribute('data-tab');
-                    if(tab==='logout'){openLogoutModal();return;}
-                    const target={profile:'panelProfile',orders:'panelOrders',addresses:'panelAddresses',loyalty:'panelLoyalty',password:'panelPassword'}[tab];
-                    panels.forEach(panel=>panel.classList.toggle('active',panel.id===target));
-                }));
+                const navBtns = [...document.querySelectorAll('.account-nav-btn')];
+                const activateTab = (tab) => {
+                    if (tab === 'logout') { openLogoutModal(); return; }
+                    const target = {profile:'panelProfile',orders:'panelOrders',addresses:'panelAddresses',loyalty:'panelLoyalty',password:'panelPassword'}[tab];
+                    if (!target) return;
+                    navBtns.forEach(b => b.classList.toggle('active', b.getAttribute('data-tab') === tab));
+                    panels.forEach(panel => panel.classList.toggle('active', panel.id === target));
+                };
+                navBtns.forEach(btn => btn.addEventListener('click', () => activateTab(btn.getAttribute('data-tab'))));
+                const initialHash = (window.location?.hash || '').replace('#', '').trim();
+                if (initialHash) activateTab(initialHash);
+                if (typeof window.apiGetCustomerOrders === 'function') {
+                    await loadIntegratedOrders(document.getElementById('panelOrders'));
+                }
+                if (typeof window.apiGetCustomerAddresses === 'function') {
+                    await loadIntegratedAddresses(document.getElementById('panelAddresses'));
+                }
             } catch (error) {
                 const panel=document.getElementById('panelProfile');
                 if(panel){panel.hidden=false;panel.textContent=error?.name==='ApiError' ? error.message : 'Không thể xác minh thông tin tài khoản. Vui lòng đăng nhập lại.';}
+            }
+        }
+
+        async function loadIntegratedOrders(panel) {
+            if (!panel) return;
+            panel.innerHTML = '<div class="account-panel-header"><h2>Lịch sử đơn hàng</h2></div><p>Đang tải danh sách đơn hàng...</p>';
+            try {
+                const page = await window.apiGetCustomerOrders(0, 20);
+                const items = Array.isArray(page?.items) ? page.items : (Array.isArray(page) ? page : []);
+                const total = page?.total !== undefined ? page.total : items.length;
+                const countNode = document.getElementById('sidebarOrderCount');
+                if (countNode) countNode.textContent = String(total);
+                if (!items.length) {
+                    panel.innerHTML = '<div class="account-panel-header"><h2>Lịch sử đơn hàng</h2></div><p>Bạn chưa có đơn hàng nào.</p>';
+                    return;
+                }
+                const list = document.createElement('div');
+                list.className = 'account-orders-list';
+                for (const o of items) {
+                    const card = document.createElement('div');
+                    card.className = 'order-history-card';
+                    card.style.cssText = 'border:1px solid #E8DDCF;border-radius:10px;padding:14px;margin-bottom:12px;background:#FFF;';
+                    const code = o.order_code || o.orderCode || '';
+                    const totalAmt = typeof formatCurrency === 'function' ? formatCurrency(Number(o.total_amount || 0)) : `${o.total_amount || 0} đ`;
+                    const created = o.created_at ? new Date(o.created_at).toLocaleString('vi-VN') : '';
+                    card.innerHTML = `
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                            <strong>${escapeHtml(code)}</strong>
+                            <span>${escapeHtml(o.order_status || '')} • ${escapeHtml(o.payment_status || '')}</span>
+                        </div>
+                        <div style="font-size:13px;color:#6B5C57;margin:6px 0;">
+                            ${escapeHtml(o.branch_name || o.branch_code || '')} • ${escapeHtml(o.fulfillment_type || '')} • ${escapeHtml(created)}
+                        </div>
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
+                            <strong>Tổng tiền: ${escapeHtml(totalAmt)}</strong>
+                            <button type="button" class="btn-secondary btn-view-order-detail" data-order-code="${escapeHtml(code)}">Xem chi tiết</button>
+                        </div>
+                        <div class="order-detail-inline" style="margin-top:10px;display:none;font-size:13px;border-top:1px dashed #E8DDCF;padding-top:8px;"></div>
+                    `;
+                    const btn = card.querySelector('.btn-view-order-detail');
+                    const detailBox = card.querySelector('.order-detail-inline');
+                    if (btn && detailBox) {
+                        btn.addEventListener('click', async () => {
+                            if (detailBox.style.display === 'block') { detailBox.style.display = 'none'; return; }
+                            detailBox.style.display = 'block';
+                            detailBox.textContent = 'Đang tải chi tiết...';
+                            try {
+                                const d = await window.apiGetCustomerOrderDetail(code);
+                                const rows = Array.isArray(d?.items) ? d.items : [];
+                                detailBox.innerHTML = rows.map(it =>
+                                    `<div>${escapeHtml(it.product_name_snapshot || it.product_name || 'Món')} (${escapeHtml(it.variant_label_snapshot || '')}) x${Number(it.quantity || 1)} — ${typeof formatCurrency === 'function' ? formatCurrency(Number(it.line_total || 0)) : it.line_total}</div>`
+                                ).join('') || '<div>Không có dòng sản phẩm.</div>';
+                            } catch (err) {
+                                detailBox.textContent = err?.message || 'Không thể tải chi tiết đơn hàng.';
+                            }
+                        });
+                    }
+                    list.append(card);
+                }
+                panel.innerHTML = '<div class="account-panel-header"><h2>Lịch sử đơn hàng</h2></div>';
+                panel.append(list);
+            } catch (err) {
+                panel.innerHTML = `<div class="account-panel-header"><h2>Lịch sử đơn hàng</h2></div><p>${escapeHtml(err?.message || 'Không thể tải lịch sử đơn hàng.')}</p>`;
+            }
+        }
+
+        async function loadIntegratedAddresses(panel) {
+            if (!panel) return;
+            panel.innerHTML = '<div class="account-panel-header"><h2>Sổ địa chỉ</h2></div><p>Đang tải địa chỉ...</p>';
+            try {
+                const rows = await window.apiGetCustomerAddresses();
+                const list = Array.isArray(rows) ? rows : [];
+                const wrap = document.createElement('div');
+                wrap.innerHTML = list.length
+                    ? list.map(a => `<div style="border:1px solid #E8DDCF;border-radius:8px;padding:10px;margin-bottom:8px;"><strong>${escapeHtml(a.recipient_name || '')}</strong> (${escapeHtml(a.recipient_phone || '')})<div style="font-size:13px;color:#6B5C57;">${escapeHtml(a.street_address || '')}</div></div>`).join('')
+                    : '<p>Chưa có địa chỉ nào được lưu.</p>';
+                const form = document.createElement('form');
+                form.style.cssText = 'margin-top:14px;display:grid;gap:8px;max-width:420px;';
+                form.innerHTML = `
+                    <input name="recipientName" required placeholder="Tên người nhận" class="form-control">
+                    <input name="recipientPhone" required placeholder="Số điện thoại" class="form-control">
+                    <input name="streetAddress" required placeholder="Địa chỉ chi tiết" class="form-control">
+                    <button type="submit" class="btn-primary">Thêm địa chỉ</button>
+                `;
+                form.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const fd = new FormData(form);
+                    try {
+                        await window.apiCreateCustomerAddress({
+                            recipientName: String(fd.get('recipientName') || '').trim(),
+                            recipientPhone: String(fd.get('recipientPhone') || '').trim(),
+                            streetAddress: String(fd.get('streetAddress') || '').trim(),
+                            isDefault: list.length === 0
+                        });
+                        await loadIntegratedAddresses(panel);
+                    } catch (err) {
+                        if (typeof showToast === 'function') showToast(err?.message || 'Không thể lưu địa chỉ.', 'error');
+                    }
+                });
+                panel.innerHTML = '<div class="account-panel-header"><h2>Sổ địa chỉ</h2></div>';
+                panel.append(wrap, form);
+            } catch (err) {
+                panel.innerHTML = `<div class="account-panel-header"><h2>Sổ địa chỉ</h2></div><p>${escapeHtml(err?.message || 'Không thể tải sổ địa chỉ.')}</p>`;
             }
         }
 

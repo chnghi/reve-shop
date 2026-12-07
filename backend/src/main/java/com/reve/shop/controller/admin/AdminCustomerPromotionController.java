@@ -3,6 +3,7 @@ package com.reve.shop.controller.admin;
 import com.reve.shop.common.ApiException;
 import com.reve.shop.common.ApiResponse;
 import com.reve.shop.common.PageResponse;
+import com.reve.shop.common.PiiMaskingUtil;
 import com.reve.shop.security.ScopeContext;
 import com.reve.shop.security.UserPrincipal;
 import com.reve.shop.service.FastQueryService;
@@ -95,6 +96,7 @@ public class AdminCustomerPromotionController {
             @RequestParam(defaultValue = "20") int size
     ) {
         scopeContext.requirePermission("CUSTOMERS.VIEW");
+        assertCustomerInScope(id);
         int safePage = Math.max(0, page);
         int safeSize = Math.min(100, Math.max(1, size));
         Long total = jdbc.queryForObject("SELECT count(*) FROM point_transactions WHERE customer_id = ?", Long.class, id);
@@ -141,7 +143,17 @@ public class AdminCustomerPromotionController {
     @GetMapping("/vouchers")
     public ApiResponse<List<Map<String, Object>>> listVouchers() {
         scopeContext.requirePermission("PROMOTIONS.VIEW");
-        return ApiResponse.ok(jdbc.queryForList("SELECT * FROM vouchers ORDER BY created_at DESC"));
+        return ApiResponse.ok(jdbc.queryForList(
+                """
+                SELECT v.*,
+                       COALESCE(COUNT(vu.id) FILTER (WHERE vu.status = 'CONFIRMED'), 0) AS confirmed_usage_count,
+                       COALESCE(SUM(vu.reserved_discount_amount) FILTER (WHERE vu.status = 'CONFIRMED'), 0) AS total_discount_given
+                FROM vouchers v
+                LEFT JOIN voucher_usages vu ON vu.voucher_code = v.code
+                GROUP BY v.code
+                ORDER BY v.created_at DESC
+                """
+        ));
     }
 
     @PatchMapping("/vouchers/{code}/status")
@@ -174,23 +186,54 @@ public class AdminCustomerPromotionController {
         return ApiResponse.ok(jdbc.queryForList("SELECT * FROM loyalty_reward_items ORDER BY points_required ASC"));
     }
 
+    private void assertCustomerInScope(Long customerId) {
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT c.id, m.code AS market_code FROM customers c LEFT JOIN markets m ON m.id = c.primary_market_id WHERE c.id = ?",
+                customerId
+        );
+        if (rows.isEmpty()) throw ApiException.notFound("Không tìm thấy khách hàng #" + customerId);
+        String effectiveMarket = scopeContext.resolveMarketCode(null);
+        if (effectiveMarket != null) {
+            Object custMarket = rows.get(0).get("market_code");
+            if (custMarket == null || !effectiveMarket.equalsIgnoreCase(String.valueOf(custMarket))) {
+                throw ApiException.forbidden("Khách hàng không thuộc thị trường được cấp quyền.");
+            }
+        }
+    }
+
     @GetMapping("/customers/{id}")
     public ApiResponse<Map<String, Object>> customerDetail(@PathVariable Long id) {
         scopeContext.requirePermission("CUSTOMERS.VIEW");
-        List<Map<String, Object>> rows = jdbc.queryForList("SELECT * FROM customers WHERE id = ?", id);
+        assertCustomerInScope(id);
+        UserPrincipal actor = scopeContext.currentUser();
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT c.*, m.code AS primary_market_code FROM customers c LEFT JOIN markets m ON m.id = c.primary_market_id WHERE c.id = ?",
+                id
+        );
         if (rows.isEmpty()) throw ApiException.notFound("Không tìm thấy khách hàng #" + id);
         Map<String, Object> cust = new java.util.LinkedHashMap<>(rows.get(0));
-        cust.put("addresses", jdbc.queryForList("SELECT * FROM customer_addresses WHERE customer_id = ? ORDER BY is_default DESC, id DESC", id));
+        PiiMaskingUtil.maskCustomerMap(cust, actor);
+        List<Map<String, Object>> addresses = jdbc.queryForList(
+                "SELECT * FROM customer_addresses WHERE customer_id = ? ORDER BY is_default DESC, id DESC",
+                id
+        );
+        for (Map<String, Object> addr : addresses) {
+            PiiMaskingUtil.maskCustomerMap(addr, actor);
+        }
+        cust.put("addresses", addresses);
         cust.put("pointTransactions", jdbc.queryForList("SELECT * FROM point_transactions WHERE customer_id = ? ORDER BY created_at DESC LIMIT 50", id));
         return ApiResponse.ok(cust);
     }
 
     @PostMapping("/vouchers")
+    @org.springframework.transaction.annotation.Transactional
     public ApiResponse<Map<String, Object>> createVoucher(@RequestBody Map<String, Object> body) {
         scopeContext.requirePermission("PROMOTIONS.EDIT");
         String code = String.valueOf(body.get("code")).trim().toUpperCase();
         String name = String.valueOf(body.get("name")).trim();
-        String dtype = String.valueOf(body.getOrDefault("discountType", "FIXED_AMOUNT")).trim().toUpperCase();
+        String dtype = String.valueOf(body.getOrDefault("discountType", "FIXED")).trim().toUpperCase();
+        if ("FIXED_AMOUNT".equals(dtype)) dtype = "FIXED";
+        if ("PERCENTAGE".equals(dtype)) dtype = "PERCENT";
         java.math.BigDecimal dval = new java.math.BigDecimal(String.valueOf(body.get("discountValue")));
         java.math.BigDecimal minOrder = body.get("minOrderValue") != null ? new java.math.BigDecimal(String.valueOf(body.get("minOrderValue"))) : java.math.BigDecimal.ZERO;
         java.math.BigDecimal maxDiscount = body.get("maxDiscount") != null ? new java.math.BigDecimal(String.valueOf(body.get("maxDiscount"))) : null;
@@ -198,14 +241,36 @@ public class AdminCustomerPromotionController {
         String startDate = String.valueOf(body.get("startDate"));
         String endDate = String.valueOf(body.get("endDate"));
         boolean isNewOnly = Boolean.TRUE.equals(body.get("isNewCustomerOnly"));
+        Object rawScopes = body.get("scopes");
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> scopes = rawScopes instanceof List<?> l ? (List<Map<String, Object>>) l : List.of();
+        String scopeMode = scopes.isEmpty() ? "ALL" : "RESTRICTED";
         jdbc.update(
                 """
-                INSERT INTO vouchers (code, name, discount_type, discount_value, min_order_value, max_discount, usage_limit, is_new_customer_only, start_date, end_date, is_active)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::timestamptz, ?::timestamptz, true)
+                INSERT INTO vouchers (code, name, discount_type, discount_value, min_order_value, max_discount, usage_limit, is_new_customer_only, scope_mode, start_date, end_date, is_active)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::timestamptz, ?::timestamptz, true)
                 """,
-                code, name, dtype, dval, minOrder, maxDiscount, usageLimit, isNewOnly, startDate, endDate
+                code, name, dtype, dval, minOrder, maxDiscount, usageLimit, isNewOnly, scopeMode, startDate, endDate
         );
-        return ApiResponse.created(jdbc.queryForMap("SELECT * FROM vouchers WHERE code = ?", code));
+        for (Map<String, Object> s : scopes) {
+            String dim = String.valueOf(s.get("scopeDimension")).trim().toUpperCase();
+            Long marketId = s.get("marketId") instanceof Number n ? n.longValue() : null;
+            Long branchId = s.get("branchId") instanceof Number n ? n.longValue() : null;
+            Long channelId = s.get("channelId") instanceof Number n ? n.longValue() : null;
+            String categoryId = s.get("categoryId") != null ? String.valueOf(s.get("categoryId")).trim() : null;
+            Long productId = s.get("productId") instanceof Number n ? n.longValue() : null;
+            Long productSkuId = s.get("productSkuId") instanceof Number n ? n.longValue() : null;
+            jdbc.update(
+                    """
+                    INSERT INTO voucher_scopes (voucher_code, scope_dimension, market_id, branch_id, channel_id, category_id, product_id, product_sku_id)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    code, dim, marketId, branchId, channelId, categoryId, productId, productSkuId
+            );
+        }
+        Map<String, Object> created = new java.util.LinkedHashMap<>(jdbc.queryForMap("SELECT * FROM vouchers WHERE code = ?", code));
+        created.put("scopes", jdbc.queryForList("SELECT * FROM voucher_scopes WHERE voucher_code = ?", code));
+        return ApiResponse.created(created);
     }
 
     @PutMapping("/vouchers/{code}")

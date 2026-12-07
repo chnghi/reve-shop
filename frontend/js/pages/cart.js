@@ -221,11 +221,58 @@ function renderCartPage() {
     `;
 }
 
-function applyCartVoucher() {
+async function applyCartVoucher() {
     const input = document.getElementById('cartVoucherInput');
     const code = (input ? input.value : '').trim().toUpperCase();
     if (!code) {
         if (typeof showToast === 'function') showToast('Vui lòng nhập mã giảm giá.', 'info');
+        return;
+    }
+
+    if (window.ReveSession?.mode === 'INTEGRATED' && typeof window.apiQuoteOrder === 'function') {
+        const cart = typeof getCart === 'function' ? getCart() : [];
+        if (!cart.length) {
+            if (typeof showToast === 'function') showToast('Giỏ hàng đang trống.', 'info');
+            return;
+        }
+        try {
+            let branch = typeof window.getSelectedBranch === 'function' ? window.getSelectedBranch() : null;
+            if (!branch && typeof window.apiGetBranches === 'function') {
+                const branches = await window.apiGetBranches();
+                branch = Array.isArray(branches) ? branches[0] : null;
+                if (branch && typeof window.setSelectedBranch === 'function') window.setSelectedBranch(branch);
+            }
+            const items = cart.map(it => ({
+                productId: it.productId ? Number(it.productId) : undefined,
+                productSkuId: it.productSkuId ? Number(it.productSkuId) : undefined,
+                quantity: Number(it.quantity) || 1,
+                sugar: it.sugar || undefined,
+                ice: it.ice || undefined,
+                temp: it.temp || undefined,
+                note: it.note || undefined,
+                toppingIds: Array.isArray(it.toppings) ? it.toppings.map(t => t.id || t).filter(Boolean) : []
+            }));
+            const quote = await window.apiQuoteOrder({
+                branchId: branch ? Number(branch.id) : undefined,
+                channelCode: 'ONLINE_WEB',
+                fulfillmentType: 'DELIVERY',
+                voucherCode: code,
+                items
+            });
+            const voucherObj = {
+                code: quote.appliedVoucherCode || code,
+                type: 'fixed',
+                discountAmount: Number(quote.voucherDiscount || 0),
+                desc: 'Đã xác nhận từ máy chủ'
+            };
+            sessionStorage.setItem('reve_applied_voucher', JSON.stringify(voucherObj));
+            if (typeof showToast === 'function') showToast(`Đã áp dụng mã "${voucherObj.code}"!`, 'success');
+            renderCartPage();
+        } catch (err) {
+            sessionStorage.removeItem('reve_applied_voucher');
+            if (typeof showToast === 'function') showToast(err?.message || `Mã "${code}" không hợp lệ hoặc không đủ điều kiện.`, 'error');
+            renderCartPage();
+        }
         return;
     }
 

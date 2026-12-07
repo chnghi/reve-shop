@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="vi">
 
 <head>
@@ -9,12 +9,10 @@
     <link rel="icon" type="image/png" href="/assets/Reve_logo.png">
 
     <!-- Font chữ Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="/assets/vendor/fonts/fonts.css" rel="stylesheet">
 
     <!-- Bộ icon Font Awesome -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="/assets/vendor/fontawesome/css/all.min.css">
 
     <!-- Thư viện lịch Flatpickr CSS -->
     <link rel="stylesheet" href="/admin/vendor/flatpickr.min.css">
@@ -24,7 +22,7 @@
     <link rel="stylesheet" href="/admin/admin-access.css">
 
     <!-- Thư viện biểu đồ Chart.js -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="/assets/vendor/chartjs/chart.umd.min.js"></script>
 </head>
 
 <body>
@@ -5715,6 +5713,61 @@
                             <!-- Nạp động từ danh sách topping -->
                         </div>
                     </div>
+
+                    <!-- Quản lý biến thể SKU (FE-INT-03A.2B) -->
+                    <div id="prodSkuSection" style="display: none; margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--color-border, #E5DDD5);">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                            <h4 style="font-size: 13px; font-weight: 700; color: var(--color-text); margin: 0; display: flex; align-items: center; gap: 6px;">
+                                <i class="fa-solid fa-barcode"></i>
+                                <span>Biến thể SKU sản phẩm</span>
+                            </h4>
+                            <span id="prodSkuCountBadge" style="font-size: 11.5px; color: var(--color-text-muted);">0 SKU</span>
+                        </div>
+                        <div id="prodSkuEditorForm" style="display: grid; grid-template-columns: 1.2fr 1.1fr 1.2fr 0.7fr auto; gap: 8px; align-items: end; margin-bottom: 10px; background: #FAF7F4; padding: 10px; border-radius: 8px;">
+                            <input type="hidden" id="prodSkuEditId" value="">
+                            <div>
+                                <label class="form-label" style="font-size: 11px;">Mã SKU *</label>
+                                <input type="text" class="form-input" id="prodSkuCodeInput" placeholder="VD: SKU-TEST-M" style="height: 32px; font-size: 12px;">
+                            </div>
+                            <div>
+                                <label class="form-label" style="font-size: 11px;">Loại SKU *</label>
+                                <select class="filter-select" id="prodSkuTypeSelect" style="height: 32px; font-size: 12px; width: 100%;">
+                                    <option value="DRINK_SIZE">DRINK_SIZE</option>
+                                    <option value="PACKAGED_VARIANT">PACKAGED_VARIANT</option>
+                                    <option value="STANDARD">STANDARD</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="form-label" style="font-size: 11px;">Nhãn hiển thị *</label>
+                                <input type="text" class="form-input" id="prodSkuLabelInput" placeholder="VD: Size M" style="height: 32px; font-size: 12px;">
+                            </div>
+                            <div>
+                                <label class="form-label" style="font-size: 11px;">Size</label>
+                                <input type="text" class="form-input" id="prodSkuSizeInput" placeholder="M / L" style="height: 32px; font-size: 12px;">
+                            </div>
+                            <div style="display: flex; gap: 4px;">
+                                <button type="button" class="btn-primary" id="btnSaveProductSku" onclick="ReveAdminApp.saveProductSku()" style="height: 32px; padding: 0 10px; font-size: 12px; white-space: nowrap;">Thêm SKU</button>
+                                <button type="button" class="btn-secondary" id="btnResetProductSku" onclick="ReveAdminApp.resetProductSkuForm()" style="height: 32px; padding: 0 8px; font-size: 12px; display: none;">Hủy</button>
+                            </div>
+                        </div>
+                        <div class="table-responsive" style="max-height: 190px; overflow-y: auto; border: 1px solid #EFEAE4; border-radius: 8px;">
+                            <table class="admin-table" style="font-size: 12px;">
+                                <thead>
+                                    <tr>
+                                        <th>Mã SKU</th>
+                                        <th>Loại</th>
+                                        <th>Nhãn</th>
+                                        <th>Size</th>
+                                        <th>Trạng thái</th>
+                                        <th style="text-align: right;">Thao tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="prodSkuTableBody">
+                                    <tr><td colspan="6" style="text-align: center; color: #888;">Đang tải SKU...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="modal-footer">
@@ -8835,12 +8888,10 @@
                         <div class="form-group">
                             <label class="form-label">Chi nhánh làm việc (*):</label>
                             <select class="form-select" id="empFormBranch" required>
-                                <option value="1">HCM-01: Võ Văn Ngân (Thủ Đức)</option>
-                                <option value="2">HCM-02: Lê Thánh Tôn (Quận 1)</option>
-                                <option value="3">HCM-03: Phan Văn Trị (Gò Vấp)</option>
-                                <option value="4">HN-01: Xuân Thủy (Cầu Giấy)</option>
-                                <option value="5">DN-01: Bạch Đằng (Hải Châu)</option>
-                                <option value="6">HN-02: Tràng Tiền (Hoàn Kiếm)</option>
+                                <option value="HCM-01">HCM-01: Rêve Quận 1</option>
+                                <option value="HCM-02">HCM-02: Rêve Quận 3</option>
+                                <option value="HN-01">HN-01: Rêve Hoàn Kiếm</option>
+                                <option value="DN-01">DN-01: Rêve Hải Châu</option>
                                 <option value="hq">Hội Sở Chính (Headquarters)</option>
                             </select>
                         </div>

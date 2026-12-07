@@ -59,6 +59,7 @@ public class OrderInventoryService {
                 JOIN recipe_items ri ON ri.recipe_id = r.id
                 JOIN inventory_items ii ON ii.id = ri.inventory_item_id
                 WHERE r.target_type = 'SKU' AND r.product_sku_id = ? AND r.is_active = true
+                ORDER BY ri.inventory_item_id ASC
                 """,
                 qty, productSkuId
         );
@@ -74,6 +75,7 @@ public class OrderInventoryService {
                 JOIN recipe_items ri ON ri.recipe_id = r.id
                 JOIN inventory_items ii ON ii.id = ri.inventory_item_id
                 WHERE r.target_type = 'TOPPING' AND r.topping_id = ? AND r.is_active = true
+                ORDER BY ri.inventory_item_id ASC
                 """,
                 qty, toppingId
         );

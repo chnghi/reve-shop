@@ -6,7 +6,8 @@ const STORAGE_KEYS = {
     CUSTOMER_TOKEN: 'reve_customer_jwt',
     ORDERS: 'reve_orders',
     VOUCHERS: 'reve_applied_voucher',
-    ADDRESSES: 'reve_addresses'
+    ADDRESSES: 'reve_addresses',
+    SELECTED_BRANCH: 'reve_selected_branch_v1'
 };
 
 function getCustomerToken() {
@@ -36,14 +37,108 @@ async function apiGetCustomerProfile() {
 }
 
 async function apiGetCustomerOrders(page = 0, size = 20) {
-    return reveApiFetch(`/api/v1/account/orders?page=${page}&size=${size}`);
+    return reveApiFetch('/api/v1/account/orders', { query: { page, size } });
 }
 
-async function apiCreateOrder(orderPayload) {
+async function apiGetCustomerOrderDetail(idOrCode) {
+    return reveApiFetch(`/api/v1/account/orders/${encodeURIComponent(idOrCode)}`);
+}
+
+async function apiGetCustomerAddresses() {
+    return reveApiFetch('/api/v1/account/addresses');
+}
+
+async function apiCreateCustomerAddress(payload) {
+    return reveApiFetch('/api/v1/account/addresses', {
+        method: 'POST',
+        json: payload
+    });
+}
+
+async function apiGetBranches() {
+    return reveApiFetch('/api/v1/branches');
+}
+
+async function apiGetCategories() {
+    return reveApiFetch('/api/v1/categories');
+}
+
+function _cacheLiveProduct(p) {
+    if (!p || !p.id) return p;
+    if (typeof window !== 'undefined') {
+        if (!window.__REVE_LIVE_PRODUCTS_MAP) window.__REVE_LIVE_PRODUCTS_MAP = new Map();
+        const key = String(p.id);
+        const existing = window.__REVE_LIVE_PRODUCTS_MAP.get(key) || {};
+        const merged = { ...existing, ...p };
+        if (Array.isArray(merged.skus) && merged.skus.length > 0 && (!Array.isArray(merged.sizes) || !merged.sizes.length)) {
+            merged.sizes = merged.skus.map(s => ({
+                id: s.size_code || s.display_label || s.variant_label || String(s.id),
+                skuId: s.id,
+                skuCode: s.sku_code,
+                name: s.display_label || s.variant_label || s.size_code || 'Tiêu chuẩn',
+                price: Number(s.price ?? s.effective_price ?? s.selling_price ?? merged.price ?? merged.basePrice ?? 0)
+            }));
+        }
+        window.__REVE_LIVE_PRODUCTS_MAP.set(key, merged);
+        if (merged.slug) window.__REVE_LIVE_PRODUCTS_MAP.set('slug:' + String(merged.slug), merged);
+        return merged;
+    }
+    return p;
+}
+
+async function apiGetProducts(params = {}) {
+    const res = await reveApiFetch('/api/v1/products', { query: params });
+    const items = Array.isArray(res?.items) ? res.items : (Array.isArray(res) ? res : []);
+    items.forEach(_cacheLiveProduct);
+    return res;
+}
+
+async function apiGetProductDetail(id, branchId) {
+    const res = await reveApiFetch(`/api/v1/products/${encodeURIComponent(id)}`, {
+        query: branchId ? { branchId } : {}
+    });
+    return _cacheLiveProduct(res);
+}
+
+async function apiGetToppings(branchId) {
+    return reveApiFetch('/api/v1/toppings', {
+        query: branchId ? { branchId } : {}
+    });
+}
+
+async function apiQuoteOrder(quotePayload) {
+    return reveApiFetch('/api/v1/orders/quote', {
+        method: 'POST',
+        json: quotePayload
+    });
+}
+
+async function apiCreateOrder(orderPayload, idempotencyKey = null) {
+    const headers = idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {};
     return reveApiFetch('/api/v1/orders', {
         method: 'POST',
-        body: JSON.stringify(orderPayload)
+        headers,
+        json: orderPayload
     });
+}
+
+function getSelectedBranch() {
+    try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEYS.SELECTED_BRANCH) || 'null');
+    } catch (_) {
+        return null;
+    }
+}
+
+function setSelectedBranch(branch) {
+    try {
+        if (!branch) localStorage.removeItem(STORAGE_KEYS.SELECTED_BRANCH);
+        else localStorage.setItem(STORAGE_KEYS.SELECTED_BRANCH, JSON.stringify({
+            id: branch.id,
+            code: branch.code || '',
+            name: branch.name || ''
+        }));
+    } catch (_) {}
 }
 
 // Đọc giỏ hàng từ localStorage (tự lọc bỏ món không còn trong thực đơn)
@@ -470,5 +565,16 @@ if (typeof window !== 'undefined') {
     window.apiRegisterCustomer = apiRegisterCustomer;
     window.apiGetCustomerProfile = apiGetCustomerProfile;
     window.apiGetCustomerOrders = apiGetCustomerOrders;
+    window.apiGetCustomerOrderDetail = apiGetCustomerOrderDetail;
+    window.apiGetCustomerAddresses = apiGetCustomerAddresses;
+    window.apiCreateCustomerAddress = apiCreateCustomerAddress;
+    window.apiGetBranches = apiGetBranches;
+    window.apiGetCategories = apiGetCategories;
+    window.apiGetProducts = apiGetProducts;
+    window.apiGetProductDetail = apiGetProductDetail;
+    window.apiGetToppings = apiGetToppings;
+    window.apiQuoteOrder = apiQuoteOrder;
     window.apiCreateOrder = apiCreateOrder;
+    window.getSelectedBranch = getSelectedBranch;
+    window.setSelectedBranch = setSelectedBranch;
 }

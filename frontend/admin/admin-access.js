@@ -72,19 +72,25 @@
             if (!['GLOBAL', 'MARKET', 'BRANCH'].includes(type)) return [];
             if (type === 'MARKET' && (!market || isAll(market))) return [];
             if (type === 'BRANCH' && (!branch || isAll(branch))) return [];
-            return [{ id: role + ':' + type + ':' + market + ':' + branch, role, type,
+            return [{ id: role + ':' + type + ':' + market + ':' + branch,
+                roleScopeId: entry.id ?? entry.roleScopeId ?? null,
+                role, type,
                 market: type === 'GLOBAL' ? '' : market, branch: type === 'BRANCH' ? branch : '',
                 permissions: Array.isArray(entry.permissions) ? entry.permissions.map(p => typeof p === 'string' ? p : p.code) : [] }];
         });
     }
     function contextFor(account, matrix, selectedId) {
         const grants = grantsFor(account);
-        const active = grants.find(g => g.id === selectedId) || grants[0] || null;
+        const active = grants.find(g => g.id === selectedId || (account?.roleScopeId && g.roleScopeId === account.roleScopeId)) || grants[0] || null;
+        const explicitPerms = Array.isArray(account?.roleScopes || account?.user_role_scopes)
+            ? (account?.serverVerified === true && Array.isArray(account?.permissions) && account.permissions.length > 0
+                ? account.permissions.map(p => typeof p === 'string' ? p : p.code)
+                : (active?.permissions || []))
+            : (Array.isArray(account?.permissions) ? account.permissions.map(p => typeof p === 'string' ? p : p.code) : []);
         return { accountId: id(account?.id), username: account?.username || '', grants, active,
             serverVerified: account?.serverVerified === true,
             matrix: matrix && typeof matrix === 'object' ? matrix : {},
-            permissions: Array.isArray(account?.roleScopes || account?.user_role_scopes) ? (active?.permissions || []) :
-                Array.isArray(account?.permissions) ? account.permissions.map(p => typeof p === 'string' ? p : p.code) : [],
+            permissions: explicitPerms,
             valid: !!active };
     }
     function can(ctx, moduleKey, action = 'view') {

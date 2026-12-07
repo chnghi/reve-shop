@@ -15374,42 +15374,1626 @@
         });
     };
 
-    ReveAdminAPI.confirmOrderPayment = async function (orderId, note = '') {
-        return adminBackendFetch('/api/admin/orders/' + encodeURIComponent(orderId) + '/status', {
-            method: 'PATCH',
-            body: JSON.stringify({ status: 'CONFIRMED', paymentStatus: 'PAID', note })
+    ReveAdminAPI.confirmOrderPayment = async function (orderId, noteOrPayload = '') {
+        let amount = null;
+        let paymentMethod = 'BANK_TRANSFER';
+        let note = '';
+        if (noteOrPayload && typeof noteOrPayload === 'object') {
+            amount = noteOrPayload.amount ?? null;
+            paymentMethod = noteOrPayload.paymentMethod || paymentMethod;
+            note = noteOrPayload.note || '';
+        } else {
+            note = String(noteOrPayload || '');
+        }
+        if (amount === null || amount === undefined) {
+            const ord = await ReveAdminAPI.getOrderById(orderId);
+            amount = Number(ord.totalPayment || ord.total_amount || 0);
+            if (ord.paymentMethod) paymentMethod = ord.paymentMethod;
+        }
+        return adminBackendFetch('/api/admin/orders/' + encodeURIComponent(orderId) + '/payment', {
+            method: 'POST',
+            body: JSON.stringify({ amount, paymentMethod, note })
         });
     };
 
-    // Giữ nguyên getProducts, getCombos, getToppings bản đầy đủ (đúng tên trường camelCase và lọc/sắp xếp của admin.js)
-
-    // Giữ nguyên getBranches, getInventory, getEmployees bản đầy đủ (trả về phân trang + KPI đúng chuẩn admin.js)
-
-    // Giữ nguyên getCustomers, toggleCustomerLock, getPromotions, getFlashSales, getLoyaltyGifts bản đầy đủ (trả về { data, totalCount/total, KPIs } đúng chuẩn admin.js)
-
-    // getInventory giữ nguyên cấu trúc { data, total, KPIs } phục vụ admin.js
-
-    const _origGetSuppliers = ReveAdminAPI.getSuppliers.bind(ReveAdminAPI);
-    ReveAdminAPI.getSuppliers = async function (filters = {}) {
-        try {
-            const backendRows = await adminBackendFetch('/api/admin/suppliers');
-            if (Array.isArray(backendRows) && backendRows.length > 0) {
-                localStorage.setItem(STORAGE_KEYS.SUPPLIERS, JSON.stringify(backendRows));
-            }
-        } catch (err) {
-            if (err && /403|Không đủ quyền/i.test(String(err.message || ''))) {
-                throw err;
-            }
+    ReveAdminAPI.switchRole = async function (roleScopeId) {
+        if (!window.ReveAuth || typeof window.ReveAuth.switchAdminRole !== 'function') {
+            throw new Error('ACTIVE_GRANT_API_UNAVAILABLE');
         }
-        return _origGetSuppliers(filters);
+        const res = await window.ReveAuth.switchAdminRole(roleScopeId);
+        _integratedBranchesCache = null;
+        _integratedPricingItemsCache = [];
+        return res;
     };
 
-    // getEmployees giữ nguyên cấu trúc { data, total, KPIs } phục vụ admin.js
+    function isIntegratedMode() {
+        return typeof window === 'undefined' || !window.ReveSession || window.ReveSession.mode !== 'DEMO';
+    }
 
-    // Giữ nguyên getPnlReport, getOperatingExpenses, addOperatingExpense, getAuditLogsFiltered bản đầy đủ (trả về { data, total, actors, anchor_date } đúng chuẩn admin.js)
+    let _integratedBranchesCache = null;
+    let _integratedPricingItemsCache = [];
+    const _origGetBranches = ReveAdminAPI.getBranches ? ReveAdminAPI.getBranches.bind(ReveAdminAPI) : null;
+    const _origGetBranchesSync = ReveAdminAPI.getBranchesSync ? ReveAdminAPI.getBranchesSync.bind(ReveAdminAPI) : null;
+    const _origSaveBranch = ReveAdminAPI.saveBranch ? ReveAdminAPI.saveBranch.bind(ReveAdminAPI) : null;
+    const _origToggleBranchStatus = ReveAdminAPI.toggleBranchStatus ? ReveAdminAPI.toggleBranchStatus.bind(ReveAdminAPI) : null;
 
-    ReveAdminAPI.getAdminUsers = async function () {
-        return adminBackendFetch('/api/admin/users');
+    ReveAdminAPI.getBranchesSync = function () {
+        if (isIntegratedMode()) return Array.isArray(_integratedBranchesCache) ? _integratedBranchesCache : [];
+        return _origGetBranchesSync ? _origGetBranchesSync() : [];
+    };
+
+    ReveAdminAPI.getBranches = async function (filters = {}) {
+        if (!isIntegratedMode() && _origGetBranches) return _origGetBranches(filters);
+        const rows = await adminBackendFetch('/api/admin/branches' + _qs({
+            marketCode: filters.market && filters.market !== 'all' ? filters.market : undefined
+        }));
+        const all = (Array.isArray(rows) ? rows : []).map(b => ({
+            id: b.id,
+            code: b.code,
+            name: b.name,
+            marketId: b.market_id,
+            marketCode: b.market_code,
+            marketName: b.market_name,
+            phone: b.phone || '',
+            streetAddress: b.street_address || '',
+            address: b.street_address || '',
+            status: b.status || 'ACTIVE'
+        }));
+        _integratedBranchesCache = all;
+        let filtered = all;
+        if (filters.status && filters.status !== 'all') {
+            const st = String(filters.status).toUpperCase();
+            filtered = filtered.filter(b => String(b.status).toUpperCase() === st);
+        }
+        if (filters.search) {
+            const q = String(filters.search).toLowerCase();
+            filtered = filtered.filter(b => (b.name || '').toLowerCase().includes(q) || (b.code || '').toLowerCase().includes(q));
+        }
+        const page = Math.max(1, Number(filters.page || 1));
+        const limit = Math.max(1, Number(filters.limit || 20));
+        const start = (page - 1) * limit;
+        const marketSet = new Set(all.map(b => b.marketCode).filter(Boolean));
+        return {
+            branches: filtered.slice(start, start + limit),
+            total: filtered.length,
+            page,
+            limit,
+            totalPages: Math.max(1, Math.ceil(filtered.length / limit)),
+            kpis: {
+                total: all.length,
+                active: all.filter(b => b.status === 'ACTIVE').length,
+                markets: marketSet.size,
+                totalStaff: 0
+            }
+        };
+    };
+
+    ReveAdminAPI.saveBranch = async function (payload) {
+        if (!isIntegratedMode() && _origSaveBranch) return _origSaveBranch(payload);
+        if (payload && payload.id) {
+            return adminBackendFetch('/api/admin/branches/' + encodeURIComponent(payload.id), {
+                method: 'PUT',
+                body: JSON.stringify({
+                    name: payload.name,
+                    phone: payload.phone,
+                    streetAddress: payload.streetAddress || payload.address
+                })
+            });
+        }
+        return adminBackendFetch('/api/admin/branches', {
+            method: 'POST',
+            body: JSON.stringify({
+                marketId: Number(payload.marketId),
+                code: payload.code,
+                name: payload.name,
+                phone: payload.phone,
+                streetAddress: payload.streetAddress || payload.address || ''
+            })
+        });
+    };
+
+    ReveAdminAPI.toggleBranchStatus = async function (id, nextStatus) {
+        if (!isIntegratedMode() && _origToggleBranchStatus) return _origToggleBranchStatus(id, nextStatus);
+        return adminBackendFetch('/api/admin/branches/' + encodeURIComponent(id) + '/status', {
+            method: 'PATCH',
+            body: JSON.stringify(nextStatus ? { status: nextStatus } : {})
+        });
+    };
+
+    // Catalog: Categories, Products, Toppings, Combos
+    const _origGetCategories = ReveAdminAPI.getCategories ? ReveAdminAPI.getCategories.bind(ReveAdminAPI) : null;
+    const _origSaveCategory = ReveAdminAPI.saveCategory ? ReveAdminAPI.saveCategory.bind(ReveAdminAPI) : null;
+    const _origToggleCategoryStatus = ReveAdminAPI.toggleCategoryStatus ? ReveAdminAPI.toggleCategoryStatus.bind(ReveAdminAPI) : null;
+
+    ReveAdminAPI.getCategories = async function (filters = {}) {
+        if (!isIntegratedMode() && _origGetCategories) return _origGetCategories(filters);
+        const rows = await adminBackendFetch('/api/admin/categories');
+        let list = (Array.isArray(rows) ? rows : []).map(c => ({
+            id: c.id,
+            slug: c.slug,
+            name: c.name,
+            defaultUnit: c.default_unit || 'Ly',
+            displayOrder: Number(c.display_order || 0),
+            isActive: c.is_active !== false,
+            status: c.is_active === false ? 'INACTIVE' : 'ACTIVE'
+        }));
+        if (filters.status && filters.status !== 'all') {
+            const st = String(filters.status).toUpperCase();
+            list = list.filter(c => c.status === st);
+        }
+        if (filters.search) {
+            const q = String(filters.search).toLowerCase();
+            list = list.filter(c => (c.name || '').toLowerCase().includes(q) || (c.slug || '').toLowerCase().includes(q));
+        }
+        return list;
+    };
+
+    ReveAdminAPI.saveCategory = async function (payload) {
+        if (!isIntegratedMode() && _origSaveCategory) return _origSaveCategory(payload);
+        if (payload && payload.id && !String(payload.id).startsWith('new')) {
+            return adminBackendFetch('/api/admin/categories/' + encodeURIComponent(payload.id), {
+                method: 'PUT',
+                body: JSON.stringify({
+                    name: payload.name,
+                    defaultUnit: payload.defaultUnit,
+                    displayOrder: payload.displayOrder !== undefined ? Number(payload.displayOrder) : undefined,
+                    isActive: payload.status ? payload.status === 'ACTIVE' : payload.isActive
+                })
+            });
+        }
+        return adminBackendFetch('/api/admin/categories', {
+            method: 'POST',
+            body: JSON.stringify({
+                slug: payload.slug || String(payload.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+                name: payload.name,
+                defaultUnit: payload.defaultUnit || 'Ly',
+                displayOrder: Number(payload.displayOrder || 0)
+            })
+        });
+    };
+
+    ReveAdminAPI.toggleCategoryStatus = async function (id, nextStatus) {
+        if (!isIntegratedMode() && _origToggleCategoryStatus) return _origToggleCategoryStatus(id, nextStatus);
+        return adminBackendFetch('/api/admin/categories/' + encodeURIComponent(id), {
+            method: 'PUT',
+            body: JSON.stringify({ isActive: nextStatus ? nextStatus === 'ACTIVE' : false })
+        });
+    };
+
+    const _origGetCategoryById = ReveAdminAPI.getCategoryById ? ReveAdminAPI.getCategoryById.bind(ReveAdminAPI) : null;
+    ReveAdminAPI.getCategoryById = async function (id) {
+        if (!isIntegratedMode() && _origGetCategoryById) return _origGetCategoryById(id);
+        const list = await ReveAdminAPI.getCategories({});
+        return list.find(c => String(c.id) === String(id) || String(c.slug) === String(id)) || null;
+    };
+
+    const _origGetProducts = ReveAdminAPI.getProducts ? ReveAdminAPI.getProducts.bind(ReveAdminAPI) : null;
+    const _origSaveProduct = ReveAdminAPI.saveProduct ? ReveAdminAPI.saveProduct.bind(ReveAdminAPI) : null;
+    const _origToggleProductStatus = ReveAdminAPI.toggleProductStatus ? ReveAdminAPI.toggleProductStatus.bind(ReveAdminAPI) : null;
+
+    ReveAdminAPI.getProducts = async function (filters = {}) {
+        if (!isIntegratedMode() && _origGetProducts) return _origGetProducts(filters);
+        const pageData = await adminBackendFetch('/api/admin/products' + _qs({
+            category: filters.category && filters.category !== 'all' ? filters.category : undefined,
+            status: filters.status && filters.status !== 'all' ? filters.status : undefined,
+            q: filters.search || filters.q,
+            page: filters.page ? Math.max(0, Number(filters.page) - 1) : 0,
+            size: filters.pageSize || filters.size || 100
+        }));
+        const items = Array.isArray(pageData?.items) ? pageData.items : (Array.isArray(pageData) ? pageData : []);
+        return items.map(p => ({
+            id: p.id,
+            productCode: p.product_code,
+            name: p.name,
+            slug: p.slug,
+            category: p.category_id,
+            categoryId: p.category_id,
+            categoryName: p.category_name || '',
+            image: p.image || '/assets/Reve_logo.png',
+            description: p.description || '',
+            status: p.status || 'ACTIVE',
+            skuCount: Number(p.sku_count || 0)
+        }));
+    };
+
+    ReveAdminAPI.saveProduct = async function (payload) {
+        if (!isIntegratedMode() && _origSaveProduct) return _origSaveProduct(payload);
+        if (payload && payload.id) {
+            return adminBackendFetch('/api/admin/products/' + encodeURIComponent(payload.id), {
+                method: 'PUT',
+                body: JSON.stringify({
+                    name: payload.name,
+                    description: payload.description,
+                    status: payload.status
+                })
+            });
+        }
+        return adminBackendFetch('/api/admin/products', {
+            method: 'POST',
+            body: JSON.stringify({
+                productCode: payload.productCode || ('PRD-' + Date.now()),
+                name: payload.name,
+                slug: payload.slug || (String(payload.name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Date.now().toString(36)),
+                categoryId: payload.categoryId || payload.category || 'ca-phe',
+                baseUnit: payload.baseUnit || 'ly',
+                image: payload.image || null,
+                description: payload.description || ''
+            })
+        });
+    };
+
+    ReveAdminAPI.getProductById = async function (id) {
+        if (!isIntegratedMode()) return null;
+        const res = await ReveAdminAPI.getProducts({ page: 1, pageSize: 200 });
+        const list = Array.isArray(res) ? res : (res?.data || []);
+        return list.find(p => String(p.id) === String(id)) || null;
+    };
+
+    ReveAdminAPI.getProductSkus = async function (productId) {
+        return adminBackendFetch('/api/admin/products/' + encodeURIComponent(productId) + '/skus');
+    };
+
+    ReveAdminAPI.createProductSku = async function (productId, payload) {
+        return adminBackendFetch('/api/admin/products/' + encodeURIComponent(productId) + '/skus', {
+            method: 'POST',
+            body: JSON.stringify(payload)
+        });
+    };
+
+    ReveAdminAPI.updateProductSku = async function (skuId, payload) {
+        return adminBackendFetch('/api/admin/skus/' + encodeURIComponent(skuId), {
+            method: 'PUT',
+            body: JSON.stringify(payload)
+        });
+    };
+
+    ReveAdminAPI.toggleProductStatus = async function (id, nextStatus) {
+        if (!isIntegratedMode() && _origToggleProductStatus) return _origToggleProductStatus(id, nextStatus);
+        return adminBackendFetch('/api/admin/products/' + encodeURIComponent(id), {
+            method: 'PUT',
+            body: JSON.stringify({ status: nextStatus || 'INACTIVE' })
+        });
+    };
+
+    const _origGetToppings = ReveAdminAPI.getToppings ? ReveAdminAPI.getToppings.bind(ReveAdminAPI) : null;
+    const _origSaveTopping = ReveAdminAPI.saveTopping ? ReveAdminAPI.saveTopping.bind(ReveAdminAPI) : null;
+    const _origToggleToppingStatus = ReveAdminAPI.toggleToppingStatus ? ReveAdminAPI.toggleToppingStatus.bind(ReveAdminAPI) : null;
+
+    ReveAdminAPI.getToppings = async function (filters = {}) {
+        if (!isIntegratedMode() && _origGetToppings) return _origGetToppings(filters);
+        const rows = await adminBackendFetch('/api/admin/toppings');
+        let list = (Array.isArray(rows) ? rows : []).map(t => ({
+            id: t.id,
+            name: t.name,
+            image: t.image || '/assets/Reve_logo.png',
+            isActive: t.is_active !== false,
+            status: t.is_active === false ? 'INACTIVE' : 'ACTIVE'
+        }));
+        if (filters.status && filters.status !== 'all') {
+            const st = String(filters.status).toUpperCase();
+            list = list.filter(t => t.status === st);
+        }
+        if (filters.search) {
+            const q = String(filters.search).toLowerCase();
+            list = list.filter(t => (t.name || '').toLowerCase().includes(q) || String(t.id).toLowerCase().includes(q));
+        }
+        return list;
+    };
+
+    ReveAdminAPI.saveTopping = async function (payload) {
+        if (!isIntegratedMode() && _origSaveTopping) return _origSaveTopping(payload);
+        if (payload && payload.isEdit && payload.id) {
+            return adminBackendFetch('/api/admin/toppings/' + encodeURIComponent(payload.id), {
+                method: 'PUT',
+                body: JSON.stringify({
+                    name: payload.name,
+                    image: payload.image,
+                    isActive: payload.status ? payload.status === 'ACTIVE' : payload.isActive
+                })
+            });
+        }
+        return adminBackendFetch('/api/admin/toppings', {
+            method: 'POST',
+            body: JSON.stringify({
+                id: payload.id || ('TP-' + Date.now()),
+                name: payload.name,
+                image: payload.image || null
+            })
+        });
+    };
+
+    ReveAdminAPI.toggleToppingStatus = async function (id, nextStatus) {
+        if (!isIntegratedMode() && _origToggleToppingStatus) return _origToggleToppingStatus(id, nextStatus);
+        return adminBackendFetch('/api/admin/toppings/' + encodeURIComponent(id), {
+            method: 'PUT',
+            body: JSON.stringify({ isActive: nextStatus ? nextStatus === 'ACTIVE' : false })
+        });
+    };
+
+    const _origGetCombos = ReveAdminAPI.getCombos ? ReveAdminAPI.getCombos.bind(ReveAdminAPI) : null;
+    const _origSaveCombo = ReveAdminAPI.saveCombo ? ReveAdminAPI.saveCombo.bind(ReveAdminAPI) : null;
+    const _origToggleComboStatus = ReveAdminAPI.toggleComboStatus ? ReveAdminAPI.toggleComboStatus.bind(ReveAdminAPI) : null;
+
+    ReveAdminAPI.getCombos = async function (filters = {}) {
+        if (!isIntegratedMode() && _origGetCombos) return _origGetCombos(filters);
+        const rows = await adminBackendFetch('/api/admin/combos');
+        const all = (Array.isArray(rows) ? rows : []).map(c => ({
+            id: c.id,
+            code: c.code,
+            nameVi: c.name_vi,
+            nameEn: c.name_en || '',
+            descVi: c.desc_vi || '',
+            defaultComboPrice: Number(c.default_combo_price || 0),
+            referenceRetailPrice: Number(c.reference_retail_price || 0),
+            isActive: c.is_active !== false,
+            isFeatured: Boolean(c.is_featured),
+            status: c.is_active === false ? 'INACTIVE' : 'ACTIVE'
+        }));
+        let filtered = all;
+        if (filters.status && filters.status !== 'all') {
+            const st = String(filters.status).toUpperCase();
+            filtered = filtered.filter(c => c.status === st);
+        }
+        if (filters.search) {
+            const q = String(filters.search).toLowerCase();
+            filtered = filtered.filter(c => (c.nameVi || '').toLowerCase().includes(q) || (c.code || '').toLowerCase().includes(q));
+        }
+        const page = Math.max(1, Number(filters.page || 1));
+        const limit = Math.max(1, Number(filters.limit || 10));
+        const start = (page - 1) * limit;
+        return {
+            combos: filtered.slice(start, start + limit),
+            allFiltered: filtered,
+            total: filtered.length,
+            page,
+            limit,
+            totalPages: Math.max(1, Math.ceil(filtered.length / limit)),
+            stats: {
+                totalCount: all.length,
+                activeCount: all.filter(c => c.isActive).length,
+                inactiveCount: all.filter(c => !c.isActive).length,
+                featuredCount: all.filter(c => c.isFeatured).length
+            }
+        };
+    };
+
+    ReveAdminAPI.saveCombo = async function (payload) {
+        if (!isIntegratedMode() && _origSaveCombo) return _origSaveCombo(payload);
+        if (payload && payload.id) {
+            return adminBackendFetch('/api/admin/combos/' + encodeURIComponent(payload.id), {
+                method: 'PUT',
+                body: JSON.stringify({
+                    nameVi: payload.nameVi,
+                    descVi: payload.descVi,
+                    defaultComboPrice: payload.defaultComboPrice,
+                    isActive: payload.isActive
+                })
+            });
+        }
+        return adminBackendFetch('/api/admin/combos', {
+            method: 'POST',
+            body: JSON.stringify({
+                code: payload.code,
+                nameVi: payload.nameVi,
+                nameEn: payload.nameEn,
+                descVi: payload.descVi,
+                defaultComboPrice: payload.defaultComboPrice,
+                referenceRetailPrice: payload.referenceRetailPrice,
+                isFeatured: Boolean(payload.isFeatured)
+            })
+        });
+    };
+
+    ReveAdminAPI.toggleComboStatus = async function (id) {
+        if (!isIntegratedMode() && _origToggleComboStatus) return _origToggleComboStatus(id);
+        return adminBackendFetch('/api/admin/combos/' + encodeURIComponent(id) + '/status', { method: 'PATCH' });
+    };
+
+    // Pricebooks
+    ReveAdminAPI.getPriceBooks = async function (filters = {}) {
+        return adminBackendFetch('/api/admin/pricing/books' + _qs({
+            market: filters.market && filters.market !== 'all' ? filters.market : undefined
+        }));
+    };
+
+    const _origEnsurePricingLoaded = ReveAdminAPI.ensurePricingLoaded ? ReveAdminAPI.ensurePricingLoaded.bind(ReveAdminAPI) : null;
+    const _origGetPricingItems = ReveAdminAPI.getPricingItems ? ReveAdminAPI.getPricingItems.bind(ReveAdminAPI) : null;
+    const _origGetPricingComparison = ReveAdminAPI.getPricingComparison ? ReveAdminAPI.getPricingComparison.bind(ReveAdminAPI) : null;
+    const _origGetPricingHistory = ReveAdminAPI.getPricingHistory ? ReveAdminAPI.getPricingHistory.bind(ReveAdminAPI) : null;
+    const _origSavePriceAdjustment = ReveAdminAPI.savePriceAdjustment ? ReveAdminAPI.savePriceAdjustment.bind(ReveAdminAPI) : null;
+
+    ReveAdminAPI.ensurePricingLoaded = async function () {
+        if (!isIntegratedMode() && _origEnsurePricingLoaded) return _origEnsurePricingLoaded();
+        const [itemsRes, books] = await Promise.all([
+            ReveAdminAPI.getPricingItems({ page: 1, pageSize: 200 }),
+            ReveAdminAPI.getPriceBooks({})
+        ]);
+        return {
+            items: Array.isArray(itemsRes?.data) ? itemsRes.data : [],
+            price_books: Array.isArray(books) ? books : []
+        };
+    };
+
+    ReveAdminAPI.getPricingItems = async function (filters = {}) {
+        if (!isIntegratedMode() && _origGetPricingItems) return _origGetPricingItems(filters);
+        const page = Math.max(1, Number(filters.page || 1));
+        const pageSize = Math.max(1, Number(filters.pageSize || filters.size || 50));
+        const pageData = await adminBackendFetch('/api/admin/pricing/items' + _qs({
+            market: filters.market && filters.market !== 'ALL' && filters.market !== 'all' ? filters.market : undefined,
+            branch: filters.branch && filters.branch !== 'ALL' && filters.branch !== 'all' ? filters.branch : undefined,
+            priceBookId: filters.priceBookId,
+            itemType: filters.itemType && filters.itemType !== 'ALL' ? filters.itemType : undefined,
+            category: filters.category && filters.category !== 'ALL' && filters.category !== 'all' ? filters.category : undefined,
+            q: filters.search || filters.q,
+            page: page - 1,
+            size: pageSize
+        }));
+        const raw = Array.isArray(pageData?.items) ? pageData.items : (Array.isArray(pageData) ? pageData : []);
+        const total = Number(pageData?.total !== undefined ? pageData.total : raw.length);
+        const data = raw.map(r => {
+            const sell = Number(r.selling_price || 0);
+            const mkt = String(r.market_code || '').toUpperCase();
+            return {
+                id: r.id,
+                priceBookItemId: r.price_book_item_id || r.id,
+                price_book_id: r.price_book_id,
+                resolved_book: r.price_book_code || '',
+                price_book_name: r.price_book_name || '',
+                item_type: r.item_type || 'SKU',
+                product_sku_id: r.product_sku_id,
+                sku_code: r.sku_code || r.topping_id || String(r.combo_id || r.id),
+                item_name: r.item_name || r.display_label || '',
+                display_label: r.display_label || '',
+                size: r.size_code || 'M',
+                category: r.category_id || '',
+                category_id: r.category_id || '',
+                display_scope: r.branch_code || r.market_code || r.scope_type || 'GLOBAL_BASE',
+                market_code: r.market_code || '',
+                branch_code: r.branch_code || '',
+                channel_code: r.channel_code || 'ALL',
+                display_price: sell,
+                selling_price: sell,
+                hcm_pos: (!mkt || mkt === 'HCM') ? sell : 0,
+                hcm_web: (!mkt || mkt === 'HCM') ? sell : 0,
+                hn_pos: mkt === 'HN' ? sell : sell,
+                hn_web: mkt === 'HN' ? sell : sell,
+                dn_pos: mkt === 'DN' ? sell : sell,
+                tax_rate: Number(r.default_tax_rate || 0.08),
+                resolved_tax_rate: Number(r.default_tax_rate || 0.08),
+                cogs: 0,
+                display_cogs: 0,
+                margin_pct: null,
+                is_below_cost: false,
+                missing_cogs: true,
+                status: r.price_book_active === false ? 'INACTIVE' : 'ACTIVE'
+            };
+        });
+        _integratedPricingItemsCache = data;
+        return {
+            data,
+            total,
+            page,
+            pageSize,
+            totalPages: Math.max(1, Math.ceil(total / pageSize)),
+            kpis: {
+                activeSkus: data.filter(m => m.display_price > 0).length,
+                skuCount: data.filter(m => m.item_type === 'SKU').length,
+                toppingCount: data.filter(m => m.item_type === 'TOPPING').length,
+                comboCount: data.filter(m => m.item_type === 'COMBO').length,
+                upcomingCount: 0,
+                missingCount: data.filter(m => m.display_price <= 0).length,
+                belowCostCount: 0,
+                missingCogsCount: 0
+            }
+        };
+    };
+
+    ReveAdminAPI.getPricingComparison = async function (filters = {}) {
+        if (!isIntegratedMode() && _origGetPricingComparison) return _origGetPricingComparison(filters);
+        const [books, itemsRes] = await Promise.all([
+            ReveAdminAPI.getPriceBooks(filters),
+            _integratedPricingItemsCache.length > 0
+                ? Promise.resolve({ data: _integratedPricingItemsCache })
+                : ReveAdminAPI.getPricingItems({ page: 1, pageSize: 200 })
+        ]);
+        let list = Array.isArray(itemsRes?.data) ? itemsRes.data.slice() : _integratedPricingItemsCache.slice();
+        if (filters.category && filters.category !== 'ALL' && filters.category !== 'all') {
+            list = list.filter(m => String(m.category_id || '') === String(filters.category));
+        }
+        if (filters.search) {
+            const q = String(filters.search).toLowerCase();
+            list = list.filter(m =>
+                String(m.sku_code || '').toLowerCase().includes(q) ||
+                String(m.item_name || '').toLowerCase().includes(q)
+            );
+        }
+        const data = list.map(m => Object.assign({}, m, { diff: 0, diff_pct: 0 }));
+        return { data, books: Array.isArray(books) ? books : [], items: data };
+    };
+
+    ReveAdminAPI.getPricingHistory = async function (filters = {}) {
+        if (!isIntegratedMode() && _origGetPricingHistory) return _origGetPricingHistory(filters);
+        return { data: [], total: 0, page: 1, pageSize: 20 };
+    };
+
+    ReveAdminAPI.savePriceAdjustment = async function (payload) {
+        if (!isIntegratedMode() && _origSavePriceAdjustment) return _origSavePriceAdjustment(payload);
+        const sellingPrice = Number(payload.sellingPrice !== undefined ? payload.sellingPrice : payload.newPrice);
+        let itemId = payload.priceBookItemId ? Number(payload.priceBookItemId) : null;
+        let matched = null;
+        if (!itemId && payload.skuCode) {
+            matched = _integratedPricingItemsCache.find(x =>
+                String(x.sku_code) === String(payload.skuCode) &&
+                (!payload.market || payload.market === 'ALL' || !x.market_code || x.market_code === payload.market)
+            ) || _integratedPricingItemsCache.find(x => String(x.sku_code) === String(payload.skuCode));
+            if (matched) itemId = Number(matched.priceBookItemId);
+        }
+        const body = itemId
+            ? { priceBookItemId: itemId, sellingPrice }
+            : { priceBookId: Number(payload.priceBookId), productSkuId: Number(payload.productSkuId), sellingPrice };
+        const res = await adminBackendFetch('/api/admin/pricing/adjust', {
+            method: 'PUT',
+            body: JSON.stringify(body)
+        });
+        return Object.assign({}, res, {
+            scheduled: false,
+            item: { item_name: matched?.item_name || payload.skuCode || ('#' + (res.priceBookItemId || '')) }
+        });
+    };
+
+    // Customers & Loyalty (preserving server-side PII masking)
+    const _origGetCustomers = ReveAdminAPI.getCustomers ? ReveAdminAPI.getCustomers.bind(ReveAdminAPI) : null;
+    const _origToggleCustomerLock = ReveAdminAPI.toggleCustomerLock ? ReveAdminAPI.toggleCustomerLock.bind(ReveAdminAPI) : null;
+
+    ReveAdminAPI.getCustomers = async function (filters = {}) {
+        if (!isIntegratedMode() && _origGetCustomers) return _origGetCustomers(filters);
+        const page = Math.max(1, Number(filters.page || 1));
+        const pageSize = Math.max(1, Number(filters.pageSize || filters.size || 20));
+        const pageData = await adminBackendFetch('/api/admin/customers' + _qs({
+            q: filters.search || filters.q,
+            status: filters.status && filters.status !== 'all' ? filters.status : undefined,
+            marketCode: filters.marketCode && filters.marketCode !== 'all' ? filters.marketCode : undefined,
+            page: page - 1,
+            size: pageSize
+        }));
+        const items = Array.isArray(pageData?.items) ? pageData.items : (Array.isArray(pageData) ? pageData : []);
+        const totalCount = Number(pageData?.total !== undefined ? pageData.total : items.length);
+        const data = items.map(c => ({
+            id: c.id,
+            customerCode: c.customer_code,
+            fullName: c.full_name,
+            name: c.full_name,
+            phone: c.phone || '',
+            email: c.email || '',
+            primaryMarketCode: c.primary_market_code || '',
+            points: Number(c.current_points || 0),
+            currentPoints: Number(c.current_points || 0),
+            status: c.status || 'ACTIVE',
+            createdAt: c.created_at
+        }));
+        return {
+            data,
+            totalCount,
+            page,
+            pageSize,
+            totalPages: Math.max(1, Math.ceil(totalCount / pageSize))
+        };
+    };
+
+    ReveAdminAPI.getCustomerById = async function (id) {
+        return adminBackendFetch('/api/admin/customers/' + encodeURIComponent(id));
+    };
+
+    ReveAdminAPI.getCustomerPoints = async function (id, page = 0, size = 20) {
+        return adminBackendFetch('/api/admin/customers/' + encodeURIComponent(id) + '/points' + _qs({ page, size }));
+    };
+
+    ReveAdminAPI.toggleCustomerLock = async function (id, reason = '') {
+        if (!isIntegratedMode() && _origToggleCustomerLock) return _origToggleCustomerLock(id, reason);
+        return adminBackendFetch('/api/admin/customers/' + encodeURIComponent(id) + '/lock', {
+            method: 'PATCH',
+            body: JSON.stringify({ reason: reason || '' })
+        });
+    };
+
+    // Promotions, Vouchers, Flash Sales, Loyalty Gifts
+    function normalizeVoucherDiscountType(raw) {
+        const t = String(raw || 'FIXED').trim().toUpperCase();
+        if (t === 'PERCENTAGE' || t === 'PERCENT') return 'PERCENT';
+        if (t === 'FREESHIP' || t === 'SHIPPING') return 'FREESHIP';
+        return 'FIXED';
+    }
+
+    const _origGetPromotions = ReveAdminAPI.getPromotions ? ReveAdminAPI.getPromotions.bind(ReveAdminAPI) : null;
+    const _origSavePromotion = ReveAdminAPI.savePromotion ? ReveAdminAPI.savePromotion.bind(ReveAdminAPI) : null;
+    const _origTogglePromotionStatus = ReveAdminAPI.togglePromotionStatus ? ReveAdminAPI.togglePromotionStatus.bind(ReveAdminAPI) : null;
+
+    ReveAdminAPI.getVouchers = async function (filters = {}) {
+        const rows = await adminBackendFetch('/api/admin/vouchers');
+        let list = (Array.isArray(rows) ? rows : []).map(v => ({
+            id: v.code,
+            code: v.code,
+            name: v.name,
+            discountType: v.discount_type,
+            discountValue: Number(v.discount_value || 0),
+            minOrderValue: Number(v.min_order_value || 0),
+            maxDiscount: v.max_discount != null ? Number(v.max_discount) : null,
+            usageLimit: Number(v.usage_limit || 0),
+            usedCount: Number(v.used_count || 0),
+            scopeMode: v.scope_mode || 'ALL',
+            isActive: v.is_active !== false,
+            status: v.is_active === false ? 'INACTIVE' : 'ACTIVE',
+            startDate: v.start_date,
+            endDate: v.end_date
+        }));
+        if (filters.status && filters.status !== 'all') {
+            const st = String(filters.status).toUpperCase();
+            list = list.filter(v => v.status === st);
+        }
+        if (filters.search) {
+            const q = String(filters.search).toLowerCase();
+            list = list.filter(v => (v.code || '').toLowerCase().includes(q) || (v.name || '').toLowerCase().includes(q));
+        }
+        return list;
+    };
+
+    ReveAdminAPI.getPromotions = async function (filters = {}) {
+        if (!isIntegratedMode() && _origGetPromotions) return _origGetPromotions(filters);
+        const list = await ReveAdminAPI.getVouchers(filters);
+        const page = Math.max(1, Number(filters.page || 1));
+        const pageSize = Math.max(1, Number(filters.pageSize || 10));
+        const start = (page - 1) * pageSize;
+        return {
+            data: list.slice(start, start + pageSize),
+            totalCount: list.length,
+            page,
+            pageSize,
+            totalPages: Math.max(1, Math.ceil(list.length / pageSize))
+        };
+    };
+
+    ReveAdminAPI.savePromotion = async function (payload) {
+        if (!isIntegratedMode() && _origSavePromotion) return _origSavePromotion(payload);
+        if (payload && payload.isEdit && payload.code) {
+            return adminBackendFetch('/api/admin/vouchers/' + encodeURIComponent(payload.code), {
+                method: 'PUT',
+                body: JSON.stringify({
+                    name: payload.name,
+                    usageLimit: payload.usageLimit !== undefined ? Number(payload.usageLimit) : undefined,
+                    isActive: payload.status ? payload.status === 'ACTIVE' : payload.isActive
+                })
+            });
+        }
+        return adminBackendFetch('/api/admin/vouchers', {
+            method: 'POST',
+            body: JSON.stringify({
+                code: payload.code,
+                name: payload.name,
+                discountType: normalizeVoucherDiscountType(payload.discountType),
+                discountValue: Number(payload.discountValue || 0),
+                minOrderValue: Number(payload.minOrderValue || 0),
+                maxDiscount: payload.maxDiscount != null && payload.maxDiscount !== '' ? Number(payload.maxDiscount) : null,
+                usageLimit: Number(payload.usageLimit || 100),
+                isNewCustomerOnly: Boolean(payload.isNewCustomerOnly),
+                startDate: payload.startDate || new Date().toISOString(),
+                endDate: payload.endDate || new Date(Date.now() + 30 * 86400000).toISOString()
+            })
+        });
+    };
+    ReveAdminAPI.saveVoucher = ReveAdminAPI.savePromotion;
+
+    ReveAdminAPI.togglePromotionStatus = async function (code) {
+        if (!isIntegratedMode() && _origTogglePromotionStatus) return _origTogglePromotionStatus(code);
+        return adminBackendFetch('/api/admin/vouchers/' + encodeURIComponent(code) + '/status', { method: 'PATCH' });
+    };
+    ReveAdminAPI.toggleVoucherStatus = ReveAdminAPI.togglePromotionStatus;
+
+    const _origGetFlashSales = ReveAdminAPI.getFlashSales ? ReveAdminAPI.getFlashSales.bind(ReveAdminAPI) : null;
+    const _origSaveFlashSale = ReveAdminAPI.saveFlashSale ? ReveAdminAPI.saveFlashSale.bind(ReveAdminAPI) : null;
+    const _origToggleFlashSaleStatus = ReveAdminAPI.toggleFlashSaleStatus ? ReveAdminAPI.toggleFlashSaleStatus.bind(ReveAdminAPI) : null;
+
+    ReveAdminAPI.getFlashSales = async function (filters = {}) {
+        if (!isIntegratedMode() && _origGetFlashSales) return _origGetFlashSales(filters);
+        const rows = await adminBackendFetch('/api/admin/flash-sales');
+        return Array.isArray(rows) ? rows : [];
+    };
+
+    ReveAdminAPI.saveFlashSale = async function (payload) {
+        if (!isIntegratedMode() && _origSaveFlashSale) return _origSaveFlashSale(payload);
+        return adminBackendFetch('/api/admin/flash-sales', {
+            method: 'POST',
+            body: JSON.stringify(payload)
+        });
+    };
+
+    ReveAdminAPI.toggleFlashSaleStatus = async function (id) {
+        if (!isIntegratedMode() && _origToggleFlashSaleStatus) return _origToggleFlashSaleStatus(id);
+        return adminBackendFetch('/api/admin/flash-sales/' + encodeURIComponent(id) + '/status', { method: 'PATCH' });
+    };
+
+    const _origGetLoyaltyGifts = ReveAdminAPI.getLoyaltyGifts ? ReveAdminAPI.getLoyaltyGifts.bind(ReveAdminAPI) : null;
+    const _origSaveLoyaltyGift = ReveAdminAPI.saveLoyaltyGift ? ReveAdminAPI.saveLoyaltyGift.bind(ReveAdminAPI) : null;
+
+    ReveAdminAPI.getLoyaltyGifts = async function () {
+        if (!isIntegratedMode() && _origGetLoyaltyGifts) return _origGetLoyaltyGifts();
+        const rows = await adminBackendFetch('/api/admin/loyalty-gifts');
+        return Array.isArray(rows) ? rows : [];
+    };
+
+    ReveAdminAPI.saveLoyaltyGift = async function (payload) {
+        if (!isIntegratedMode() && _origSaveLoyaltyGift) return _origSaveLoyaltyGift(payload);
+        if (payload && payload.id) {
+            return adminBackendFetch('/api/admin/loyalty-gifts/' + encodeURIComponent(payload.id), {
+                method: 'PUT',
+                body: JSON.stringify({
+                    name: payload.name,
+                    pointsRequired: payload.pointsRequired !== undefined ? Number(payload.pointsRequired) : undefined,
+                    isActive: payload.isActive
+                })
+            });
+        }
+        return adminBackendFetch('/api/admin/loyalty-gifts', {
+            method: 'POST',
+            body: JSON.stringify(payload)
+        });
+    };
+
+    // Inventory, Procurement, Transfers, Batches, Recipes & Suppliers (FE-INT-03A.2)
+    let _integratedInvItemsCache = [];
+    let _integratedInvStockCache = [];
+    let _integratedInvBranchesCache = [];
+    let _integratedSuppliersCache = [];
+
+    const _origGetOfficialInventoryBranches = ReveAdminAPI.getOfficialInventoryBranches ? ReveAdminAPI.getOfficialInventoryBranches.bind(ReveAdminAPI) : null;
+    ReveAdminAPI.getOfficialInventoryBranches = function (scope = {}) {
+        if (!isIntegratedMode() && _origGetOfficialInventoryBranches) return _origGetOfficialInventoryBranches(scope);
+        let list = _integratedInvBranchesCache.slice();
+        if (scope && scope.marketCode && scope.marketCode !== 'all') {
+            list = list.filter(b => b.market_code === scope.marketCode);
+        }
+        if (scope && scope.branchCode && scope.branchCode !== 'all') {
+            list = list.filter(b => b.code === scope.branchCode || String(b.id) === String(scope.branchCode));
+        }
+        return list.map(b => ({
+            id: b.id,
+            code: b.code,
+            name: b.name,
+            marketCode: b.market_code,
+            fullName: b.code + ' — ' + b.name
+        }));
+    };
+
+    const _origEnsureInventoryLoaded = ReveAdminAPI.ensureInventoryLoaded ? ReveAdminAPI.ensureInventoryLoaded.bind(ReveAdminAPI) : null;
+    const _origGetInventory = ReveAdminAPI.getInventory ? ReveAdminAPI.getInventory.bind(ReveAdminAPI) : null;
+    const _origAdjustStock = ReveAdminAPI.adjustStock ? ReveAdminAPI.adjustStock.bind(ReveAdminAPI) : null;
+    const _origGetPurchaseOrders = ReveAdminAPI.getPurchaseOrders ? ReveAdminAPI.getPurchaseOrders.bind(ReveAdminAPI) : null;
+    const _origGetPurchaseOrderDetail = ReveAdminAPI.getPurchaseOrderDetail ? ReveAdminAPI.getPurchaseOrderDetail.bind(ReveAdminAPI) : null;
+    const _origCreatePurchaseOrder = ReveAdminAPI.createPurchaseOrder ? ReveAdminAPI.createPurchaseOrder.bind(ReveAdminAPI) : null;
+    const _origGetStockMovements = ReveAdminAPI.getStockMovements ? ReveAdminAPI.getStockMovements.bind(ReveAdminAPI) : null;
+    const _origGetStockTransfers = ReveAdminAPI.getStockTransfers ? ReveAdminAPI.getStockTransfers.bind(ReveAdminAPI) : null;
+    const _origCreateStockTransfer = ReveAdminAPI.createStockTransfer ? ReveAdminAPI.createStockTransfer.bind(ReveAdminAPI) : null;
+    const _origConfirmTransferReceipt = ReveAdminAPI.confirmTransferReceipt ? ReveAdminAPI.confirmTransferReceipt.bind(ReveAdminAPI) : null;
+    const _origGetStockAudits = ReveAdminAPI.getStockAudits ? ReveAdminAPI.getStockAudits.bind(ReveAdminAPI) : null;
+    const _origGetInventoryBatches = ReveAdminAPI.getInventoryBatches ? ReveAdminAPI.getInventoryBatches.bind(ReveAdminAPI) : null;
+    const _origDisposeExpiredBatch = ReveAdminAPI.disposeExpiredBatch ? ReveAdminAPI.disposeExpiredBatch.bind(ReveAdminAPI) : null;
+    const _origGetRecipes = ReveAdminAPI.getRecipes ? ReveAdminAPI.getRecipes.bind(ReveAdminAPI) : null;
+    const _origGetRecipeDetail = ReveAdminAPI.getRecipeDetail ? ReveAdminAPI.getRecipeDetail.bind(ReveAdminAPI) : null;
+    const _origGetItemDetail = ReveAdminAPI.getItemDetail ? ReveAdminAPI.getItemDetail.bind(ReveAdminAPI) : null;
+
+    function _invBranchParam(filters = {}) {
+        const b = (filters.branchId && filters.branchId !== 'all' && filters.branchId !== 'ALL')
+            ? filters.branchId
+            : filters.branchCode;
+        if (!b || b === 'all' || b === 'ALL') return undefined;
+        if (/^\d+$/.test(String(b))) {
+            const match = _integratedInvStockCache.find(x => String(x.branch_id) === String(b))
+                || _integratedInvBranchesCache.find(x => String(x.id) === String(b));
+            return match ? (match.branch_code || match.code) : undefined;
+        }
+        return String(b);
+    }
+
+    ReveAdminAPI.ensureInventoryLoaded = async function () {
+        if (!isIntegratedMode() && _origEnsureInventoryLoaded) return _origEnsureInventoryLoaded();
+        const [items, stockPage, branches] = await Promise.all([
+            adminBackendFetch('/api/admin/inventory/items'),
+            adminBackendFetch('/api/admin/inventory/stock?page=0&size=100'),
+            adminBackendFetch('/api/admin/branches').catch(() => [])
+        ]);
+        _integratedInvItemsCache = Array.isArray(items) ? items : [];
+        if (Array.isArray(branches) && branches.length > 0) {
+            _integratedInvBranchesCache = branches;
+        } else if (_integratedInvBranchesCache.length === 0 && Array.isArray(stockPage?.items)) {
+            const seen = new Map();
+            stockPage.items.forEach(r => {
+                if (r.branch_id && !seen.has(r.branch_id)) {
+                    seen.set(r.branch_id, { id: r.branch_id, code: r.branch_code, name: r.branch_name, market_code: r.market_code });
+                }
+            });
+            _integratedInvBranchesCache = Array.from(seen.values());
+        }
+        const rawStock = Array.isArray(stockPage?.items) ? stockPage.items : [];
+        const typeMap = new Map(_integratedInvItemsCache.map(i => [String(i.id), i.item_type]));
+        _integratedInvStockCache = rawStock.map(r => Object.assign({}, r, {
+            item_type: r.item_type || typeMap.get(String(r.inventory_item_id)) || 'RAW_MATERIAL',
+            on_hand_qty: Number(r.physical_qty ?? r.on_hand_qty ?? 0),
+            available_qty: Number(r.available_qty ?? 0),
+            reserved_qty: Number(r.reserved_qty ?? 0),
+            moving_avg_cost: Number(r.moving_avg_cost ?? 0),
+            min_stock_threshold: Number(r.min_stock_threshold ?? 0)
+        }));
+        return { items: _integratedInvItemsCache, branchInventory: _integratedInvStockCache };
+    };
+
+    ReveAdminAPI.getInventoryItems = async function (filters = {}) {
+        return adminBackendFetch('/api/admin/inventory/items' + _qs({
+            q: filters.q || filters.search,
+            itemType: filters.itemType && filters.itemType !== 'all' ? filters.itemType : undefined,
+            activeOnly: filters.activeOnly
+        }));
+    };
+
+    ReveAdminAPI.createInventoryItem = async function (payload) {
+        return adminBackendFetch('/api/admin/inventory/items', {
+            method: 'POST',
+            body: JSON.stringify(payload)
+        });
+    };
+
+    ReveAdminAPI.updateInventoryItem = async function (id, payload) {
+        return adminBackendFetch('/api/admin/inventory/items/' + encodeURIComponent(id), {
+            method: 'PUT',
+            body: JSON.stringify(payload)
+        });
+    };
+
+    ReveAdminAPI.getInventory = async function (filters = {}) {
+        if (!isIntegratedMode() && _origGetInventory) return _origGetInventory(filters);
+        const loaded = await ReveAdminAPI.ensureInventoryLoaded();
+        let list = (loaded.branchInventory || []).slice();
+        const bCode = _invBranchParam(filters);
+        if (bCode) list = list.filter(i => i.branch_code === bCode);
+        if (filters.type && filters.type !== 'all') {
+            list = list.filter(i => String(i.item_type || '').toUpperCase() === String(filters.type).toUpperCase());
+        }
+        if (filters.status && filters.status !== 'all') {
+            const st = String(filters.status).toUpperCase();
+            list = list.filter(i => {
+                if (st === 'OUT') return i.available_qty <= 0;
+                if (st === 'LOW') return i.available_qty > 0 && i.available_qty <= i.min_stock_threshold;
+                if (st === 'SAFE') return i.available_qty > i.min_stock_threshold;
+                return true;
+            });
+        }
+        if (filters.search) {
+            const q = String(filters.search).toLowerCase();
+            list = list.filter(i =>
+                String(i.item_code || '').toLowerCase().includes(q) ||
+                String(i.item_name || '').toLowerCase().includes(q)
+            );
+        }
+        const totalValue = list.reduce((s, i) => s + Math.round(i.on_hand_qty * i.moving_avg_cost), 0);
+        const lowStockCount = list.filter(i => i.available_qty > 0 && i.available_qty <= i.min_stock_threshold).length;
+        const safeCount = list.filter(i => i.available_qty > i.min_stock_threshold).length;
+        const expiringCount = list.filter(i => Number(i.expired_qty || 0) > 0).length;
+        const page = Math.max(1, Number(filters.page || 1));
+        const pageSize = Math.max(1, Number(filters.pageSize || 10));
+        const start = (page - 1) * pageSize;
+        return {
+            data: list.slice(start, start + pageSize),
+            total: list.length,
+            page,
+            pageSize,
+            totalPages: Math.max(1, Math.ceil(list.length / pageSize)),
+            totalItems: new Set(list.map(i => i.inventory_item_id)).size,
+            safeCount,
+            totalValue,
+            lowStockCount,
+            expiringCount
+        };
+    };
+
+    ReveAdminAPI.adjustStock = async function (payload) {
+        if (!isIntegratedMode() && _origAdjustStock) return _origAdjustStock(payload);
+        if (_integratedInvItemsCache.length === 0) await ReveAdminAPI.ensureInventoryLoaded();
+        const item = _integratedInvItemsCache.find(i => String(i.item_code) === String(payload.sku) || String(i.id) === String(payload.inventoryItemId));
+        if (!item) throw new Error('Không tìm thấy vật tư: ' + (payload.sku || payload.inventoryItemId));
+        const branchId = Number(payload.branchId || 29);
+        const qty = Math.abs(Number(payload.delta || payload.quantity || 0));
+        const isOut = String(payload.type || '').toUpperCase().includes('OUT') || String(payload.type || '').toUpperCase().includes('WASTE') || Number(payload.delta) < 0;
+        if (isOut) {
+            const res = await adminBackendFetch('/api/admin/inventory/issue', {
+                method: 'POST',
+                body: JSON.stringify({
+                    branchId,
+                    inventoryItemId: item.id,
+                    quantity: qty,
+                    txnType: String(payload.type || '').toUpperCase().includes('WASTE') ? 'WASTE_SPOILAGE' : 'ADJUSTMENT_OUT',
+                    note: payload.reason || 'Xuất kho'
+                })
+            });
+            return { updatedItem: { name: item.name, stockQuantity: Number(res.afterOnHand ?? 0), unit: item.base_unit } };
+        }
+        const res = await adminBackendFetch('/api/admin/inventory/receive', {
+            method: 'POST',
+            body: JSON.stringify({
+                branchId,
+                inventoryItemId: item.id,
+                quantity: qty,
+                unitCost: Number(payload.unitCost || 0),
+                expiredAt: payload.expiredAt || null,
+                note: payload.reason || 'Nhập kho'
+            })
+        });
+        return { updatedItem: { name: item.name, stockQuantity: Number(res.afterOnHand ?? 0), unit: item.base_unit } };
+    };
+
+    ReveAdminAPI.getPurchaseOrders = async function (filters = {}) {
+        if (!isIntegratedMode() && _origGetPurchaseOrders) return _origGetPurchaseOrders(filters);
+        const rows = await adminBackendFetch('/api/admin/purchase-orders' + _qs({ branchCode: _invBranchParam(filters) }));
+        let list = Array.isArray(rows) ? rows : [];
+        if (filters.supplierId && filters.supplierId !== 'all') {
+            list = list.filter(p => String(p.supplier_id) === String(filters.supplierId));
+        }
+        if (filters.status && filters.status !== 'all') {
+            list = list.filter(p => String(p.status).toUpperCase() === String(filters.status).toUpperCase());
+        }
+        if (filters.search) {
+            const q = String(filters.search).toLowerCase();
+            list = list.filter(p => String(p.po_code || '').toLowerCase().includes(q) || String(p.supplier_name || '').toLowerCase().includes(q));
+        }
+        const page = Math.max(1, Number(filters.page || 1));
+        const pageSize = Math.max(1, Number(filters.pageSize || 10));
+        const start = (page - 1) * pageSize;
+        return {
+            data: list.slice(start, start + pageSize),
+            total: list.length,
+            page,
+            pageSize,
+            totalPages: Math.max(1, Math.ceil(list.length / pageSize)),
+            totalOrders: list.length,
+            completedOrders: list.filter(p => p.status === 'RECEIVED').length,
+            totalAmount: list.reduce((s, p) => s + Number(p.total_amount || 0), 0),
+            totalSuppliers: new Set(list.map(p => p.supplier_id)).size
+        };
+    };
+
+    ReveAdminAPI.getPurchaseOrderDetail = async function (poId) {
+        if (!isIntegratedMode() && _origGetPurchaseOrderDetail) return _origGetPurchaseOrderDetail(poId);
+        return adminBackendFetch('/api/admin/purchase-orders/' + encodeURIComponent(poId));
+    };
+
+    ReveAdminAPI.createPurchaseOrder = async function (payload) {
+        if (!isIntegratedMode() && _origCreatePurchaseOrder) return _origCreatePurchaseOrder(payload);
+        if (_integratedInvItemsCache.length === 0) await ReveAdminAPI.ensureInventoryLoaded();
+        const rawItems = Array.isArray(payload.items) ? payload.items : [];
+        const items = rawItems.map(it => {
+            const found = _integratedInvItemsCache.find(x => String(x.id) === String(it.inventoryItemId) || String(x.item_code) === String(it.sku || it.item_code));
+            return {
+                inventoryItemId: found ? found.id : Number(it.inventoryItemId),
+                qtyOrdered: Number(it.qtyOrdered || it.quantity || it.qty || 1),
+                unitPricePurchase: Number(it.unitPricePurchase || it.unitPrice || it.unitCost || 0),
+                conversionFactor: Number(it.conversionFactor || 1),
+                batchCode: it.batchCode || null,
+                expiredAt: it.expiredAt || null
+            };
+        });
+        return adminBackendFetch('/api/admin/purchase-orders', {
+            method: 'POST',
+            body: JSON.stringify({
+                branchId: Number(payload.branchId),
+                supplierId: Number(payload.supplierId),
+                note: payload.note || '',
+                items
+            })
+        });
+    };
+
+    ReveAdminAPI.receivePurchaseOrder = async function (poId, payload = {}) {
+        return adminBackendFetch('/api/admin/purchase-orders/' + encodeURIComponent(poId) + '/receive', {
+            method: 'POST',
+            body: JSON.stringify(payload)
+        });
+    };
+
+    ReveAdminAPI.getStockMovements = async function (filters = {}) {
+        if (!isIntegratedMode() && _origGetStockMovements) return _origGetStockMovements(filters);
+        const page = Math.max(1, Number(filters.page || 1));
+        const pageSize = Math.max(1, Number(filters.pageSize || 10));
+        const pageData = await adminBackendFetch('/api/admin/inventory/receipts' + _qs({
+            branchCode: _invBranchParam(filters),
+            txnType: filters.reason && filters.reason !== 'all' ? filters.reason : undefined,
+            page: page - 1,
+            size: pageSize
+        }));
+        const raw = Array.isArray(pageData?.items) ? pageData.items : [];
+        const data = raw.map(r => ({
+            id: r.id,
+            type: r.txn_type,
+            delta: Number(r.qty_change || 0),
+            unitCost: Number(r.unit_cost || 0),
+            totalCost: Number(r.total_cost || 0),
+            createdAt: r.created_at,
+            reason: r.note || r.txn_type,
+            sku: r.item_code,
+            itemName: r.item_name,
+            branchName: r.branch_code
+        }));
+        const total = Number(pageData?.total !== undefined ? pageData.total : data.length);
+        return {
+            data,
+            total,
+            page,
+            pageSize,
+            totalPages: Math.max(1, Math.ceil(total / pageSize)),
+            totalCount: total,
+            barCount: data.filter(m => m.type === 'SALE_EXPORT').length,
+            wasteCount: data.filter(m => String(m.type || '').startsWith('WASTE_')).length,
+            totalCost: data.reduce((s, m) => s + Number(m.totalCost || 0), 0)
+        };
+    };
+
+    ReveAdminAPI.getStockTransfers = async function (filters = {}) {
+        if (!isIntegratedMode() && _origGetStockTransfers) return _origGetStockTransfers(filters);
+        const rows = await adminBackendFetch('/api/admin/inventory/transfers' + _qs({ branchCode: _invBranchParam(filters) }));
+        let list = Array.isArray(rows) ? rows : [];
+        if (filters.status && filters.status !== 'all') {
+            list = list.filter(t => String(t.status).toUpperCase() === String(filters.status).toUpperCase());
+        }
+        const page = Math.max(1, Number(filters.page || 1));
+        const pageSize = Math.max(1, Number(filters.pageSize || 10));
+        const start = (page - 1) * pageSize;
+        return {
+            data: list.slice(start, start + pageSize),
+            total: list.length,
+            page,
+            pageSize,
+            totalPages: Math.max(1, Math.ceil(list.length / pageSize)),
+            totalTransfers: list.length,
+            inTransitCount: list.filter(t => t.status === 'IN_TRANSIT').length,
+            completedCount: list.filter(t => t.status === 'COMPLETED').length,
+            pendingCount: list.filter(t => t.status === 'DRAFT').length
+        };
+    };
+
+    ReveAdminAPI.createStockTransfer = async function (payload) {
+        if (!isIntegratedMode() && _origCreateStockTransfer) return _origCreateStockTransfer(payload);
+        if (_integratedInvItemsCache.length === 0) await ReveAdminAPI.ensureInventoryLoaded();
+        const codeKey = payload.itemCode || payload.sku;
+        const found = _integratedInvItemsCache.find(x => String(x.id) === String(payload.inventoryItemId) || (codeKey && String(x.item_code) === String(codeKey)));
+        const items = Array.isArray(payload.items) && payload.items.length > 0
+            ? payload.items.map(it => {
+                const itCode = it.itemCode || it.sku;
+                const f = _integratedInvItemsCache.find(x => String(x.id) === String(it.inventoryItemId) || (itCode && String(x.item_code) === String(itCode)));
+                return { inventoryItemId: f ? f.id : Number(it.inventoryItemId), quantity: Number(it.quantity || it.qty || 1) };
+            })
+            : [{ inventoryItemId: found ? found.id : Number(payload.inventoryItemId), quantity: Number(payload.qty || payload.quantity || 1) }];
+        return adminBackendFetch('/api/admin/inventory/transfers', {
+            method: 'POST',
+            body: JSON.stringify({
+                fromBranchId: Number(payload.fromBranchId),
+                toBranchId: Number(payload.toBranchId),
+                note: payload.note || '',
+                items
+            })
+        });
+    };
+
+    ReveAdminAPI.confirmTransferReceipt = async function (transferId) {
+        if (!isIntegratedMode() && _origConfirmTransferReceipt) return _origConfirmTransferReceipt(transferId);
+        return adminBackendFetch('/api/admin/inventory/transfers/' + encodeURIComponent(transferId) + '/complete', { method: 'PATCH' });
+    };
+
+    ReveAdminAPI.getStockAudits = async function (scope = {}) {
+        if (!isIntegratedMode() && _origGetStockAudits) return _origGetStockAudits(scope);
+        const pageData = await adminBackendFetch('/api/admin/inventory/receipts' + _qs({
+            branchCode: _invBranchParam(scope),
+            page: 0,
+            size: 50
+        }));
+        const rows = (Array.isArray(pageData?.items) ? pageData.items : [])
+            .filter(r => r.ref_type === 'STOCK_AUDIT' || String(r.txn_type || '').startsWith('ADJUSTMENT_'));
+        return { data: rows, total: rows.length };
+    };
+
+    ReveAdminAPI.auditStock = async function (payload) {
+        return adminBackendFetch('/api/admin/inventory/audit', {
+            method: 'POST',
+            body: JSON.stringify({
+                branchId: Number(payload.branchId),
+                inventoryItemId: Number(payload.inventoryItemId),
+                actualQty: Number(payload.actualQty),
+                note: payload.note || ''
+            })
+        });
+    };
+
+    ReveAdminAPI.getInventoryBatches = async function (filters = {}) {
+        if (!isIntegratedMode() && _origGetInventoryBatches) return _origGetInventoryBatches(filters);
+        const page = Math.max(1, Number(filters.page || 1));
+        const pageSize = Math.max(1, Number(filters.pageSize || 10));
+        const pageData = await adminBackendFetch('/api/admin/inventory/batches' + _qs({
+            branchCode: _invBranchParam(filters),
+            expiredOnly: filters.expiryStatus === 'EXPIRED' ? true : undefined,
+            page: 0,
+            size: 100
+        }));
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        let list = (Array.isArray(pageData?.items) ? pageData.items : []).map(b => {
+            let daysLeft = null;
+            if (b.expired_at) {
+                const exp = new Date(b.expired_at);
+                exp.setHours(0, 0, 0, 0);
+                daysLeft = Math.round((exp - today) / 86400000);
+            }
+            let expiryStatus = 'GOOD';
+            if (b.is_expired || (daysLeft !== null && daysLeft <= 0)) expiryStatus = 'EXPIRED';
+            else if (daysLeft !== null && daysLeft <= 7) expiryStatus = 'NEAR_EXPIRY';
+            return Object.assign({}, b, { days_to_expiry: daysLeft, expiry_status: expiryStatus });
+        });
+        if (filters.expiryStatus && filters.expiryStatus !== 'all') {
+            if (filters.expiryStatus === 'EXPIRED') list = list.filter(b => b.is_expired || (b.days_to_expiry !== null && b.days_to_expiry <= 0));
+            else if (filters.expiryStatus === 'NEAR_EXPIRY') list = list.filter(b => b.days_to_expiry !== null && b.days_to_expiry > 0 && b.days_to_expiry <= 7);
+            else if (filters.expiryStatus === 'GOOD') list = list.filter(b => b.days_to_expiry === null || b.days_to_expiry > 7);
+        }
+        if (filters.search) {
+            const q = String(filters.search).toLowerCase();
+            list = list.filter(b => String(b.batch_code || '').toLowerCase().includes(q) || String(b.item_code || '').toLowerCase().includes(q) || String(b.item_name || '').toLowerCase().includes(q));
+        }
+        const start = (page - 1) * pageSize;
+        return {
+            data: list.slice(start, start + pageSize),
+            total: list.length,
+            page,
+            pageSize,
+            totalPages: Math.max(1, Math.ceil(list.length / pageSize)),
+            totalBatches: list.length,
+            goodCount: list.filter(b => b.days_to_expiry === null || b.days_to_expiry > 7).length,
+            nearExpiryCount: list.filter(b => b.days_to_expiry !== null && b.days_to_expiry > 0 && b.days_to_expiry <= 7).length,
+            expiredCount: list.filter(b => b.is_expired || (b.days_to_expiry !== null && b.days_to_expiry <= 0)).length
+        };
+    };
+
+    ReveAdminAPI.disposeExpiredBatch = async function (payload) {
+        if (!isIntegratedMode() && _origDisposeExpiredBatch) return _origDisposeExpiredBatch(payload);
+        return adminBackendFetch('/api/admin/inventory/batches/' + encodeURIComponent(payload.batchId) + '/dispose', {
+            method: 'POST',
+            body: JSON.stringify({ qty: payload.qty, reason: payload.reason || 'Xuất hủy lô hết hạn' })
+        });
+    };
+
+    ReveAdminAPI.getRecipes = async function (filters = {}) {
+        if (!isIntegratedMode() && _origGetRecipes) return _origGetRecipes(filters);
+        const rows = await adminBackendFetch('/api/admin/inventory/recipes');
+        const byId = new Map();
+        (Array.isArray(rows) ? rows : []).forEach(r => {
+            if (!byId.has(r.recipe_id)) {
+                byId.set(r.recipe_id, {
+                    id: r.recipe_id,
+                    recipe_id: r.recipe_id,
+                    target_type: r.target_type,
+                    product_sku_id: r.product_sku_id,
+                    sku_code: r.sku_code,
+                    target_name: r.product_name || r.topping_id || r.sku_code,
+                    size_label: r.size_label,
+                    portion_note: r.portion_note,
+                    ingredients: []
+                });
+            }
+            byId.get(r.recipe_id).ingredients.push({
+                inventory_item_id: r.inventory_item_id,
+                item_code: r.item_code,
+                item_name: r.ingredient_name,
+                base_unit: r.base_unit,
+                qty_per_portion: Number(r.qty_per_portion || 0),
+                waste_factor: Number(r.waste_factor || 1)
+            });
+        });
+        let list = Array.from(byId.values());
+        if (filters.targetType && filters.targetType !== 'all') {
+            list = list.filter(r => r.target_type === filters.targetType);
+        }
+        if (filters.search) {
+            const q = String(filters.search).toLowerCase();
+            list = list.filter(r => String(r.target_name || '').toLowerCase().includes(q) || String(r.sku_code || '').toLowerCase().includes(q));
+        }
+        const page = Math.max(1, Number(filters.page || 1));
+        const pageSize = Math.max(1, Number(filters.pageSize || 10));
+        const start = (page - 1) * pageSize;
+        const totalIng = list.reduce((s, r) => s + r.ingredients.length, 0);
+        return {
+            data: list.slice(start, start + pageSize),
+            total: list.length,
+            page,
+            pageSize,
+            totalPages: Math.max(1, Math.ceil(list.length / pageSize)),
+            totalBom: list.length,
+            drinkCount: list.filter(r => r.target_type === 'SKU').length,
+            toppingCount: list.filter(r => r.target_type === 'TOPPING').length,
+            avgIngredients: list.length > 0 ? Number((totalIng / list.length).toFixed(1)) : 0
+        };
+    };
+
+    ReveAdminAPI.getRecipeDetail = async function (recipeId) {
+        if (!isIntegratedMode() && _origGetRecipeDetail) return _origGetRecipeDetail(recipeId);
+        const res = await ReveAdminAPI.getRecipes({ page: 1, pageSize: 200 });
+        return (res.data || []).find(r => String(r.recipe_id) === String(recipeId)) || null;
+    };
+
+    ReveAdminAPI.createRecipe = async function (payload) {
+        return adminBackendFetch('/api/admin/inventory/recipes', {
+            method: 'POST',
+            body: JSON.stringify(payload)
+        });
+    };
+
+    ReveAdminAPI.getItemDetail = async function (sku, scope = {}) {
+        if (!isIntegratedMode() && _origGetItemDetail) return _origGetItemDetail(sku, scope);
+        const [inv, batches, movements] = await Promise.all([
+            ReveAdminAPI.getInventory({ ...scope, search: sku, page: 1, pageSize: 50 }),
+            ReveAdminAPI.getInventoryBatches({ ...scope, search: sku, page: 1, pageSize: 50 }),
+            ReveAdminAPI.getStockMovements({ ...scope, page: 1, pageSize: 20 })
+        ]);
+        const item = (inv.data || []).find(i => i.item_code === sku) || (inv.data || [])[0] || null;
+        return {
+            item,
+            batches: batches.data || [],
+            movements: (movements.data || []).filter(m => !sku || m.sku === sku)
+        };
+    };
+
+    // Suppliers (no suppliers_master.json or localStorage fallback in INTEGRATED mode)
+    const _origEnsureSuppliersLoaded = ReveAdminAPI.ensureSuppliersLoaded ? ReveAdminAPI.ensureSuppliersLoaded.bind(ReveAdminAPI) : null;
+    const _origGetSuppliers = ReveAdminAPI.getSuppliers.bind(ReveAdminAPI);
+    const _origGetSupplierDetail = ReveAdminAPI.getSupplierDetail ? ReveAdminAPI.getSupplierDetail.bind(ReveAdminAPI) : null;
+    const _origSaveSupplier = ReveAdminAPI.saveSupplier ? ReveAdminAPI.saveSupplier.bind(ReveAdminAPI) : null;
+    const _origToggleSupplierStatus = ReveAdminAPI.toggleSupplierStatus ? ReveAdminAPI.toggleSupplierStatus.bind(ReveAdminAPI) : null;
+    const _origDeleteSupplier = ReveAdminAPI.deleteSupplier ? ReveAdminAPI.deleteSupplier.bind(ReveAdminAPI) : null;
+
+    ReveAdminAPI.ensureSuppliersLoaded = async function () {
+        if (!isIntegratedMode() && _origEnsureSuppliersLoaded) return _origEnsureSuppliersLoaded();
+        const rows = await adminBackendFetch('/api/admin/suppliers');
+        _integratedSuppliersCache = Array.isArray(rows) ? rows : [];
+        return _integratedSuppliersCache;
+    };
+
+    ReveAdminAPI.getSuppliers = async function (filters = {}) {
+        if (!isIntegratedMode()) return _origGetSuppliers(filters);
+        const [rows, pos] = await Promise.all([
+            adminBackendFetch('/api/admin/suppliers'),
+            adminBackendFetch('/api/admin/purchase-orders').catch(() => [])
+        ]);
+        _integratedSuppliersCache = Array.isArray(rows) ? rows : [];
+        const poList = Array.isArray(pos) ? pos : [];
+        let list = _integratedSuppliersCache.map(s => {
+            const supPos = poList.filter(p => String(p.supplier_id) === String(s.id));
+            return {
+                id: s.id,
+                code: s.code,
+                name: s.name,
+                contactName: s.contact_name || '',
+                phone: s.phone || '',
+                email: s.email || '',
+                address: s.address || '',
+                isActive: s.is_active !== false,
+                status: s.is_active === false ? 'INACTIVE' : 'ACTIVE',
+                poCount: supPos.length,
+                totalSpend: supPos.filter(p => p.status === 'RECEIVED').reduce((acc, p) => acc + Number(p.total_amount || 0), 0)
+            };
+        });
+        if (filters.status && filters.status !== 'all') {
+            const st = String(filters.status).toUpperCase();
+            list = list.filter(s => s.status === st);
+        }
+        if (filters.search) {
+            const q = String(filters.search).toLowerCase();
+            list = list.filter(s => String(s.code || '').toLowerCase().includes(q) || String(s.name || '').toLowerCase().includes(q));
+        }
+        const page = Math.max(1, Number(filters.page || 1));
+        const pageSize = Math.max(1, Number(filters.pageSize || 10));
+        const start = (page - 1) * pageSize;
+        return {
+            data: list.slice(start, start + pageSize),
+            total: list.length,
+            page,
+            pageSize,
+            totalPages: Math.max(1, Math.ceil(list.length / pageSize)),
+            totalSuppliers: _integratedSuppliersCache.length,
+            activeSuppliers: _integratedSuppliersCache.filter(s => s.is_active !== false).length,
+            activePeriodSuppliers: list.filter(s => s.poCount > 0).length,
+            totalSpend: list.reduce((acc, s) => acc + s.totalSpend, 0),
+            receivedPoCount: poList.filter(p => p.status === 'RECEIVED').length,
+            canReadFinance: true,
+            dataCutoffDate: new Date().toISOString().slice(0, 10)
+        };
+    };
+
+    ReveAdminAPI.getSupplierDetail = async function (supplierId) {
+        if (!isIntegratedMode() && _origGetSupplierDetail) return _origGetSupplierDetail(supplierId);
+        return adminBackendFetch('/api/admin/suppliers/' + encodeURIComponent(supplierId));
+    };
+
+    ReveAdminAPI.saveSupplier = async function (payload) {
+        if (!isIntegratedMode() && _origSaveSupplier) return _origSaveSupplier(payload);
+        if (payload && payload.id) {
+            return adminBackendFetch('/api/admin/suppliers/' + encodeURIComponent(payload.id), {
+                method: 'PUT',
+                body: JSON.stringify({
+                    name: payload.name,
+                    contactName: payload.contactName,
+                    phone: payload.phone,
+                    email: payload.email,
+                    address: payload.address,
+                    isActive: payload.status ? payload.status === 'ACTIVE' : payload.isActive
+                })
+            });
+        }
+        return adminBackendFetch('/api/admin/suppliers', {
+            method: 'POST',
+            body: JSON.stringify({
+                code: payload.code,
+                name: payload.name,
+                contactName: payload.contactName,
+                phone: payload.phone,
+                email: payload.email,
+                address: payload.address
+            })
+        });
+    };
+
+    ReveAdminAPI.toggleSupplierStatus = async function (supplierId) {
+        if (!isIntegratedMode() && _origToggleSupplierStatus) return _origToggleSupplierStatus(supplierId);
+        return adminBackendFetch('/api/admin/suppliers/' + encodeURIComponent(supplierId) + '/status', { method: 'PATCH' });
+    };
+
+    ReveAdminAPI.deleteSupplier = async function (supplierId) {
+        if (!isIntegratedMode() && _origDeleteSupplier) return _origDeleteSupplier(supplierId);
+        return adminBackendFetch('/api/admin/suppliers/' + encodeURIComponent(supplierId), { method: 'DELETE' });
+    };
+
+    // Workforce, Staff Accounts, RBAC, Audit Logs & System Settings (FE-INT-03A.3)
+    const _origEnsureEmployeesLoaded = ReveAdminAPI.ensureEmployeesLoaded ? ReveAdminAPI.ensureEmployeesLoaded.bind(ReveAdminAPI) : null;
+    const _origGetEmployees = ReveAdminAPI.getEmployees ? ReveAdminAPI.getEmployees.bind(ReveAdminAPI) : null;
+    const _origGetEmployeeDetail = ReveAdminAPI.getEmployeeDetail ? ReveAdminAPI.getEmployeeDetail.bind(ReveAdminAPI) : null;
+    const _origSaveEmployee = ReveAdminAPI.saveEmployee ? ReveAdminAPI.saveEmployee.bind(ReveAdminAPI) : null;
+    const _origTerminateEmployee = ReveAdminAPI.terminateEmployee ? ReveAdminAPI.terminateEmployee.bind(ReveAdminAPI) : null;
+    const _origGetWorkShifts = ReveAdminAPI.getWorkShifts ? ReveAdminAPI.getWorkShifts.bind(ReveAdminAPI) : null;
+    const _origGetAttendanceLogs = ReveAdminAPI.getAttendanceLogs ? ReveAdminAPI.getAttendanceLogs.bind(ReveAdminAPI) : null;
+    const _origGetAdminRolesAndMatrix = ReveAdminAPI.getAdminRolesAndMatrix ? ReveAdminAPI.getAdminRolesAndMatrix.bind(ReveAdminAPI) : null;
+    const _origUpdateRolePermissionsBatch = ReveAdminAPI.updateRolePermissionsBatch ? ReveAdminAPI.updateRolePermissionsBatch.bind(ReveAdminAPI) : null;
+    const _origSaveAdminUser = ReveAdminAPI.saveAdminUser ? ReveAdminAPI.saveAdminUser.bind(ReveAdminAPI) : null;
+    const _origGetAuditLogsFiltered = ReveAdminAPI.getAuditLogsFiltered ? ReveAdminAPI.getAuditLogsFiltered.bind(ReveAdminAPI) : null;
+    const _origSaveSettings = ReveAdminAPI.saveSettings ? ReveAdminAPI.saveSettings.bind(ReveAdminAPI) : null;
+
+    let _integratedEmployeesCache = [];
+    let _integratedRolePermsCache = {};
+
+    function _mapEmpRow(e) {
+        const stRaw = String(e.status || 'ACTIVE').toUpperCase();
+        const statusVi = stRaw === 'ON_LEAVE' ? 'Nghỉ phép' : (stRaw === 'TERMINATED' ? 'Ngừng làm việc' : 'Đang làm việc');
+        return {
+            id: e.id,
+            code: e.employee_code,
+            employeeCode: e.employee_code,
+            name: e.full_name,
+            fullName: e.full_name,
+            phone: e.phone || '',
+            email: e.email || '',
+            job_title: e.job_title || 'BARISTA',
+            position: e.job_title || 'BARISTA',
+            employment_type: e.employment_type || 'FULL_TIME',
+            hire_date: e.hire_date,
+            status: statusVi,
+            rawStatus: stRaw,
+            is_active: stRaw !== 'TERMINATED',
+            branch_id: e.branch_id || null,
+            branch_code: e.branch_code || 'HQ',
+            branch_name: e.branch_name || e.branch_code || 'Hội sở',
+            department: e.branch_code ? 'Vận Hành Cửa Hàng' : 'Hội Sở',
+            user_account_id: e.user_account_id || null,
+            username: e.username || null
+        };
+    }
+
+    ReveAdminAPI.ensureEmployeesLoaded = async function () {
+        if (!isIntegratedMode() && _origEnsureEmployeesLoaded) return _origEnsureEmployeesLoaded();
+        const pageData = await adminBackendFetch('/api/admin/employees?page=0&size=100');
+        const items = Array.isArray(pageData?.items) ? pageData.items : [];
+        _integratedEmployeesCache = items.map(_mapEmpRow);
+        return _integratedEmployeesCache;
+    };
+
+    ReveAdminAPI.getEmployees = async function (filters = {}) {
+        if (!isIntegratedMode() && _origGetEmployees) return _origGetEmployees(filters);
+        const branchParam = (filters.branchId && filters.branchId !== 'all' && filters.branchId !== 'hq') ? filters.branchId : undefined;
+        const pageData = await adminBackendFetch('/api/admin/employees' + _qs({
+            branchCode: branchParam && !/^\d+$/.test(String(branchParam)) ? branchParam : undefined,
+            page: 0,
+            size: 100
+        }));
+        const raw = Array.isArray(pageData?.items) ? pageData.items : [];
+        let list = raw.map(_mapEmpRow);
+        _integratedEmployeesCache = list.slice();
+
+        if (filters.branchId && filters.branchId !== 'all') {
+            if (filters.branchId === 'hq') list = list.filter(e => !e.branch_code || e.branch_code === 'HQ');
+            else list = list.filter(e => String(e.branch_code) === String(filters.branchId) || String(e.branch_id) === String(filters.branchId));
+        }
+        if (filters.empType && filters.empType !== 'all') {
+            list = list.filter(e => e.employment_type === filters.empType);
+        }
+        if (filters.status && filters.status !== 'all') {
+            list = list.filter(e => e.rawStatus === String(filters.status).toUpperCase() || e.status === filters.status);
+        }
+        if (filters.search) {
+            const q = String(filters.search).toLowerCase();
+            list = list.filter(e =>
+                String(e.code || '').toLowerCase().includes(q) ||
+                String(e.name || '').toLowerCase().includes(q) ||
+                String(e.email || '').toLowerCase().includes(q)
+            );
+        }
+        const page = Math.max(1, Number(filters.page || 1));
+        const pageSize = Math.max(1, Number(filters.pageSize || 10));
+        const start = (page - 1) * pageSize;
+        return {
+            data: list.slice(start, start + pageSize),
+            total: list.length,
+            page,
+            pageSize,
+            totalPages: Math.max(1, Math.ceil(list.length / pageSize)),
+            totalEmployees: list.length,
+            activeEmployees: list.filter(e => e.is_active).length,
+            fullTimeCount: list.filter(e => e.employment_type === 'FULL_TIME').length,
+            partTimeCount: list.filter(e => e.employment_type === 'PART_TIME').length,
+            chainTotal: _integratedEmployeesCache.length
+        };
+    };
+
+    ReveAdminAPI.getEmployeeDetail = async function (empId) {
+        if (!isIntegratedMode() && _origGetEmployeeDetail) return _origGetEmployeeDetail(empId);
+        const res = await adminBackendFetch('/api/admin/employees/' + encodeURIComponent(empId));
+        const logs = Array.isArray(res?.attendanceLogs) ? res.attendanceLogs : [];
+        return {
+            employee: _mapEmpRow(res),
+            attendanceLogs: logs,
+            shiftStats: { totalShifts: logs.length }
+        };
+    };
+
+    ReveAdminAPI.saveEmployee = async function (payload) {
+        if (!isIntegratedMode() && _origSaveEmployee) return _origSaveEmployee(payload);
+        const rawBranch = payload.branchId != null ? String(payload.branchId).trim() : '';
+        const body = {
+            employeeCode: payload.code || payload.employeeCode,
+            fullName: payload.name || payload.fullName,
+            phone: payload.phone || null,
+            email: payload.email || null,
+            jobTitle: payload.job_title || payload.jobTitle || payload.position || 'BARISTA',
+            employmentType: payload.employment_type || payload.employmentType || 'FULL_TIME',
+            branchId: /^\d+$/.test(rawBranch) ? Number(rawBranch) : undefined,
+            branchCode: (rawBranch && !/^\d+$/.test(rawBranch) && rawBranch.toLowerCase() !== 'hq') ? rawBranch.toUpperCase() : undefined,
+            hireDate: payload.hire_date || payload.hireDate
+        };
+        const saved = (payload && payload.id)
+            ? await adminBackendFetch('/api/admin/employees/' + encodeURIComponent(payload.id), {
+                method: 'PUT',
+                body: JSON.stringify(body)
+            })
+            : await adminBackendFetch('/api/admin/employees', {
+                method: 'POST',
+                body: JSON.stringify(body)
+            });
+        return saved ? _mapEmpRow(saved) : saved;
+    };
+
+    ReveAdminAPI.terminateEmployee = async function (empId, reason = '') {
+        if (!isIntegratedMode() && _origTerminateEmployee) return _origTerminateEmployee(empId, reason);
+        return adminBackendFetch('/api/admin/employees/' + encodeURIComponent(empId) + '/status', {
+            method: 'PATCH',
+            body: JSON.stringify({ status: 'TERMINATED', reason })
+        });
+    };
+
+    ReveAdminAPI.getWorkShifts = async function (filters = {}) {
+        if (!isIntegratedMode() && _origGetWorkShifts) return _origGetWorkShifts(filters);
+        const rows = await adminBackendFetch('/api/admin/shifts' + _qs({
+            branchCode: filters.branchId && filters.branchId !== 'all' ? filters.branchId : undefined
+        }));
+        const shifts = Array.isArray(rows) ? rows : [];
+        return { data: shifts, shifts, total: shifts.length };
+    };
+
+    ReveAdminAPI.getAttendanceLogs = async function (filters = {}) {
+        if (!isIntegratedMode() && _origGetAttendanceLogs) return _origGetAttendanceLogs(filters);
+        const rows = await adminBackendFetch('/api/admin/attendance' + _qs({
+            branchCode: filters.branchId && filters.branchId !== 'all' ? filters.branchId : undefined
+        }));
+        const records = Array.isArray(rows) ? rows : [];
+        return { data: records, records, total: records.length };
+    };
+
+    ReveAdminAPI.getAdminUsers = async function (filters = {}) {
+        const rows = await adminBackendFetch('/api/admin/users');
+        let list = (Array.isArray(rows) ? rows : []).map(u => {
+            const roleScopes = Array.isArray(u.roleScopes) ? u.roleScopes.map(rs => ({
+                id: rs.id,
+                roleCode: rs.role_code,
+                roleName: rs.role_name,
+                scopeType: rs.scope_type,
+                marketId: rs.market_code || '',
+                branchId: rs.branch_code || '',
+                isActive: rs.is_active !== false
+            })) : [];
+            const scopeBranch = u.branch_code || (u.market_code ? 'MARKET:' + u.market_code : 'ALL');
+            return {
+                id: u.id,
+                username: u.username,
+                fullName: u.full_name || u.username,
+                employeeCode: u.employee_code || '',
+                employeeId: u.employee_id || null,
+                email: u.email,
+                role: u.role_code || 'BARISTA',
+                roleName: u.role_name || '',
+                scopeType: u.scope_type || 'GLOBAL',
+                marketCode: u.market_code || '',
+                branchCode: u.branch_code || '',
+                scopeBranch,
+                roleScopes,
+                status: u.status || 'ACTIVE',
+                lastLoginAt: u.last_login_at
+            };
+        });
+        if (filters.role && filters.role !== 'ALL' && filters.role !== 'all') {
+            list = list.filter(u => u.role === filters.role);
+        }
+        if (filters.status && filters.status !== 'ALL' && filters.status !== 'all') {
+            list = list.filter(u => u.status === filters.status);
+        }
+        if (filters.scopeBranch && filters.scopeBranch !== 'ALL' && filters.scopeBranch !== 'all') {
+            list = list.filter(u => u.scopeBranch === filters.scopeBranch || u.branchCode === filters.scopeBranch || u.marketCode === filters.scopeBranch);
+        }
+        if (filters.search) {
+            const q = String(filters.search).toLowerCase();
+            list = list.filter(u =>
+                String(u.username || '').toLowerCase().includes(q) ||
+                String(u.fullName || '').toLowerCase().includes(q) ||
+                String(u.employeeCode || '').toLowerCase().includes(q) ||
+                String(u.email || '').toLowerCase().includes(q)
+            );
+        }
+        return list;
+    };
+
+    ReveAdminAPI.saveAdminUser = async function (payload) {
+        if (!isIntegratedMode() && _origSaveAdminUser) return _origSaveAdminUser(payload);
+        if (payload && payload.id) {
+            return adminBackendFetch('/api/admin/users/' + encodeURIComponent(payload.id), {
+                method: 'PUT',
+                body: JSON.stringify({
+                    email: payload.email,
+                    password: payload.password || undefined,
+                    role: payload.role,
+                    scopeBranch: payload.scopeBranch,
+                    roleScopes: payload.roleScopes,
+                    status: payload.status
+                })
+            });
+        }
+        return adminBackendFetch('/api/admin/users', {
+            method: 'POST',
+            body: JSON.stringify({
+                username: payload.username,
+                email: payload.email,
+                password: payload.password,
+                employeeCode: payload.employeeCode,
+                employeeId: payload.employeeId,
+                role: payload.role,
+                scopeBranch: payload.scopeBranch,
+                roleScopes: payload.roleScopes
+            })
+        });
     };
 
     ReveAdminAPI.toggleAdminUserStatus = async function (userId) {
@@ -15422,8 +17006,692 @@
         });
     };
 
+    ReveAdminAPI.getAdminRolesAndMatrix = async function () {
+        if (!isIntegratedMode() && _origGetAdminRolesAndMatrix) return _origGetAdminRolesAndMatrix();
+        const data = await adminBackendFetch('/api/admin/roles');
+        const roles = (Array.isArray(data?.roles) ? data.roles : []).map(r => ({
+            id: r.id,
+            code: r.code,
+            name: r.name,
+            description: r.description || r.name,
+            isSystem: r.is_system !== false,
+            scope: r.code === 'SUPER_ADMIN' || r.code === 'OPS_MANAGER' || r.code === 'ACCOUNTANT' ? 'ALL' : 'BRANCH'
+        }));
+        const perms = Array.isArray(data?.permissions) ? data.permissions : [];
+        const rolePerms = Array.isArray(data?.rolePermissions) ? data.rolePermissions : [];
+        const matrix = {};
+        _integratedRolePermsCache = {};
+        roles.forEach(r => {
+            matrix[r.code] = {};
+            _integratedRolePermsCache[r.code] = new Set();
+        });
+        rolePerms.forEach(rp => {
+            const rc = rp.role_code;
+            const pc = String(rp.permission_code || '');
+            if (!matrix[rc]) matrix[rc] = {};
+            if (!_integratedRolePermsCache[rc]) _integratedRolePermsCache[rc] = new Set();
+            _integratedRolePermsCache[rc].add(pc);
+            const parts = pc.split('.');
+            if (parts.length === 2) {
+                const mod = parts[0];
+                const act = parts[1].toLowerCase();
+                if (!matrix[rc][mod]) matrix[rc][mod] = {};
+                matrix[rc][mod][act] = true;
+            }
+        });
+        return { roles, modules: perms, matrix };
+    };
+
+    ReveAdminAPI.updateRolePermissionsBatch = async function (roleCode, changes = []) {
+        if (!isIntegratedMode() && _origUpdateRolePermissionsBatch) return _origUpdateRolePermissionsBatch(roleCode, changes);
+        if (!_integratedRolePermsCache[roleCode]) {
+            await ReveAdminAPI.getAdminRolesAndMatrix();
+        }
+        const permSet = new Set(_integratedRolePermsCache[roleCode] || []);
+        (Array.isArray(changes) ? changes : []).forEach(c => {
+            const code = `${String(c.moduleKey || '').toUpperCase()}.${String(c.actionKey || '').toUpperCase()}`;
+            if (c.allowed) permSet.add(code);
+            else permSet.delete(code);
+        });
+        return adminBackendFetch('/api/admin/roles/' + encodeURIComponent(roleCode) + '/permissions', {
+            method: 'PUT',
+            body: JSON.stringify({ permissionCodes: Array.from(permSet) })
+        });
+    };
+
+    ReveAdminAPI.getAuditLogsFiltered = async function (filters = {}) {
+        if (!isIntegratedMode() && _origGetAuditLogsFiltered) return _origGetAuditLogsFiltered(filters);
+        const page = Math.max(1, Number(filters.page || 1));
+        const pageSize = Math.max(1, Number(filters.pageSize || 20));
+        const pageData = await adminBackendFetch('/api/admin/audit-logs' + _qs({
+            module: filters.module && filters.module !== 'ALL' ? filters.module : undefined,
+            action: filters.action && filters.action !== 'ALL' ? filters.action : undefined,
+            q: filters.search || filters.q,
+            page: page - 1,
+            size: pageSize
+        }));
+        const items = Array.isArray(pageData?.items) ? pageData.items : [];
+        const total = Number(pageData?.total !== undefined ? pageData.total : items.length);
+        const data = items.map(l => ({
+            id: l.id,
+            createdAt: l.created_at,
+            timestamp: l.created_at,
+            username: l.actor_username || 'system',
+            actorName: l.actor_username || 'Hệ thống',
+            fullName: l.actor_username || 'Hệ thống',
+            role: l.actor_role_snapshot || 'SYSTEM',
+            action: l.action,
+            actionDesc: l.reason || l.action || '',
+            detail: l.reason || '',
+            module: l.entity_type,
+            entityType: l.entity_type,
+            targetType: l.entity_type,
+            entityId: l.entity_id,
+            targetId: l.entity_id,
+            targetName: l.entity_name_snapshot || l.entity_id,
+            branchCode: l.branch_code || 'ALL',
+            scopeSnapshot: l.branch_code ? { scopeType: 'BRANCH', branchCode: l.branch_code } : { scopeType: 'GLOBAL' },
+            status: l.result_status || 'SUCCESS',
+            resultStatus: l.result_status || 'SUCCESS',
+            result: l.result_status || 'SUCCESS',
+            details: l.reason || '',
+            reason: (l.result_status && l.result_status !== 'SUCCESS') ? (l.reason || '') : '',
+            beforeValue: l.before_data || null,
+            afterValue: l.after_data || null
+        }));
+        const actorsMap = new Map();
+        data.forEach(d => {
+            if (d.username && !actorsMap.has(d.username)) {
+                actorsMap.set(d.username, { username: d.username, fullName: d.actorName });
+            }
+        });
+        return {
+            data,
+            total,
+            page,
+            pageSize,
+            totalPages: Math.max(1, Math.ceil(total / pageSize)),
+            actors: Array.from(actorsMap.values()),
+            kpis: {
+                totalAll: total,
+                successCount: data.filter(d => d.status === 'SUCCESS').length,
+                blockedCount: data.filter(d => d.status !== 'SUCCESS').length,
+                securityFinanceCount: data.filter(d => d.module === 'SYSTEM' || d.module === 'FINANCE_BI').length,
+                otherCount: 0
+            }
+        };
+    };
+
     ReveAdminAPI.getSettings = async function () {
         return adminBackendFetch('/api/admin/settings');
+    };
+
+    ReveAdminAPI.saveSettings = async function (payload) {
+        if (!isIntegratedMode() && _origSaveSettings) return _origSaveSettings(payload);
+        return adminBackendFetch('/api/admin/settings', {
+            method: 'PUT',
+            body: JSON.stringify(payload || {})
+        });
+    };
+
+    // Finance, BI Dashboard & DSS Integration (FE-INT-03B)
+    const _origEnsureCostsLoaded = ReveAdminAPI.ensureCostsLoaded ? ReveAdminAPI.ensureCostsLoaded.bind(ReveAdminAPI) : null;
+    const _origGetPnlReport = ReveAdminAPI.getPnlReport ? ReveAdminAPI.getPnlReport.bind(ReveAdminAPI) : null;
+    const _origGetBranchBenchmark = ReveAdminAPI.getBranchBenchmark ? ReveAdminAPI.getBranchBenchmark.bind(ReveAdminAPI) : null;
+    const _origGetOperatingExpenses = ReveAdminAPI.getOperatingExpenses ? ReveAdminAPI.getOperatingExpenses.bind(ReveAdminAPI) : null;
+    const _origAddOperatingExpense = ReveAdminAPI.addOperatingExpense ? ReveAdminAPI.addOperatingExpense.bind(ReveAdminAPI) : null;
+    const _origGetProductMargins = ReveAdminAPI.getProductMargins ? ReveAdminAPI.getProductMargins.bind(ReveAdminAPI) : null;
+    const _origGetDashboardStats = ReveAdminAPI.getDashboardStats ? ReveAdminAPI.getDashboardStats.bind(ReveAdminAPI) : null;
+    const _origGetReportsData = ReveAdminAPI.getReportsData ? ReveAdminAPI.getReportsData.bind(ReveAdminAPI) : null;
+    const _origGetDssRecommendations = ReveAdminAPI.getDssRecommendations ? ReveAdminAPI.getDssRecommendations.bind(ReveAdminAPI) : null;
+
+    function _resolveFinanceRange(periodKey = 'this_month', scope = {}) {
+        if (scope && scope.fromDate && scope.toDate && (periodKey === 'custom' || scope.useCustomDates)) {
+            return { from: scope.fromDate, to: scope.toDate, label: `${scope.fromDate} → ${scope.toDate}` };
+        }
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = now.getMonth() + 1;
+        const pad2 = n => String(n).padStart(2, '0');
+        const today = `${yyyy}-${pad2(mm)}-${pad2(now.getDate())}`;
+        if (periodKey === 'all_time' || periodKey === 'all') {
+            return { from: undefined, to: undefined, label: 'Toàn thời gian' };
+        }
+        if (periodKey === 'today') {
+            return { from: today, to: today, label: 'Hôm nay' };
+        }
+        if (periodKey === 'last_month') {
+            const pm = mm === 1 ? 12 : mm - 1;
+            const py = mm === 1 ? yyyy - 1 : yyyy;
+            const lastDay = new Date(py, pm, 0).getDate();
+            return { from: `${py}-${pad2(pm)}-01`, to: `${py}-${pad2(pm)}-${pad2(lastDay)}`, label: `Tháng ${pm}/${py}` };
+        }
+        if (periodKey === 'this_quarter' || periodKey === 'quarter') {
+            const qStartMonth = Math.floor((mm - 1) / 3) * 3 + 1;
+            return { from: `${yyyy}-${pad2(qStartMonth)}-01`, to: today, label: `Quý ${Math.floor((mm - 1) / 3) + 1}/${yyyy}` };
+        }
+        if (periodKey === 'this_year' || periodKey === 'year') {
+            return { from: `${yyyy}-01-01`, to: today, label: `Năm ${yyyy}` };
+        }
+        return { from: `${yyyy}-${pad2(mm)}-01`, to: today, label: `Tháng ${mm}/${yyyy}` };
+    }
+
+    let _expenseCatsCache = [];
+    ReveAdminAPI.ensureCostsLoaded = async function () {
+        if (!isIntegratedMode() && _origEnsureCostsLoaded) return _origEnsureCostsLoaded();
+        if (_expenseCatsCache.length === 0) {
+            try {
+                const cats = await adminBackendFetch('/api/admin/finance/expense-categories');
+                _expenseCatsCache = Array.isArray(cats) ? cats : [];
+            } catch (_) {
+                _expenseCatsCache = [];
+            }
+        }
+        return { expense_categories: _expenseCatsCache };
+    };
+
+    ReveAdminAPI.getExpenseCategories = async function () {
+        const res = await ReveAdminAPI.ensureCostsLoaded();
+        return res.expense_categories || [];
+    };
+
+    ReveAdminAPI.getPnlReport = async function (branchCode = 'ALL', periodKey = 'this_month') {
+        if (!isIntegratedMode() && _origGetPnlReport) return _origGetPnlReport(branchCode, periodKey);
+        const { from, to, label } = _resolveFinanceRange(periodKey);
+        const effBranch = (branchCode && branchCode !== 'ALL' && branchCode !== 'all' && !String(branchCode).startsWith('MARKET:') && branchCode !== 'HQ')
+            ? branchCode
+            : undefined;
+        const pnl = await adminBackendFetch('/api/admin/finance/pnl' + _qs({ branchCode: effBranch, from, to }));
+        const preTaxRev = Number(pnl?.pre_tax_revenue || 0);
+        const completedOrders = Number(pnl?.completed_orders || 0);
+        const netRevInclVat = Number(pnl?.net_revenue || 0);
+        const cogs = Number(pnl?.cogs || 0);
+        const opex = Number(pnl?.opex || 0);
+        const grossProfit = Number(pnl?.grossProfit ?? (preTaxRev - cogs));
+        const operatingProfit = Number(pnl?.operatingProfit ?? pnl?.netProfit ?? (grossProfit - opex));
+        const grossMarginPct = preTaxRev > 0 ? Number(((grossProfit / preTaxRev) * 100).toFixed(2)) : 0;
+        const opexRatioPct = preTaxRev > 0 ? Number(((opex / preTaxRev) * 100).toFixed(2)) : 0;
+        const opMarginPct = preTaxRev > 0 ? Number(((operatingProfit / preTaxRev) * 100).toFixed(2)) : 0;
+        return {
+            branch_code: branchCode,
+            scope_name: branchCode === 'ALL' ? 'Toàn chuỗi Rêve Café & Tea' : branchCode,
+            period_key: periodKey,
+            period_label: label,
+            anchor_date: to || new Date().toISOString().slice(0, 10),
+            completed_orders: completedOrders,
+            aov: completedOrders > 0 ? Math.round(preTaxRev / completedOrders) : 0,
+            gross_sales: Number(pnl?.gross_revenue || 0),
+            gross_order_value: Number(pnl?.gross_order_value || 0),
+            net_revenue: preTaxRev,
+            net_revenue_incl_vat: netRevInclVat,
+            pre_tax_revenue: preTaxRev,
+            vat_collected: Number(pnl?.vat_collected || 0),
+            refunds_and_returns: Number(pnl?.refunds_and_returns || 0),
+            unpaid_completed_amount: Number(pnl?.unpaid_completed_amount || 0),
+            pending_unpaid_amount: Number(pnl?.pending_unpaid_amount || 0),
+            cash_collected: Number(pnl?.cash_collected || 0),
+            cogs,
+            cancellation_waste_cogs: Number(pnl?.cancellation_waste_cogs || 0),
+            gross_profit: grossProfit,
+            gross_margin_pct: grossMarginPct,
+            total_opex: opex,
+            opex_ratio_pct: opexRatioPct,
+            profit_after_opex: operatingProfit,
+            operating_profit: operatingProfit,
+            operating_margin_pct: opMarginPct,
+            opex_by_category: {},
+            health_status: operatingProfit < 0 ? 'Cần kiểm soát chi phí' : (opMarginPct >= 15 ? 'Ổn định' : 'Biên lợi nhuận mỏng'),
+            health_badge: operatingProfit < 0 ? 'danger' : (opMarginPct >= 15 ? 'success' : 'warning')
+        };
+    };
+
+    ReveAdminAPI.getBranchBenchmark = async function (periodKey = 'this_month') {
+        if (!isIntegratedMode() && _origGetBranchBenchmark) return _origGetBranchBenchmark(periodKey);
+        const { from, to } = _resolveFinanceRange(periodKey);
+        const res = await adminBackendFetch('/api/admin/finance/benchmark' + _qs({ from, to }));
+        const rawBranches = Array.isArray(res?.branches) ? res.branches : [];
+        const marketSummaries = {
+            HCM: { name: 'TP. Hồ Chí Minh', stores: [], net_rev: 0, profit: 0, opex: 0 },
+            HN: { name: 'Hà Nội', stores: [], net_rev: 0, profit: 0, opex: 0 },
+            DN: { name: 'Đà Nẵng', stores: [], net_rev: 0, profit: 0, opex: 0 }
+        };
+        const branches = rawBranches.map(b => {
+            const netRev = Number(b.pre_tax_revenue ?? b.net_revenue ?? 0);
+            const cogs = Number(b.cogs || 0);
+            const opex = Number(b.total_opex || 0);
+            const grossProfit = netRev - cogs;
+            const operatingProfit = grossProfit - opex;
+            const row = {
+                branch_id: b.branch_id,
+                branch_code: b.branch_code,
+                branch_name: b.branch_name,
+                market_code: b.market_code,
+                completed_orders: Number(b.completed_orders || 0),
+                net_revenue: netRev,
+                cogs,
+                gross_profit: grossProfit,
+                gross_margin_pct: netRev > 0 ? Number(((grossProfit / netRev) * 100).toFixed(2)) : 0,
+                total_opex: opex,
+                profit_after_opex: operatingProfit,
+                operating_margin_pct: netRev > 0 ? Number(((operatingProfit / netRev) * 100).toFixed(2)) : 0,
+                health_status: operatingProfit < 0 ? 'Lỗ hoạt động' : 'Ổn định',
+                health_badge: operatingProfit < 0 ? 'danger' : 'success'
+            };
+            if (marketSummaries[b.market_code]) {
+                marketSummaries[b.market_code].stores.push(row);
+                marketSummaries[b.market_code].net_rev += netRev;
+                marketSummaries[b.market_code].profit += operatingProfit;
+                marketSummaries[b.market_code].opex += opex;
+            }
+            return row;
+        });
+        branches.sort((a, b) => b.profit_after_opex - a.profit_after_opex);
+        const totalNet = branches.reduce((s, b) => s + b.net_revenue, 0);
+        const totalCogs = branches.reduce((s, b) => s + b.cogs, 0);
+        const totalOpex = branches.reduce((s, b) => s + b.total_opex, 0);
+        const totalOrders = branches.reduce((s, b) => s + b.completed_orders, 0);
+        const consolidated = {
+            completed_orders: totalOrders,
+            net_revenue: totalNet,
+            cogs: totalCogs,
+            gross_profit: totalNet - totalCogs,
+            total_opex: totalOpex,
+            profit_after_opex: totalNet - totalCogs - totalOpex
+        };
+        return { branches, consolidated, market_summaries: marketSummaries, hq_opex: 0 };
+    };
+
+    ReveAdminAPI.getOperatingExpenses = async function (filters = {}) {
+        if (!isIntegratedMode() && _origGetOperatingExpenses) return _origGetOperatingExpenses(filters);
+        const effBranch = (filters.branchCode && filters.branchCode !== 'ALL' && filters.branchCode !== 'all' && !String(filters.branchCode).startsWith('MARKET:') && filters.branchCode !== 'HQ')
+            ? filters.branchCode
+            : undefined;
+        const pageData = await adminBackendFetch('/api/admin/finance/expenses' + _qs({ branchCode: effBranch, page: 0, size: 100 }));
+        let items = (Array.isArray(pageData?.items) ? pageData.items : []).map(e => ({
+            id: e.id,
+            expense_code: e.expense_code,
+            branch_id: e.branch_id,
+            branch_code: e.branch_code || 'HQ',
+            category_id: e.category_id,
+            category_code: e.category_name || String(e.category_id || ''),
+            category_name: e.category_name || 'Chi phí vận hành',
+            cost_nature: e.cost_nature || 'DIRECT_STORE',
+            incurred_date: e.incurred_date,
+            expense_month: e.expense_month,
+            amount: Number(e.amount || 0),
+            description: e.description || '',
+            approval_status: e.approval_status || 'DRAFT'
+        }));
+        if (filters.costNature && filters.costNature !== 'ALL') {
+            items = items.filter(e => e.cost_nature === filters.costNature);
+        }
+        if (filters.search) {
+            const q = String(filters.search).toLowerCase();
+            items = items.filter(e =>
+                String(e.expense_code || '').toLowerCase().includes(q) ||
+                String(e.description || '').toLowerCase().includes(q)
+            );
+        }
+        const totalAmount = items.reduce((s, e) => s + e.amount, 0);
+        const page = Math.max(1, Number(filters.page || 1));
+        const pageSize = Math.max(1, Number(filters.pageSize || 15));
+        const start = (page - 1) * pageSize;
+        return {
+            data: items.slice(start, start + pageSize),
+            total: items.length,
+            totalAmount,
+            page,
+            pageSize,
+            totalPages: Math.max(1, Math.ceil(items.length / pageSize))
+        };
+    };
+
+    ReveAdminAPI.addOperatingExpense = async function (formData = {}) {
+        if (!isIntegratedMode() && _origAddOperatingExpense) return _origAddOperatingExpense(formData);
+        const cats = await ReveAdminAPI.getExpenseCategories();
+        const cat = cats.find(c => c.code === formData.categoryCode || String(c.id) === String(formData.categoryId)) || cats[0];
+        let branchId = null;
+        if (formData.branchCode && formData.branchCode !== 'HQ' && formData.branchCode !== 'ALL') {
+            const branches = await ReveAdminAPI.getBranches();
+            const found = (Array.isArray(branches) ? branches : []).find(b => b.code === formData.branchCode || b.branch_code === formData.branchCode);
+            if (found) branchId = found.id;
+        }
+        const created = await adminBackendFetch('/api/admin/finance/expenses', {
+            method: 'POST',
+            body: JSON.stringify({
+                categoryId: cat ? cat.id : 1,
+                costNature: formData.costNature || (branchId ? 'DIRECT_STORE' : 'HQ_SHARED'),
+                branchId,
+                incurredDate: formData.incurredDate,
+                amount: Number(formData.amount || 0),
+                description: formData.description || ''
+            })
+        });
+        return { success: true, expense: { ...created, expense_code: created?.expenseCode } };
+    };
+
+    ReveAdminAPI.getProductMargins = async function (filters = {}) {
+        if (!isIntegratedMode() && _origGetProductMargins) return _origGetProductMargins(filters);
+        const rows = await adminBackendFetch('/api/admin/finance/product-margins');
+        let list = (Array.isArray(rows) ? rows : []).map(r => ({
+            product_id: r.product_id,
+            code: r.sku_code || r.product_code,
+            name: r.product_name,
+            category: r.category_name || 'Đồ uống',
+            size: r.size_code || 'M',
+            selling_price: Number(r.selling_price || 0),
+            cogs: Number(r.unit_cogs || r.cogs || 0),
+            gross_margin_pct: Number(r.gross_margin_pct || 0),
+            units_sold: Number(r.units_sold || 0),
+            revenue: Number(r.net_revenue || 0)
+        }));
+        if (filters.search) {
+            const q = String(filters.search).toLowerCase();
+            list = list.filter(p => String(p.name || '').toLowerCase().includes(q) || String(p.code || '').toLowerCase().includes(q));
+        }
+        const page = Math.max(1, Number(filters.page || 1));
+        const pageSize = Math.max(1, Number(filters.pageSize || 15));
+        const start = (page - 1) * pageSize;
+        return { data: list.slice(start, start + pageSize), total: list.length, page, pageSize, totalPages: Math.max(1, Math.ceil(list.length / pageSize)) };
+    };
+
+    ReveAdminAPI.getDashboardStats = async function (dateRange = 'month', scope = {}) {
+        if (!isIntegratedMode() && _origGetDashboardStats) return _origGetDashboardStats(dateRange, scope);
+        const { from, to, label } = _resolveFinanceRange(dateRange === 'month' ? 'this_month' : dateRange, { ...scope, useCustomDates: dateRange === 'custom' });
+        const market = scope.marketId && scope.marketId !== 'all' ? scope.marketId : undefined;
+        const branch = scope.branchCode && scope.branchCode !== 'all' ? scope.branchCode : undefined;
+        const dash = await adminBackendFetch('/api/admin/bi/dashboard' + _qs({ from, to, market, branch }));
+        const k = dash?.kpi || {};
+        const preTaxRev = Number(k.pre_tax_revenue ?? k.net_revenue ?? 0);
+        const cogs = Number(k.total_cogs || 0);
+        const grossProfit = preTaxRev - cogs;
+        const totalOrders = Number(k.total_orders || 0);
+        const completedOrders = Number(k.completed_orders || 0);
+        const cancelledOrders = Number(k.cancelled_orders || 0);
+        let totalOpex = null;
+        let profitAfterOpex = null;
+        let benchmarkBranches = [];
+        try {
+            const pnl = await adminBackendFetch('/api/admin/finance/pnl' + _qs({ branchCode: branch, from, to }));
+            totalOpex = Number(pnl?.opex || 0);
+            profitAfterOpex = Number(pnl?.operatingProfit ?? pnl?.netProfit ?? (grossProfit - totalOpex));
+        } catch (_) {}
+        try {
+            const bm = await adminBackendFetch('/api/admin/finance/benchmark' + _qs({ from, to }));
+            benchmarkBranches = Array.isArray(bm?.branches) ? bm.branches : [];
+        } catch (_) {}
+        let lowStockCount = 0;
+        let expiringBatchesCount = 0;
+        try {
+            const dss = await adminBackendFetch('/api/admin/dss/actions' + _qs({ branch }));
+            lowStockCount = Array.isArray(dss?.lowStockAlerts) ? dss.lowStockAlerts.length : 0;
+            expiringBatchesCount = Array.isArray(dss?.expiredAlerts)
+                ? dss.expiredAlerts.reduce((sum, e) => sum + Number(e.expired_batches || 1), 0)
+                : 0;
+        } catch (_) {}
+        let topProductRows = [];
+        try {
+            const pm = await adminBackendFetch('/api/admin/finance/product-margins');
+            topProductRows = (Array.isArray(pm) ? pm : []).filter(p => Number(p.units_sold || 0) > 0).slice(0, 5);
+        } catch (_) {}
+        const byBranch = Array.isArray(dash?.byBranch) ? dash.byBranch : [];
+        const byChannel = Array.isArray(dash?.byChannel) ? dash.byChannel : [];
+        const sumChannelRev = byChannel.reduce((s, c) => s + Number(c.net_revenue || 0), 0);
+        const bmMap = new Map(benchmarkBranches.map(b => [b.branch_code, b]));
+        const mergedBranches = byBranch.map(b => {
+            const bm = bmMap.get(b.branch_code) || {};
+            const nr = Number(bm.pre_tax_revenue ?? bm.net_revenue ?? b.net_revenue ?? 0);
+            const cogsVal = Number(bm.cogs || 0);
+            const opexVal = Number(bm.total_opex || 0);
+            const gp = nr - cogsVal;
+            const op = gp - opexVal;
+            return {
+                branch_code: b.branch_code,
+                branch_name: b.branch_name,
+                market_code: b.market_code,
+                market_name: b.market_code,
+                orders: Number(bm.completed_orders ?? b.order_count ?? 0),
+                completed_orders: Number(bm.completed_orders ?? b.order_count ?? 0),
+                net_revenue: nr,
+                cogs: cogsVal,
+                gross_profit: gp,
+                opex: opexVal,
+                total_opex: opexVal,
+                profit_after_opex: op,
+                gross_margin_pct: nr > 0 ? Number(((gp / nr) * 100).toFixed(1)) : 0,
+                operating_margin_pct: nr > 0 ? Number(((op / nr) * 100).toFixed(1)) : 0
+            };
+        });
+        const tsLabels = mergedBranches.map(b => b.branch_code);
+        const tsRevs = mergedBranches.map(b => b.net_revenue);
+        const tsGp = mergedBranches.map(b => b.gross_profit);
+        const tsOp = mergedBranches.map(b => b.profit_after_opex);
+        const tsOrders = mergedBranches.map(b => b.orders);
+        return {
+            periodLabel: label,
+            granularity: scope.granularity || 'day',
+            summary: {
+                totalRevenue: preTaxRev,
+                netRevenueInclVat: Number(k.net_revenue || 0),
+                grossRevenue: Number(k.gross_revenue || 0),
+                vatAmount: Number(k.vat_amount || 0),
+                totalSubtotal: Number(k.gross_revenue || 0),
+                totalDiscount: 0,
+                totalShipping: 0,
+                refundedAmount: Number(k.refunds_and_returns || 0),
+                totalRefunded: Number(k.total_refunded || 0),
+                totalReturned: Number(k.total_returned || 0),
+                activeOrders: completedOrders,
+                totalOrders,
+                cancelledOrdersCount: cancelledOrders,
+                cancelRatePct: totalOrders > 0 ? Number(((cancelledOrders / totalOrders) * 100).toFixed(1)) : 0,
+                estimatedCOGS: cogs,
+                grossProfit,
+                profitMargin: preTaxRev > 0 ? Number(((grossProfit / preTaxRev) * 100).toFixed(1)) : 0,
+                totalOpex: totalOpex ?? 0,
+                profitAfterOpex,
+                operatingMargin: (profitAfterOpex !== null && preTaxRev > 0) ? Number(((profitAfterOpex / preTaxRev) * 100).toFixed(1)) : 0,
+                todayRevenue: preTaxRev,
+                aov: completedOrders > 0 ? Math.round(preTaxRev / completedOrders) : 0,
+                totalCustomers: 0,
+                momGrowthPct: null
+            },
+            branchSummary: mergedBranches,
+            channelSummary: byChannel.map(c => {
+                const nr = Number(c.net_revenue || 0);
+                const ord = Number(c.order_count || 0);
+                return {
+                    channel_code: c.channel_code,
+                    channel_name: c.channel_name,
+                    orders: ord,
+                    net_revenue: nr,
+                    share_pct: sumChannelRev > 0 ? Number(((nr / sumChannelRev) * 100).toFixed(1)) : 0,
+                    aov: ord > 0 ? Math.round(nr / ord) : 0
+                };
+            }),
+            charts: {
+                timeSeries: {
+                    labels: tsLabels,
+                    revenues: tsRevs,
+                    grossProfits: tsGp,
+                    operatingProfits: tsOp,
+                    ordersCount: tsOrders
+                },
+                statusDistribution: {
+                    labels: byChannel.map(c => c.channel_name || c.channel_code),
+                    revenues: byChannel.map(c => Number(c.net_revenue || 0)),
+                    counts: byChannel.map(c => Number(c.order_count || 0)),
+                    colors: ['#8C292E', '#C49A6C', '#2E7D32', '#1565C0']
+                },
+                topProducts: {
+                    labels: topProductRows.map(p => p.product_name || p.sku_code),
+                    quantities: topProductRows.map(p => Number(p.units_sold || 0)),
+                    revenues: topProductRows.map(p => Number(p.net_revenue || 0))
+                },
+                revenueTrend: { labels: tsLabels, data: tsRevs }
+            },
+            alerts: { lowStockCount, expiringBatchesCount, endingPromosCount: 0 }
+        };
+    };
+
+    ReveAdminAPI.getReportsData = async function (period = 'month', scope = {}) {
+        if (!isIntegratedMode() && _origGetReportsData) return _origGetReportsData(period, scope);
+        const stats = await ReveAdminAPI.getDashboardStats(period, scope);
+        const margins = await ReveAdminAPI.getProductMargins({ page: 1, pageSize: 100 });
+        const branches = stats.branchSummary || [];
+        const marketMap = new Map();
+        const totalNet = branches.reduce((s, b) => s + Number(b.net_revenue || 0), 0);
+        branches.forEach(b => {
+            const mc = b.market_code || 'OTHER';
+            if (!marketMap.has(mc)) {
+                marketMap.set(mc, { market_code: mc, market_name: mc, branch_count: 0, completed_orders: 0, net_revenue: 0, gross_profit: 0 });
+            }
+            const m = marketMap.get(mc);
+            m.branch_count += 1;
+            m.completed_orders += Number(b.completed_orders || 0);
+            m.net_revenue += Number(b.net_revenue || 0);
+            m.gross_profit += Number(b.gross_profit || 0);
+        });
+        const markets = Array.from(marketMap.values()).map(m => ({
+            ...m,
+            share_pct: totalNet > 0 ? Number(((m.net_revenue / totalNet) * 100).toFixed(1)) : 0,
+            gross_margin_pct: m.net_revenue > 0 ? Number(((m.gross_profit / m.net_revenue) * 100).toFixed(1)) : 0,
+            avg_rev_per_branch: m.branch_count > 0 ? Math.round(m.net_revenue / m.branch_count) : 0,
+            avg_orders_per_branch: m.branch_count > 0 ? Math.round(m.completed_orders / m.branch_count) : 0
+        }));
+        let vouchersList = [];
+        try {
+            const rawVouchers = await adminBackendFetch('/api/admin/vouchers');
+            vouchersList = (Array.isArray(rawVouchers) ? rawVouchers : []).map(v => ({
+                code: v.code,
+                name: v.name,
+                discount_type: v.discount_type,
+                discount_value: Number(v.discount_value || 0),
+                usage_count: Number(v.confirmed_usage_count ?? v.used_count ?? 0),
+                total_discount_given: Number(v.total_discount_given || 0)
+            }));
+        } catch (_) {}
+        return {
+            stats,
+            anchorDate: scope.toDate || new Date().toISOString().slice(0, 10),
+            categories: [],
+            products: margins.data || [],
+            branches,
+            markets,
+            channels: stats.channelSummary || [],
+            fulfillments: [],
+            vouchers: vouchersList,
+            customersSummary: { totalCustomers: 0, activeInScopeCount: 0, repeatCount: 0, repeatRate: 0, identifiedOrdersCount: 0, segments: [] },
+            calendarEvents: [],
+            timeseries: stats.charts.timeSeries
+        };
+    };
+
+    const _origGetDecisionSupportData = ReveAdminAPI.getDecisionSupportData ? ReveAdminAPI.getDecisionSupportData.bind(ReveAdminAPI) : null;
+    ReveAdminAPI.getDecisionSupportData = async function (scope = {}) {
+        if (!isIntegratedMode() && _origGetDecisionSupportData) return _origGetDecisionSupportData(scope);
+        const rec = await ReveAdminAPI.getDssRecommendations({ branchCode: scope.branchCode });
+        return {
+            peakHour: { label: '—', avg_orders: 0, avg_revenue: 0 },
+            offPeakHour: { label: '—', avg_orders: 0, avg_revenue: 0 },
+            hourlySeries: [],
+            branchPeaks: [],
+            findings: rec.findings || []
+        };
+    };
+
+    ReveAdminAPI.getDssRecommendations = async function (filters = {}) {
+        if (!isIntegratedMode() && _origGetDssRecommendations) return _origGetDssRecommendations(filters);
+        const branch = filters.branchCode && filters.branchCode !== 'ALL' && filters.branchCode !== 'all' ? filters.branchCode : undefined;
+        const actionsRes = await adminBackendFetch('/api/admin/dss/actions' + _qs({ branch }));
+        const lowStock = Array.isArray(actionsRes?.lowStockAlerts) ? actionsRes.lowStockAlerts : [];
+        const expired = Array.isArray(actionsRes?.expiredAlerts) ? actionsRes.expiredAlerts : [];
+        const findings = [
+            ...lowStock.map((a, idx) => ({
+                id: `DSS-LOW-${a.branch_code}-${a.item_code}-${idx}`,
+                group: 'INVENTORY_SUPPLIERS',
+                groupLabel: 'Tồn kho & NCC',
+                priority: 'HIGH',
+                nature: 'RULE_BASED_FINDING',
+                title: `Tồn kho thấp: ${a.item_name} (${a.branch_code})`,
+                targetObject: `${a.item_name} · ${a.branch_code}`,
+                periodLabel: 'Thời điểm hiện tại',
+                evidenceMetric: 'Tồn khả dụng',
+                evidenceValue: `Khả dụng ${a.available_qty} <= ngưỡng ${a.min_stock_threshold}`,
+                criteria: 'available_qty <= min_stock_threshold',
+                factorsToVerify: 'Đơn đặt hàng đang giao (PO) và nhu cầu ca tiếp theo',
+                recommendation: `Đề xuất tạo phiếu nhập hàng bổ sung cho ${a.item_name} tại ${a.branch_code}`,
+                targetView: 'inventory',
+                description: `Khả dụng ${a.available_qty} <= ngưỡng tối thiểu ${a.min_stock_threshold}.`,
+                status: 'OPEN'
+            })),
+            ...expired.map((e, idx) => ({
+                id: `DSS-EXP-${e.branch_code}-${e.item_code}-${idx}`,
+                group: 'INVENTORY_SUPPLIERS',
+                groupLabel: 'Tồn kho & NCC',
+                priority: 'HIGH',
+                nature: 'RULE_BASED_FINDING',
+                title: `Hàng hết hạn: ${e.item_name} (${e.branch_code})`,
+                targetObject: `${e.item_name} · ${e.branch_code}`,
+                periodLabel: 'Thời điểm hiện tại',
+                evidenceMetric: 'Giá trị tồn hư hỏng',
+                evidenceValue: `${e.expired_batches} lô hết hạn · ${Number(e.expired_value || 0).toLocaleString('vi-VN')} đ`,
+                criteria: 'expired_at < CURRENT_DATE AND remaining_qty > 0',
+                factorsToVerify: 'Kiểm kê thực tế lô hàng tại kho chi nhánh trước khi xuất hủy',
+                recommendation: `Xuất hủy ${e.expired_batches} lô hết hạn (${Number(e.expired_value || 0).toLocaleString('vi-VN')} đ) và điều chỉnh định mức nhập`,
+                targetView: 'inventory',
+                description: `${e.expired_batches} lô hết hạn, giá trị tồn hư hỏng ${Number(e.expired_value || 0).toLocaleString('vi-VN')} đ.`,
+                status: 'OPEN'
+            }))
+        ];
+        return {
+            rulesConfig: ReveAdminAPI.DSS_RULES_CONFIG || [],
+            groupCoverage: [
+                { group: 'INVENTORY_SUPPLIERS', label: 'Tồn kho & Hết hạn', status: 'FULL', note: `${lowStock.length} cảnh báo tồn thấp, ${expired.length} lô hết hạn` }
+            ],
+            findings,
+            allFindingsCount: findings.length,
+            recommendations: findings
+        };
+    };
+
+    ReveAdminAPI.simulateBreakEven = async function (params = {}) {
+        if (!isIntegratedMode()) {
+            return ReveAdminAPI.calculateBreakEven ? ReveAdminAPI.calculateBreakEven(params) : { valid: false, reason: 'Unavailable' };
+        }
+        const fixedCost = Number(params.fixedCosts ?? params.fixedCost ?? 0);
+        const avgPrice = Number(params.avgPrice ?? params.revenue ?? 0);
+        const avgVarCost = Number(params.avgVarCost ?? params.variableCosts ?? 0);
+        const res = await adminBackendFetch('/api/admin/dss/simulate', {
+            method: 'POST',
+            body: JSON.stringify({ fixedCost, avgPrice, avgVarCost })
+        });
+        if (!res?.feasible) {
+            return {
+                valid: false,
+                feasible: false,
+                reason: res?.reason || 'NO_BREAK_EVEN_NON_POSITIVE_MARGIN',
+                breakEvenUnits: null,
+                breakEvenRevenue: null,
+                unitContributionMargin: Number(res?.unitContributionMargin || 0)
+            };
+        }
+        const units = Number(res.breakEvenUnits || 0);
+        const beRev = Number(res.breakEvenRevenue || 0);
+        const cmr = avgPrice > 0 ? ((Number(res.unitContributionMargin || 0) / avgPrice) * 100) : 0;
+        return {
+            valid: true,
+            feasible: true,
+            reason: res.reason,
+            breakEvenUnits: units,
+            breakEvenRevenue: beRev,
+            contributionMarginRatioPct: Number(cmr.toFixed(1)),
+            safetyMarginPct: 0,
+            revenue: avgPrice,
+            variableCosts: avgVarCost,
+            fixedCosts: fixedCost,
+            note: `Sản lượng hòa vốn: ${units.toLocaleString('vi-VN')} đơn vị (Doanh thu hòa vốn: ${beRev.toLocaleString('vi-VN')} đ)`
+        };
     };
 
     // Gắn ReveAdminAPI vào global window

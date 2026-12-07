@@ -1484,6 +1484,9 @@ function formatCurrency(amount) {
 
 function getProductById(id) {
     const numId = Number(id);
+    if (typeof window !== 'undefined' && window.__REVE_LIVE_PRODUCTS_MAP && window.__REVE_LIVE_PRODUCTS_MAP.has(String(numId))) {
+        return window.__REVE_LIVE_PRODUCTS_MAP.get(String(numId));
+    }
     let prod = PRODUCTS.find(item => item.id === numId) || null;
     if (prod && typeof localStorage !== 'undefined') {
         try {
@@ -1508,6 +1511,10 @@ function getProductById(id) {
 function getProductBySlug(slug) {
     if (!slug) return null;
     const clean = String(slug).toLowerCase().trim().replace(/^\/+|\/+$/g, '').split('/').pop();
+    if (typeof window !== 'undefined' && window.__REVE_LIVE_PRODUCTS_MAP) {
+        if (window.__REVE_LIVE_PRODUCTS_MAP.has('slug:' + clean)) return window.__REVE_LIVE_PRODUCTS_MAP.get('slug:' + clean);
+        if (window.__REVE_LIVE_PRODUCTS_MAP.has(clean)) return window.__REVE_LIVE_PRODUCTS_MAP.get(clean);
+    }
     return PRODUCTS.find(p => p.slug === clean || String(p.id) === clean) || null;
 }
 
@@ -1648,12 +1655,13 @@ function getProductOptionsConfig(product) {
     const isAccessory = product.category === 'phu-kien-reve' || Boolean(product.isAccessory);
     const isPackaged = product.category === 'ca-phe-dong-goi' || product.category === 'bot-matcha' || Boolean(product.isPackaged);
     const isCake = product.category === 'banh-ngot' || Boolean(product.isCake);
-    const isDrink = !isAccessory && !isPackaged && !isCake && (product.isDrink !== undefined ? Boolean(product.isDrink) : false);
+    const hasLiveDrinkData = Boolean(product.has_topping) || Boolean(product.hasTopping) || (Array.isArray(product.skus) && product.skus.length > 0) || (Array.isArray(product.sizes) && product.sizes.length > 0);
+    const isDrink = !isAccessory && !isPackaged && !isCake && (product.isDrink !== undefined ? Boolean(product.isDrink) : hasLiveDrinkData);
 
-    const hasSize = isDrink && Array.isArray(product.sizes) && product.sizes.length > 0;
+    const hasSize = isDrink && ((Array.isArray(product.sizes) && product.sizes.length > 0) || (Array.isArray(product.skus) && product.skus.length > 0));
     const hasSugar = isDrink && (product.hasSugar !== undefined ? Boolean(product.hasSugar) : true);
     const hasIce = isDrink && (product.hasIce !== undefined ? Boolean(product.hasIce) : true);
-    const hasTopping = isDrink && Boolean(product.hasTopping) && Array.isArray(product.allowedToppings) && product.allowedToppings.length > 0;
+    const hasTopping = isDrink && (Boolean(product.hasTopping) || Boolean(product.has_topping) || (Array.isArray(product.allowedToppings) && product.allowedToppings.length > 0));
     const hasCapacity = (isAccessory || isPackaged) && Boolean(product.hasCapacity);
     const hasColor = isAccessory && Boolean(product.hasColor);
 

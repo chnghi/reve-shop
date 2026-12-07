@@ -79,13 +79,23 @@
             if (!s || !session.isCurrent('CUSTOMER',stamp) || !positiveId(p?.id) || String(p.id)!==s.identityId || !text(p.full_name) || p.status!=='ACTIVE') invalid();
             return p;
         }
+        async function switchAdminRole(roleScopeId) {
+            if (session.mode!=='INTEGRATED') throw new Error('DEMO_API_DISABLED');
+            const stamp=session.capture('ADMIN');
+            if (!stamp.token) throw new Error('AUTH_REQUIRED');
+            const data=await request('ADMIN','/api/admin/auth/switch-role',{method:'POST',json:{roleScopeId:Number(roleScopeId)}});
+            if (!session.isCurrent('ADMIN',stamp)) throw new Error('STALE_AUTH_REQUEST');
+            validateAdmin(data);
+            session.setSession('ADMIN',data,stamp);
+            return await adminProfile();
+        }
         async function logout(context) {
             const token=session.getToken(context);session.clearSession(context);
             if (context==='ADMIN' && token && session.mode==='INTEGRATED') {
                 try {await adminClient.request('/api/admin/auth/logout',{method:'POST',tokenProvider:()=>token});} catch (_) { /* Local logout remains final. */ }
             }
         }
-        return {request,adminProfile,customerProfile,logout,safeRedirect,
+        return {request,adminProfile,customerProfile,switchAdminRole,logout,safeRedirect,
             loginCustomer:(identifier,password)=>authenticate('CUSTOMER','/api/v1/auth/login',{identifier,password}),
             registerCustomer:payload=>authenticate('CUSTOMER','/api/v1/auth/register',payload),
             loginAdmin:(username,password)=>authenticate('ADMIN','/api/admin/auth/login',{username,password}),
@@ -106,7 +116,7 @@
         const get=()=>auth || (auth=createAuthService({session:root.ReveSession,
             customerClient:client('CUSTOMER'),adminClient:client('ADMIN')}));
         const api={safeRedirect};
-        for(const name of ['request','adminProfile','customerProfile','logout','loginCustomer','registerCustomer','loginAdmin','demoSession']) api[name]=(...args)=>get()[name](...args);
+        for(const name of ['request','adminProfile','customerProfile','switchAdminRole','logout','loginCustomer','registerCustomer','loginAdmin','demoSession']) api[name]=(...args)=>get()[name](...args);
         return Object.freeze(api);
     }
     return {createAuthService,safeRedirect,browser};

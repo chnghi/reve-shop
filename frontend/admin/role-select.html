@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
@@ -6,10 +6,8 @@
     <base href="/">
     <title>Chọn vai trò làm việc - Rêve Café &amp; Tea</title>
     <link rel="icon" type="image/png" href="/assets/Reve_logo.png">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="/assets/vendor/fonts/fonts.css" rel="stylesheet">
+    <link rel="stylesheet" href="/assets/vendor/fontawesome/css/all.min.css">
     <style>
         :root {
             --color-primary: #8C292E;
@@ -205,7 +203,7 @@
                 return;
             }
 
-            if (ctx.serverVerified) {
+            if (ctx.serverVerified && ctx.grants.length <= 1) {
                 window.location.replace('/admin/' + access.defaultRoute(ctx));
                 return;
             }
@@ -260,7 +258,22 @@
                         <span class="role-card-badge">${badgeText}</span>
                     `;
                     if (grant) {
-                        btn.addEventListener('click', () => {
+                        btn.addEventListener('click', async () => {
+                            if (ctx.serverVerified) {
+                                try {
+                                    if (grant.roleScopeId && grant.id !== ctx.active?.id) {
+                                        await api.switchRole(grant.roleScopeId);
+                                    }
+                                    const updatedCtx = await access.loadContext(api, sessionStorage);
+                                    window.location.replace('/admin/' + access.defaultRoute(updatedCtx));
+                                } catch (err) {
+                                    if (banner) {
+                                        banner.textContent = err?.message || 'Không thể chuyển vai trò.';
+                                        banner.style.display = 'block';
+                                    }
+                                }
+                                return;
+                            }
                             access.selectGrant(ctx, grant.id, sessionStorage, localStorage);
                             const nextCtx = { ...ctx, active: grant };
                             window.location.replace('/admin/' + access.defaultRoute(nextCtx));
