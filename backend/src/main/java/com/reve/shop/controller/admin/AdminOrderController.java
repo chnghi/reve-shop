@@ -3,6 +3,7 @@ package com.reve.shop.controller.admin;
 import com.reve.shop.common.ApiException;
 import com.reve.shop.common.ApiResponse;
 import com.reve.shop.common.PageResponse;
+import com.reve.shop.common.PiiMaskingUtil;
 import com.reve.shop.security.ScopeContext;
 import com.reve.shop.security.UserPrincipal;
 import com.reve.shop.service.OrderInventoryService;
@@ -104,6 +105,10 @@ public class AdminOrderController {
                 """ + fromJoin + where + " ORDER BY o.created_at DESC LIMIT ? OFFSET ?";
 
         List<Map<String, Object>> items = jdbc.queryForList(sql, queryParams.toArray());
+        UserPrincipal actor = scopeContext.currentUser();
+        for (Map<String, Object> item : items) {
+            PiiMaskingUtil.maskCustomerMap(item, actor);
+        }
         return ApiResponse.ok(PageResponse.of(items, safePage, safeSize, total == null ? 0 : total));
     }
 
@@ -163,15 +168,18 @@ public class AdminOrderController {
                 params.toArray()
         );
 
+        UserPrincipal actor = scopeContext.currentUser();
+        boolean maskContact = !PiiMaskingUtil.canViewFullContact(actor);
         StringBuilder csv = new StringBuilder();
         csv.append("order_code,market_code,branch_code,fulfillment_type,customer_name,customer_phone,order_status,payment_status,subtotal_amount,shipping_fee,discount_amount,tax_amount,total_amount,paid_amount,refunded_amount,created_at\n");
         for (Map<String, Object> r : rows) {
+            Object phoneVal = maskContact ? PiiMaskingUtil.maskPhone(r.get("customer_phone_snapshot")) : r.get("customer_phone_snapshot");
             csv.append(csvCell(r.get("order_code"))).append(',')
                .append(csvCell(r.get("market_code"))).append(',')
                .append(csvCell(r.get("branch_code"))).append(',')
                .append(csvCell(r.get("fulfillment_type"))).append(',')
                .append(csvCell(r.get("customer_name_snapshot"))).append(',')
-               .append(csvCell(r.get("customer_phone_snapshot"))).append(',')
+               .append(csvCell(phoneVal)).append(',')
                .append(csvCell(r.get("order_status"))).append(',')
                .append(csvCell(r.get("payment_status"))).append(',')
                .append(csvCell(r.get("subtotal_amount"))).append(',')
@@ -208,6 +216,7 @@ public class AdminOrderController {
         }
         Map<String, Object> order = new LinkedHashMap<>(rows.get(0));
         scopeContext.resolveBranchCode((String) order.get("branch_code"));
+        PiiMaskingUtil.maskCustomerMap(order, scopeContext.currentUser());
 
         Long orderId = ((Number) order.get("id")).longValue();
         order.put("items", jdbc.queryForList("SELECT * FROM order_items WHERE order_id = ?", orderId));

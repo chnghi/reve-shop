@@ -43,6 +43,9 @@ public class OrderTestSeedRunner implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
+        DatabaseIdentityGuard.assertNotProtectedDatabase(
+                jdbc.queryForObject("SELECT current_database()", String.class)
+        );
         Integer existing = jdbc.queryForObject(
                 "SELECT count(*) FROM orders WHERE order_code LIKE 'TEST-20261204-%'",
                 Integer.class

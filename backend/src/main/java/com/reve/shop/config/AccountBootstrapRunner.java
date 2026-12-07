@@ -34,6 +34,9 @@ public class AccountBootstrapRunner implements ApplicationRunner {
         if (!activateDemoAccounts) {
             return;
         }
+        DatabaseIdentityGuard.assertNotProtectedDatabase(
+                jdbc.queryForObject("SELECT current_database()", String.class)
+        );
         Integer disabledCount = jdbc.queryForObject(
                 "SELECT count(*) FROM user_accounts WHERE account_type = 'EMPLOYEE' AND status = 'DISABLED'",
                 Integer.class

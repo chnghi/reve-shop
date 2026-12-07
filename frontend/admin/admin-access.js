@@ -72,23 +72,31 @@
             if (!['GLOBAL', 'MARKET', 'BRANCH'].includes(type)) return [];
             if (type === 'MARKET' && (!market || isAll(market))) return [];
             if (type === 'BRANCH' && (!branch || isAll(branch))) return [];
-            return [{ id: role + ':' + type + ':' + market + ':' + branch, role, type,
+            return [{ id: role + ':' + type + ':' + market + ':' + branch,
+                roleScopeId: entry.id ?? entry.roleScopeId ?? null,
+                role, type,
                 market: type === 'GLOBAL' ? '' : market, branch: type === 'BRANCH' ? branch : '',
                 permissions: Array.isArray(entry.permissions) ? entry.permissions.map(p => typeof p === 'string' ? p : p.code) : [] }];
         });
     }
     function contextFor(account, matrix, selectedId) {
         const grants = grantsFor(account);
-        const active = grants.find(g => g.id === selectedId) || grants[0] || null;
+        const active = grants.find(g => g.id === selectedId || (account?.roleScopeId && g.roleScopeId === account.roleScopeId)) || grants[0] || null;
+        const explicitPerms = Array.isArray(account?.roleScopes || account?.user_role_scopes)
+            ? (account?.serverVerified === true && Array.isArray(account?.permissions) && account.permissions.length > 0
+                ? account.permissions.map(p => typeof p === 'string' ? p : p.code)
+                : (active?.permissions || []))
+            : (Array.isArray(account?.permissions) ? account.permissions.map(p => typeof p === 'string' ? p : p.code) : []);
         return { accountId: id(account?.id), username: account?.username || '', grants, active,
+            serverVerified: account?.serverVerified === true,
             matrix: matrix && typeof matrix === 'object' ? matrix : {},
-            permissions: Array.isArray(account?.roleScopes || account?.user_role_scopes) ? (active?.permissions || []) :
-                Array.isArray(account?.permissions) ? account.permissions.map(p => typeof p === 'string' ? p : p.code) : [],
+            permissions: explicitPerms,
             valid: !!active };
     }
     function can(ctx, moduleKey, action = 'view') {
         if (!ctx?.valid || !ctx.active || !['view', 'create', 'edit', 'delete', 'export'].includes(action)) return false;
         if (action === 'delete' && PROTECTED_NO_DELETE_MODULES.includes(moduleKey)) return false;
+        if (ctx.serverVerified) return Object.values(ROUTES).includes(moduleKey) && ctx.permissions.includes(moduleKey + '.' + action.toUpperCase());
         if (ctx.active.role === 'SUPER_ADMIN') return Object.values(ROUTES).includes(moduleKey);
         return ctx.matrix[ctx.active.role]?.[moduleKey]?.view === true &&
             ctx.matrix[ctx.active.role]?.[moduleKey]?.[action] === true;
@@ -110,7 +118,7 @@
         if (operation === 'customers.profile.edit') return false;
         const rule = OPERATIONS[operation];
         return !!rule && can(ctx, rule[0], rule[1]) &&
-            (!rule[2] || ctx.active.role === 'SUPER_ADMIN' || ctx.permissions.includes(rule[2]));
+            (!rule[2] || (!ctx.serverVerified && ctx.active.role === 'SUPER_ADMIN') || ctx.permissions.includes(rule[2]));
     }
     function inScope(ctx, record, resolveRecordScope) {
         if (!ctx?.valid || !record) return false;
@@ -164,6 +172,13 @@
         }
     }
     async function loadContext(api, sessionStore) {
+        if (typeof window !== 'undefined' && window.ReveSession?.mode === 'INTEGRATED') {
+            const account = await api.getVerifiedAuthContext();
+            const ctx = contextFor(account, {});
+            ctx.serverVerified = true;
+            if (!ctx.valid || !defaultRoute(ctx)) throw new Error('ACCESS_NOT_CONFIGURED');
+            return ctx;
+        }
         const identity = api.getCurrentAdmin();
         if (!identity) throw new Error('AUTH_REQUIRED');
         const [users, permissions] = await Promise.all([
@@ -249,6 +264,7 @@
     }
     // Explicit integration API for Antigravity. No automatic patching of shared Admin files.
     function selectGrant(ctx, grantId, sessionStore, localStore) {
+        if (ctx.serverVerified) throw new Error('ACTIVE_GRANT_API_UNAVAILABLE');
         if (!ctx.grants.some(g => g.id === grantId)) throw new Error('ROLE_NOT_GRANTED');
         sessionStore.setItem(KEYS.grant,JSON.stringify({accountId:ctx.accountId,grantId}));
         localStore.removeItem(KEYS.market);

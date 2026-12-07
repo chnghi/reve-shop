@@ -37,16 +37,9 @@ function getRegisteredCustomerAccounts() {
     return [...MOCK_REGISTERED_USERS, ...saved];
 }
 
-function saveRegisteredCustomerAccount(account) {
-    try {
-        const raw = localStorage.getItem(REGISTERED_USERS_KEY);
-        const list = raw ? JSON.parse(raw) : [];
-        const safeList = Array.isArray(list) ? list : [];
-        safeList.push(account);
-        localStorage.setItem(REGISTERED_USERS_KEY, JSON.stringify(safeList));
-    } catch (e) {
-        console.error('Lỗi lưu tài khoản đăng ký:', e);
-    }
+function saveRegisteredCustomerAccount() {
+    // New customer accounts and passwords are never persisted in browser storage.
+    throw new Error('LOCAL_REGISTRATION_DISABLED');
 }
 
 function findExistingCustomerAccount(phone, email) {
@@ -71,50 +64,9 @@ function findExistingCustomerAccount(phone, email) {
     return null;
 }
 
-function autoRegisterCustomerFromOrder({ name, phone, email }) {
-    const currentUser = getLoggedInUser();
-    if (currentUser) {
-        return { created: false, user: currentUser };
-    }
-
-    const existing = findExistingCustomerAccount(phone, email);
-    if (existing) {
-        return { created: false, user: null, existing: true };
-    }
-
-    const cleanPhone = String(phone || '').replace(/\s+/g, '').trim();
-    const cleanEmail = String(email || '').trim().toLowerCase();
-    const digits = cleanPhone.replace(/[^0-9]/g, '');
-    const emailPrefix = cleanEmail ? cleanEmail.split('@')[0].toLowerCase().replace(/[^a-z0-9]/g, '') : '';
-    const stableId = 'USR-' + (emailPrefix || digits || Date.now());
-    const defaultPassword = 'reve' + (digits.slice(-4) || '1234');
-    const accountEmail = cleanEmail || (digits ? `${digits}@reve.vn` : `${stableId.toLowerCase()}@reve.vn`);
-
-    const newAccount = {
-        id: stableId,
-        userId: stableId,
-        name: String(name || '').trim() || ('Khách ' + digits.slice(-4)),
-        phone: cleanPhone,
-        email: accountEmail,
-        password: defaultPassword,
-        createdAt: new Date().toISOString()
-    };
-
-    saveRegisteredCustomerAccount(newAccount);
-
-    const sessionUser = {
-        id: newAccount.id,
-        userId: newAccount.userId,
-        name: newAccount.name,
-        email: newAccount.email,
-        phone: newAccount.phone,
-        loggedInAt: new Date().toISOString()
-    };
-    sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(sessionUser));
-    updateGlobalAuthUI();
-    initCustomerIdleAutoLogout();
-
-    return { created: true, user: sessionUser, password: defaultPassword };
+function autoRegisterCustomerFromOrder() {
+    // Checkout integration is blocked; never provision an account/session locally.
+    return {created: false, user: getLoggedInUser(), pending: true};
 }
 
 window.ReveCustomerAuth = {
@@ -134,42 +86,24 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function initCustomerIdleAutoLogout() {
-    if (!getLoggedInUser()) return;
-    const IDLE_TIMEOUT_MS = 5 * 60 * 1000;
-    const IDLE_KEY = 'reve_user_last_activity';
-    let lastWrite = 0;
-
-    const recordActivity = (force = false) => {
-        const now = Date.now();
-        if (!force && now - lastWrite < 1000) return;
-        lastWrite = now;
-        try { localStorage.setItem(IDLE_KEY, String(now)); } catch (_) {}
-    };
-
-    const checkIdle = () => {
-        if (!getLoggedInUser()) return;
-        let last = lastWrite;
-        try {
-            const stored = Number(localStorage.getItem(IDLE_KEY));
-            if (stored > 0) last = Math.max(last, stored);
-        } catch (_) {}
-        if (last > 0 && Date.now() - last >= IDLE_TIMEOUT_MS) {
-            try { localStorage.removeItem(IDLE_KEY); } catch (_) {}
-            sessionStorage.removeItem(AUTH_STORAGE_KEY);
-            localStorage.removeItem(AUTH_STORAGE_KEY);
-            window.location.replace('/dang-nhap/?reason=idle');
+    if (window.__reveCustomerIdleStarted) return;
+    window.__reveCustomerIdleStarted = true;
+    const service = window.ReveSession;
+    let lastTouch = 0;
+    ['mousedown', 'keydown', 'scroll', 'touchstart', 'click'].forEach(type => {
+        document.addEventListener(type, () => {
+            if (Date.now() - lastTouch >= 1000) {service.touch('CUSTOMER'); lastTouch = Date.now();}
+        }, {passive:true});
+    });
+    service.subscribe(context => {
+        if (context !== 'CUSTOMER') return;
+        updateGlobalAuthUI();
+        if (window.location.pathname === '/tai-khoan/' || window.location.pathname === '/pages/account.html') {
+            document.querySelectorAll('.account-panel-card').forEach(el => {el.hidden = true;});
+            window.location.replace('/dang-nhap/?reason=session_expired');
         }
-    };
-
-    recordActivity(true);
-    ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click'].forEach(evt => {
-        document.addEventListener(evt, () => recordActivity(false), { passive: true });
     });
-    document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') checkIdle();
-    });
-    window.addEventListener('focus', checkIdle);
-    setInterval(checkIdle, 5000);
+    setInterval(() => { service.getSession('CUSTOMER'); }, 5000);
 }
 
 /**
@@ -177,13 +111,7 @@ function initCustomerIdleAutoLogout() {
  * @returns {Object|null}
  */
 function getLoggedInUser() {
-    try {
-        const raw = sessionStorage.getItem(AUTH_STORAGE_KEY) || localStorage.getItem(AUTH_STORAGE_KEY);
-        return raw ? JSON.parse(raw) : null;
-    } catch (e) {
-        console.error('Lỗi đọc session user:', e);
-        return null;
-    }
+    return window.ReveSession.getSession('CUSTOMER');
 }
 
 /**
@@ -235,9 +163,7 @@ function updateGlobalAuthUI() {
  * Đăng xuất người dùng
  */
 function logoutUser() {
-    sessionStorage.removeItem(AUTH_STORAGE_KEY);
-    localStorage.removeItem(AUTH_STORAGE_KEY);
-    try { localStorage.removeItem('reve_user_last_activity'); } catch (_) {}
+    window.ReveAuth.logout('CUSTOMER');
     window.location.href = '/';
 }
 
@@ -261,7 +187,11 @@ function initAuthForms() {
 /**
  * Xử lý sự kiện gửi form Đăng nhập
  */
+let customerLoginBusy = false;
+let customerRegisterBusy = false;
+
 async function handleLoginSubmit(e) {
+    if (customerLoginBusy) { e.preventDefault(); return; }
     e.preventDefault();
     clearAlertMessage('loginAlert');
 
@@ -308,88 +238,32 @@ async function handleLoginSubmit(e) {
         submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang xử lý...';
     }
 
-    // Thử đăng nhập qua REST API Spring Boot trước, nếu chưa có thì fallback sang dữ liệu local
+    customerLoginBusy = true;
     try {
-        const res = await fetch('/api/v1/auth/login', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ identifier: email.trim(), password })
-        });
-        if (res.ok) {
-            const json = await res.json();
-            const d = json && json.data;
-            if (d && d.token) {
-                if (submitBtn) {
-                    submitBtn.disabled = false;
-                    submitBtn.innerHTML = originalText;
-                }
-                const apiSession = {
-                    id: 'CUST-' + d.customerId,
-                    userId: 'CUST-' + d.customerId,
-                    customerId: d.customerId,
-                    token: d.token,
-                    name: d.fullName || 'Khách Hàng Rêve',
-                    email: d.email || '',
-                    phone: d.phone || '',
-                    currentPoints: d.currentPoints || 0,
-                    loggedInAt: new Date().toISOString()
-                };
-                sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(apiSession));
-                showAlertMessage('loginAlert', `Đăng nhập thành công! Chào mừng ${apiSession.name}. Đang chuyển trang...`, 'success');
-                setTimeout(() => {
-                    const urlParams = new URLSearchParams(window.location.search);
-                    window.location.href = urlParams.get('redirect') || '/';
-                }, 800);
-                return;
-            }
+        if (window.ReveSession.mode === 'DEMO') {
+            // GIẢ LẬP ĐĂNG NHẬP: explicit development/demo configuration only.
+            const fixture = MOCK_REGISTERED_USERS.find(u => (u.email === email || u.phone === email) && u.password === password);
+            if (!fixture) throw new Error('DEMO_LOGIN_FAILED');
+            window.ReveAuth.demoSession('CUSTOMER', fixture);
+        } else {
+            await reveApiFetch('/api/v1/auth/login', {method:'POST', json:{identifier:email.trim(), password}});
         }
-    } catch (_) {}
-
-    // GIẢ LẬP ĐĂNG NHẬP CHO FRONTEND ĐỘC LẬP:
-    setTimeout(() => {
-        if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.innerHTML = originalText;
-        }
-
-        const matched = findExistingCustomerAccount(email, email);
-        let userName = matched ? matched.name : 'Khách Hàng Rêve';
-        if (!matched) {
-            if (email.includes('@')) {
-                const prefix = email.split('@')[0];
-                userName = prefix.charAt(0).toUpperCase() + prefix.slice(1);
-            } else {
-                userName = 'Khách ' + email.slice(-4);
-            }
-        }
-
-        const cleanEmail = matched?.email || (email.includes('@') ? email.trim().toLowerCase() : `${email.trim()}@reve.vn`);
-        const stableId = matched?.id || ('USR-' + (email.includes('@') ? email.split('@')[0].toLowerCase().replace(/[^a-z0-9]/g, '') : email.replace(/[^0-9]/g, '')));
-        const userSession = {
-            id: stableId,
-            userId: stableId,
-            name: userName,
-            email: cleanEmail,
-            phone: matched?.phone || (!email.includes('@') ? email : '0901234567'),
-            loggedInAt: new Date().toISOString()
-        };
-
-        sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(userSession));
-        showAlertMessage('loginAlert', `Đăng nhập thành công! Chào mừng ${userName}. Đang chuyển trang...`, 'success');
-
-        setTimeout(() => {
-            // Kiểm tra xem có url chuyển hướng trước đó không
-            const urlParams = new URLSearchParams(window.location.search);
-            const redirectUrl = urlParams.get('redirect') || '/';
-            window.location.href = redirectUrl;
-        }, 1000);
-    }, 600);
+        showAlertMessage('loginAlert', 'Đăng nhập thành công. Đang chuyển trang...', 'success');
+        updateGlobalAuthUI();
+        window.location.href = window.ReveAuth.safeRedirect(new URLSearchParams(window.location.search).get('redirect'));
+    } catch (error) {
+        showAlertMessage('loginAlert', authErrorMessage(error));
+    } finally {
+        customerLoginBusy = false;
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = originalText; }
+    }
 }
 
 /**
  * Xử lý sự kiện gửi form Đăng ký
  */
 async function handleRegisterSubmit(e) {
+    if (customerRegisterBusy) { e.preventDefault(); return; }
     e.preventDefault();
     clearAlertMessage('registerAlert');
 
@@ -471,40 +345,20 @@ async function handleRegisterSubmit(e) {
         submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang tạo tài khoản...';
     }
 
-    // GIẢ LẬP ĐĂNG KÝ CHO FRONTEND ĐỘC LẬP:
-    setTimeout(() => {
-        if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.innerHTML = originalText;
-        }
-
-        const cleanEmail = email.trim().toLowerCase();
-        const stableId = 'USR-' + (email.split('@')[0].toLowerCase().replace(/[^a-z0-9]/g, ''));
-        saveRegisteredCustomerAccount({
-            id: stableId,
-            userId: stableId,
-            name: name,
-            email: cleanEmail,
-            phone: phone,
-            password: pwInput ? pwInput.value : '',
-            createdAt: new Date().toISOString()
-        });
-        const newUserSession = {
-            id: stableId,
-            userId: stableId,
-            name: name,
-            email: cleanEmail,
-            phone: phone,
-            loggedInAt: new Date().toISOString()
-        };
-
-        sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(newUserSession));
-        showAlertMessage('registerAlert', 'Đăng ký tài khoản Rêve thành công! Đang chuyển hướng...', 'success');
-
-        setTimeout(() => {
-            window.location.href = '/';
-        }, 1200);
-    }, 700);
+    customerRegisterBusy = true;
+    try {
+        if (window.ReveSession.mode === 'DEMO') throw new Error('DEMO_REGISTRATION_DISABLED');
+        await apiRegisterCustomer({fullName:name, phone, email, password});
+        if (pwInput) pwInput.value = '';
+        if (confirmPwInput) confirmPwInput.value = '';
+        showAlertMessage('registerAlert', 'Đăng ký thành công. Đang chuyển trang...', 'success');
+        window.location.href = '/';
+    } catch (error) {
+        showAlertMessage('registerAlert', authErrorMessage(error));
+    } finally {
+        customerRegisterBusy = false;
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = originalText; }
+    }
 }
 
 /**
@@ -601,4 +455,13 @@ function escapeHtml(str) {
             "'": '&#039;'
         }[m];
     });
+}
+
+function authErrorMessage(error) {
+    if (error?.name === 'ApiError') return error.message;
+    if (error?.message === 'AUTH_BUSY') return 'Yêu cầu đang được xử lý.';
+    if (error?.message === 'STALE_AUTH_REQUEST') return 'Phiên đã thay đổi. Vui lòng đăng nhập lại.';
+    if (error?.message === 'DEMO_REGISTRATION_DISABLED') return 'Chế độ demo không tạo tài khoản. Vui lòng dùng tài khoản mẫu.';
+    if (error?.message === 'DEMO_LOGIN_FAILED') return 'Tài khoản demo hoặc mật khẩu không chính xác.';
+    return 'Không thể xác nhận phiên đăng nhập. Vui lòng thử lại.';
 }

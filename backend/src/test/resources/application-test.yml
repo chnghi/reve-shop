@@ -1,11 +1,19 @@
 spring:
   datasource:
-    url: ${TEST_DATASOURCE_URL:jdbc:postgresql://localhost:5432/reve_shop_v2_test}
-    username: ${TEST_DATASOURCE_USERNAME:postgres}
-    password: ${TEST_DATASOURCE_PASSWORD:12345678}
+    url: ${TEST_DATASOURCE_URL:}
+    username: ${TEST_DATASOURCE_USERNAME:}
+    password: ${TEST_DATASOURCE_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  sql:
+    init:
+      mode: never
 
 reve:
+  safety:
+    enforce-test-guard: true
   bootstrap:
-    activate-demo-accounts: true
+    activate-demo-accounts: false
   seed:
-    test-orders: true
+    test-orders: false

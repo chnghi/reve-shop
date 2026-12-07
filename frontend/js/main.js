@@ -48,7 +48,118 @@ document.addEventListener("DOMContentLoaded", () => {
     if (window.lucide && typeof window.lucide.createIcons === 'function') {
         window.lucide.createIcons();
     }
+    if (window.ReveSession?.mode === 'INTEGRATED' && typeof window.apiGetProducts === 'function') {
+        initIntegratedCatalog();
+    }
 });
+
+async function initIntegratedCatalog() {
+    const grid = document.getElementById("mainProductGrid") || document.getElementById("bestsellerGrid");
+    try {
+        const branchesRes = await window.apiGetBranches();
+        const branches = Array.isArray(branchesRes) ? branchesRes : [];
+        let selected = typeof window.getSelectedBranch === 'function' ? window.getSelectedBranch() : null;
+        if (!selected || !branches.some(b => String(b.id) === String(selected.id))) {
+            selected = branches[0] || null;
+            if (selected && typeof window.setSelectedBranch === 'function') window.setSelectedBranch(selected);
+        }
+        renderIntegratedBranchBar(branches, selected);
+
+        const branchId = selected ? selected.id : undefined;
+        const [catsRes, prodsRes, toppingsRes] = await Promise.all([
+            window.apiGetCategories(),
+            window.apiGetProducts({ branchId, size: 100 }),
+            typeof window.apiGetToppings === 'function' ? window.apiGetToppings(branchId).catch(() => []) : Promise.resolve([])
+        ]);
+
+        const rawCats = Array.isArray(catsRes) ? catsRes : [];
+        const rawProds = Array.isArray(prodsRes?.items) ? prodsRes.items : (Array.isArray(prodsRes) ? prodsRes : []);
+
+        if (typeof CATEGORIES !== 'undefined' && Array.isArray(CATEGORIES)) {
+            CATEGORIES.splice(0, CATEGORIES.length, ...rawCats.map(c => ({
+                id: c.id,
+                slug: c.slug || c.id,
+                name: c.name,
+                icon: c.icon || 'coffee',
+                count: rawProds.filter(p => String(p.category_id) === String(c.id)).length
+            })));
+        }
+
+        const mappedProducts = rawProds.map(p => {
+            const minPrice = Number(p.min_price || p.effective_price || p.base_price || 0);
+            return {
+                id: p.id,
+                slug: p.slug || String(p.id),
+                name: p.name,
+                category: p.category_id || p.category_slug || '',
+                categoryId: p.category_id,
+                basePrice: minPrice,
+                price: minPrice,
+                image: p.image_url || 'assets/Reve_logo.png',
+                description: p.short_description || p.description || '',
+                isAvailable: p.status === 'ACTIVE',
+                available: p.status === 'ACTIVE',
+                skus: Array.isArray(p.skus) ? p.skus : null
+            };
+        });
+
+        if (typeof PRODUCTS !== 'undefined' && Array.isArray(PRODUCTS)) {
+            PRODUCTS.splice(0, PRODUCTS.length, ...mappedProducts);
+        }
+        if (Array.isArray(toppingsRes) && typeof TOPPINGS !== 'undefined' && Array.isArray(TOPPINGS)) {
+            TOPPINGS.splice(0, TOPPINGS.length, ...toppingsRes.map(t => ({
+                id: t.id,
+                name: t.name,
+                price: Number(t.effective_price || t.selling_price || 0)
+            })));
+        }
+
+        renderSidebarCategories();
+        renderBestsellers();
+        renderNewArrivals();
+        renderMainProducts(catalogFilterState.category || 'all');
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+            window.lucide.createIcons();
+        }
+    } catch (err) {
+        if (typeof PRODUCTS !== 'undefined' && Array.isArray(PRODUCTS)) {
+            PRODUCTS.splice(0, PRODUCTS.length);
+        }
+        if (grid) {
+            grid.innerHTML = `<div class="no-products-found" style="grid-column:1/-1;padding:24px;text-align:center;">
+                <p class="no-products-title">Không thể tải thực đơn từ máy chủ</p>
+                <p class="no-products-desc">${escapeHTML(err?.message || 'Dịch vụ tạm thời không khả dụng.')}</p>
+            </div>`;
+        }
+    }
+}
+
+function renderIntegratedBranchBar(branches, selected) {
+    if (!branches.length) return;
+    const host = document.querySelector(".catalog-toolbar, .menu-content, main");
+    if (!host) return;
+    let bar = document.getElementById("integratedBranchBar");
+    if (!bar) {
+        bar = document.createElement("div");
+        bar.id = "integratedBranchBar";
+        bar.style.cssText = "display:flex;align-items:center;gap:10px;padding:10px 14px;margin-bottom:14px;background:#FAF8F5;border:1px solid #E8DDCF;border-radius:10px;font-size:13px;";
+        host.prepend(bar);
+    }
+    bar.innerHTML = `<label for="integratedBranchSelect" style="font-weight:600;">Chi nhánh:</label>
+        <select id="integratedBranchSelect" style="padding:6px 10px;border-radius:6px;border:1px solid #D6C7B8;">
+            ${branches.map(b => `<option value="${b.id}" ${selected && String(b.id) === String(selected.id) ? 'selected' : ''}>${escapeHTML(b.name)} (${escapeHTML(b.code)})</option>`).join('')}
+        </select>`;
+    const sel = document.getElementById("integratedBranchSelect");
+    if (sel) {
+        sel.addEventListener("change", () => {
+            const chosen = branches.find(b => String(b.id) === String(sel.value));
+            if (chosen && typeof window.setSelectedBranch === 'function') {
+                window.setSelectedBranch(chosen);
+                initIntegratedCatalog();
+            }
+        });
+    }
+}
 
 /* ==========================================================================
    Banner Slider

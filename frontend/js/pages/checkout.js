@@ -9,7 +9,11 @@ let checkoutState = {
     shippingFee: 15000, // Phí giao hàng cố định 15.000đ cho mỗi đơn
     appliedVoucher: null,
     discountAmount: 0,
-    paymentMethod: 'COD'
+    paymentMethod: 'COD',
+    branchId: null,
+    quoteData: null,
+    isSubmitting: false,
+    idempotencyKey: null
 };
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -60,6 +64,8 @@ function initCheckoutPage() {
         const savedVoucher = JSON.parse(sessionStorage.getItem('reve_applied_voucher') || 'null');
         if (savedVoucher && savedVoucher.code) {
             applyVoucherCode(savedVoucher.code, false);
+        } else if (window.ReveSession?.mode === 'INTEGRATED' && typeof window.apiQuoteOrder === 'function') {
+            refreshIntegratedCheckoutQuote(false);
         } else {
             recalculateCheckoutSummary();
         }
@@ -148,12 +154,32 @@ function initPaymentSelector() {
 /**
  * Áp dụng mã Voucher (REVE30, REVE50K)
  */
-function applyVoucherCode(codeParam = null, showToastMsg = true) {
+async function applyVoucherCode(codeParam = null, showToastMsg = true) {
     const input = document.getElementById('voucherInput');
     const code = (codeParam || (input ? input.value : '')).trim().toUpperCase();
 
     if (!code) {
         if (showToastMsg) showToast('Vui lòng nhập mã ưu đãi.', 'info');
+        return;
+    }
+
+    if (window.ReveSession?.mode === 'INTEGRATED' && typeof window.apiQuoteOrder === 'function') {
+        const prevVoucher = checkoutState.appliedVoucher;
+        checkoutState.appliedVoucher = { code, type: 'fixed', discountAmount: 0, desc: 'Đang xác nhận...' };
+        const ok = await refreshIntegratedCheckoutQuote(showToastMsg);
+        if (ok) {
+            if (input) input.value = checkoutState.appliedVoucher.code;
+            sessionStorage.setItem('reve_applied_voucher', JSON.stringify(checkoutState.appliedVoucher));
+            renderVoucherBadge(checkoutState.appliedVoucher);
+            if (showToastMsg) showToast(`Đã áp dụng mã "${checkoutState.appliedVoucher.code}"!`, 'success');
+        } else {
+            checkoutState.appliedVoucher = prevVoucher;
+            if (!prevVoucher) {
+                sessionStorage.removeItem('reve_applied_voucher');
+                renderVoucherBadge(null);
+            }
+            await refreshIntegratedCheckoutQuote(false);
+        }
         return;
     }
 
@@ -275,8 +301,100 @@ function recalculateCheckoutSummary() {
 /**
  * Xử lý hoàn tất đặt hàng
  */
-function handlePlaceOrder(e) {
+async function resolveIntegratedBranchId() {
+    if (checkoutState.branchId) return checkoutState.branchId;
+    const saved = typeof window.getSelectedBranch === 'function' ? window.getSelectedBranch() : null;
+    if (saved && saved.id) {
+        checkoutState.branchId = Number(saved.id);
+        return checkoutState.branchId;
+    }
+    if (typeof window.apiGetBranches === 'function') {
+        const branches = await window.apiGetBranches();
+        const first = Array.isArray(branches) ? branches[0] : null;
+        if (first && first.id) {
+            if (typeof window.setSelectedBranch === 'function') window.setSelectedBranch(first);
+            checkoutState.branchId = Number(first.id);
+            return checkoutState.branchId;
+        }
+    }
+    throw new Error('Không tìm thấy chi nhánh hợp lệ.');
+}
+
+async function buildIntegratedOrderItems(cart, branchId) {
+    const resolved = [];
+    for (const item of (cart || [])) {
+        let skuId = item.productSkuId ? Number(item.productSkuId) : null;
+        if (!skuId && item.productId && typeof window.apiGetProductDetail === 'function') {
+            try {
+                const detail = await window.apiGetProductDetail(item.productId, branchId);
+                if (detail && Array.isArray(detail.skus) && detail.skus.length) {
+                    const match = detail.skus.find(s => String(s.size_code || s.variant_label || s.id) === String(item.size)) || detail.skus[0];
+                    skuId = match ? Number(match.id) : null;
+                }
+            } catch (_) {}
+        }
+        resolved.push({
+            productId: item.productId ? Number(item.productId) : undefined,
+            productSkuId: skuId || undefined,
+            quantity: Number(item.quantity) || 1,
+            sugar: item.sugar || undefined,
+            ice: item.ice || undefined,
+            temp: item.temp || undefined,
+            note: item.note || undefined,
+            toppingIds: Array.isArray(item.toppings) ? item.toppings.map(t => t.id || t).filter(Boolean) : []
+        });
+    }
+    return resolved;
+}
+
+async function refreshIntegratedCheckoutQuote(showToastOnError = false) {
+    try {
+        const branchId = await resolveIntegratedBranchId();
+        const cart = getCart();
+        const items = await buildIntegratedOrderItems(cart, branchId);
+        const quote = await window.apiQuoteOrder({
+            branchId,
+            channelCode: 'ONLINE_WEB',
+            fulfillmentType: 'DELIVERY',
+            voucherCode: checkoutState.appliedVoucher ? checkoutState.appliedVoucher.code : undefined,
+            items
+        });
+        checkoutState.quoteData = quote;
+        checkoutState.shippingFee = Number(quote.shippingFee || 0);
+        checkoutState.discountAmount = Number(quote.voucherDiscount || 0);
+        if (checkoutState.appliedVoucher && quote.appliedVoucherCode) {
+            checkoutState.appliedVoucher = {
+                code: quote.appliedVoucherCode,
+                type: 'fixed',
+                discountAmount: Number(quote.voucherDiscount || 0),
+                desc: 'Đã xác nhận từ máy chủ'
+            };
+        }
+        const subEl = document.getElementById('checkoutSubtotal');
+        const shipEl = document.getElementById('checkoutShippingFee') || document.getElementById('checkoutShipping');
+        const discEl = document.getElementById('checkoutDiscountVal') || document.getElementById('checkoutDiscount');
+        const discRow = document.getElementById('checkoutDiscountRow');
+        const totalEl = document.getElementById('checkoutTotalPayment') || document.getElementById('checkoutTotal');
+        if (subEl) subEl.textContent = formatCurrency(Number(quote.subtotal || 0));
+        if (shipEl) shipEl.textContent = formatCurrency(Number(quote.shippingFee || 0));
+        if (discEl && discRow) {
+            const disc = Number(quote.voucherDiscount || 0);
+            discRow.style.display = disc > 0 ? 'flex' : 'none';
+            discEl.textContent = `-${formatCurrency(disc)}`;
+        }
+        if (totalEl) totalEl.textContent = formatCurrency(Number(quote.totalAmount || 0));
+        return true;
+    } catch (err) {
+        if (showToastOnError && typeof showToast === 'function') {
+            showToast(err?.message || 'Không thể xác nhận báo giá từ máy chủ.', 'error');
+        }
+        return false;
+    }
+}
+
+async function handlePlaceOrder(e) {
     e.preventDefault();
+    if (checkoutState.isSubmitting) return;
 
     const nameInput = document.getElementById('checkoutName');
     const phoneInput = document.getElementById('checkoutPhone');
@@ -319,6 +437,56 @@ function handlePlaceOrder(e) {
     if (!isValid) return;
 
     const cart = getCart();
+
+    if (window.ReveSession?.mode === 'INTEGRATED' && typeof window.apiCreateOrder === 'function') {
+        if (checkoutState.isSubmitting) return;
+        checkoutState.isSubmitting = true;
+        const submitBtn = document.getElementById('btnPlaceOrder') || document.querySelector('#checkoutForm button[type="submit"], #placeOrderBtn');
+        if (submitBtn) submitBtn.disabled = true;
+
+        try {
+            const branchId = await resolveIntegratedBranchId();
+            const items = await buildIntegratedOrderItems(cart, branchId);
+            if (!checkoutState.idempotencyKey) {
+                checkoutState.idempotencyKey = `WEB-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+            }
+            const payMethod = String(checkoutState.paymentMethod || 'COD').toUpperCase().includes('QR') ? 'VIETQR' : 'COD';
+            const res = await window.apiCreateOrder({
+                branchId,
+                channelCode: 'ONLINE_WEB',
+                fulfillmentType: 'DELIVERY',
+                customerName: name,
+                customerPhone: phone,
+                customerEmail: email || undefined,
+                shippingAddress: address,
+                voucherCode: checkoutState.appliedVoucher ? checkoutState.appliedVoucher.code : undefined,
+                paymentMethod: payMethod,
+                orderNote: note || undefined,
+                items
+            }, checkoutState.idempotencyKey);
+
+            checkoutState.idempotencyKey = null;
+            showOrderSuccessModal({
+                orderCode: res.orderCode,
+                customerName: name,
+                customerPhone: phone,
+                shippingAddress: address,
+                totalPayment: Number(res.totalAmount || 0),
+                paymentMethod: res.paymentMethod || payMethod,
+                accountSetupRequired: Boolean(res.accountSetupRequired)
+            }, currentUser);
+            clearCart();
+        } catch (err) {
+            if (typeof showToast === 'function') {
+                showToast(err?.message || 'Đặt hàng thất bại. Giỏ hàng của bạn vẫn được giữ nguyên.', 'error');
+            }
+        } finally {
+            checkoutState.isSubmitting = false;
+            if (submitBtn) submitBtn.disabled = false;
+        }
+        return;
+    }
+
     const subtotal = getCartTotal();
     const finalShippingFee = checkoutState.shippingFee; // 15.000đ
 

@@ -108,7 +108,7 @@
     // Khởi tạo giao diện khi trang tải xong
     document.addEventListener('DOMContentLoaded', async function () {
         // 1. Kiểm tra quyền truy cập (Auth Guard)
-        state.adminUser = ReveAdminAPI.requireAuth();
+        state.adminUser = await ReveAdminAPI.requireAuth();
         if (!state.adminUser) return;
 
         // 1b. Nạp ngữ cảnh phân quyền tập trung ReveAdminAccess (FE-RBAC-01 / FE-RBAC-03)
@@ -153,43 +153,20 @@
     });
 
     function initAdminIdleAutoLogout() {
-        const IDLE_TIMEOUT_MS = 5 * 60 * 1000;
-        const IDLE_KEY = 'reve_admin_last_activity';
-        let lastWrite = 0;
-
-        const recordActivity = (force = false) => {
-            const now = Date.now();
-            if (!force && now - lastWrite < 1000) return;
-            lastWrite = now;
-            try { localStorage.setItem(IDLE_KEY, String(now)); } catch (_) {}
-        };
-
-        const checkIdle = () => {
-            if (!ReveAdminAPI.getCurrentAdmin()) return;
-            let last = lastWrite;
-            try {
-                const stored = Number(localStorage.getItem(IDLE_KEY));
-                if (stored > 0) last = Math.max(last, stored);
-            } catch (_) {}
-            if (last > 0 && Date.now() - last >= IDLE_TIMEOUT_MS) {
-                try { localStorage.removeItem(IDLE_KEY); } catch (_) {}
-                if (window.ReveAdminAccess) {
-                    window.ReveAdminAccess.clearSession(localStorage, sessionStorage);
-                }
-                localStorage.removeItem('reve_admin_current_user');
-                window.location.replace('/admin/login.html?reason=idle');
-            }
-        };
-
-        recordActivity(true);
-        ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click'].forEach(evt => {
-            document.addEventListener(evt, () => recordActivity(false), { passive: true });
+        const session = window.ReveSession;
+        let lastTouch = 0;
+        ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click'].forEach(type => {
+            document.addEventListener(type, () => {
+                if (Date.now() - lastTouch >= 1000) {session.touch('ADMIN');lastTouch = Date.now();}
+            }, {passive:true});
         });
-        document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible') checkIdle();
+        session.subscribe(context => {
+            if (context !== 'ADMIN') return;
+            state.adminUser = null; state.accessCtx = null;
+            document.querySelectorAll('.admin-content, main').forEach(el => {el.hidden = true;});
+            window.location.replace('/admin/login.html?reason=session_expired');
         });
-        window.addEventListener('focus', checkIdle);
-        setInterval(checkIdle, 5000);
+        setInterval(() => {session.getSession('ADMIN');}, 5000);
     }
 
     // Thông tin tài khoản đăng nhập trên sidebar (Đồng bộ tiếng Việt - FE-05A.2)
@@ -223,6 +200,8 @@
     function updateSidebarPendingOrdersBadge() {
         const badgeOrders = document.getElementById('badgePendingOrders');
         if (!badgeOrders || typeof ReveAdminAPI.getPendingOrdersCount !== 'function') return;
+        const access = window.ReveAdminAccess;
+        if (access && state.accessCtx && !access.can(state.accessCtx, 'ORDERS', 'view')) return;
         const pendingCount = ReveAdminAPI.getPendingOrdersCount();
         badgeOrders.textContent = pendingCount;
         badgeOrders.style.display = pendingCount > 0 ? 'inline-block' : 'none';
@@ -2599,6 +2578,10 @@
                     if (!(await uiConfirm(`Xác nhận đã giao hàng thành công và thu đủ ${formatCurrency(targetOrder.totalPayment)} tiền mặt COD từ khách hàng?`, { title: 'Xác nhận thu tiền COD' }))) {
                         return;
                     }
+                    const paySt = String(targetOrder.paymentStatus || '').toUpperCase();
+                    if (paySt !== 'PAID' && targetOrder.paymentStatus !== 'Đã thanh toán' && typeof ReveAdminAPI.confirmOrderPayment === 'function') {
+                        await ReveAdminAPI.confirmOrderPayment(orderCode, 'Thu tiền mặt COD khi hoàn tất đơn');
+                    }
                 }
             }
 
@@ -2872,6 +2855,10 @@
 
     // Cập nhật số lượng hiển thị trên badge tab: Sản phẩm, Danh mục, Topping (FE-05B.4)
     async function updateProductModuleBadges() {
+        const access = window.ReveAdminAccess;
+        if (access && state.accessCtx && !access.can(state.accessCtx, 'CATALOG', 'view')) return;
+        if (typeof ReveAdminAPI.canAccessRoute === 'function' && !ReveAdminAPI.canAccessRoute('products')) return;
+        if (window.ReveSession && typeof window.ReveSession.getSession === 'function' && !window.ReveSession.getSession('ADMIN')) return;
         try {
             const [allProducts, allCategories, allToppings] = await Promise.all([
                 ReveAdminAPI.getProducts({}),
@@ -3641,6 +3628,8 @@
         }
 
         calculateProductFormMargins();
+        const skuSec = document.getElementById('prodSkuSection');
+        if (skuSec) skuSec.style.display = 'none';
         openModal('modalProductForm');
     }
 
@@ -3757,9 +3746,181 @@
             await renderProductToppingsChecklist(product.allowedToppings || []);
 
             calculateProductFormMargins();
+            await loadProductSkusSection(product.id);
             openModal('modalProductForm');
         } catch (e) {
             showToast('Lỗi xem sản phẩm: ' + e.message, 'error');
+        }
+    }
+
+    // FE-INT-03A.2B: Quản lý biến thể SKU sản phẩm trong Modal Chi tiết / Chỉnh sửa
+    let _currentProductSkus = [];
+    let _skuMutationInFlight = false;
+
+    function _canEditCatalogSku() {
+        return typeof ReveAdminAccess === 'undefined' || !state.accessCtx || ReveAdminAccess.can(state.accessCtx, 'CATALOG', 'edit');
+    }
+
+    async function loadProductSkusSection(productId) {
+        const sec = document.getElementById('prodSkuSection');
+        const tbody = document.getElementById('prodSkuTableBody');
+        const editorForm = document.getElementById('prodSkuEditorForm');
+        if (!sec || !tbody) return;
+        if (!productId || typeof ReveAdminAPI.getProductSkus !== 'function') {
+            sec.style.display = 'none';
+            return;
+        }
+        sec.style.display = 'block';
+        if (editorForm) editorForm.style.display = _canEditCatalogSku() ? 'grid' : 'none';
+        resetProductSkuForm();
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: #888;">Đang tải biến thể SKU...</td></tr>';
+        try {
+            const rows = await ReveAdminAPI.getProductSkus(productId);
+            _currentProductSkus = Array.isArray(rows) ? rows : [];
+            renderProductSkusTable(_currentProductSkus);
+        } catch (err) {
+            _currentProductSkus = [];
+            tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: #C62828;">Không thể tải danh sách SKU: ${escapeHtml(err.message || 'Lỗi API')}</td></tr>`;
+        }
+    }
+
+    function renderProductSkusTable(skus) {
+        const tbody = document.getElementById('prodSkuTableBody');
+        const badge = document.getElementById('prodSkuCountBadge');
+        if (badge) badge.textContent = `${(skus || []).length} SKU`;
+        if (!tbody) return;
+        if (!skus || skus.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: #888;">Chưa có biến thể SKU nào cho sản phẩm này.</td></tr>';
+            return;
+        }
+        const canEdit = _canEditCatalogSku();
+        tbody.innerHTML = skus.map(s => {
+            const active = s.is_active !== false;
+            const statusHtml = active
+                ? '<span class="badge-status badge-completed">Đang bán</span>'
+                : '<span class="badge-status badge-cancelled">Tạm ngưng</span>';
+            const actionsHtml = canEdit
+                ? `<button type="button" class="btn-icon" title="Chỉnh sửa SKU" onclick="ReveAdminApp.editProductSkuRow(${s.id})"><i class="fa-solid fa-pen"></i></button>
+                   <button type="button" class="btn-icon" title="${active ? 'Ngưng bán SKU' : 'Kích hoạt SKU'}" onclick="ReveAdminApp.toggleProductSkuActive(${s.id}, ${!active})"><i class="fa-solid fa-power-off"></i></button>`
+                : '<span style="color:#999;">Chỉ xem</span>';
+            return `<tr>
+                <td><strong style="font-family: monospace; color: var(--color-primary, #8C292E);">${escapeHtml(s.sku_code)}</strong></td>
+                <td>${escapeHtml(s.sku_type || 'STANDARD')}</td>
+                <td>${escapeHtml(s.display_label || '')}</td>
+                <td>${escapeHtml(s.size_code || '—')}</td>
+                <td>${statusHtml}</td>
+                <td style="text-align: right; white-space: nowrap;">${actionsHtml}</td>
+            </tr>`;
+        }).join('');
+    }
+
+    function resetProductSkuForm() {
+        const editId = document.getElementById('prodSkuEditId');
+        const codeIn = document.getElementById('prodSkuCodeInput');
+        const typeSel = document.getElementById('prodSkuTypeSelect');
+        const lblIn = document.getElementById('prodSkuLabelInput');
+        const sizeIn = document.getElementById('prodSkuSizeInput');
+        const saveBtn = document.getElementById('btnSaveProductSku');
+        const resetBtn = document.getElementById('btnResetProductSku');
+        if (editId) editId.value = '';
+        if (codeIn) { codeIn.value = ''; codeIn.disabled = false; }
+        if (typeSel) typeSel.value = 'DRINK_SIZE';
+        if (lblIn) lblIn.value = '';
+        if (sizeIn) sizeIn.value = '';
+        if (saveBtn) saveBtn.textContent = 'Thêm SKU';
+        if (resetBtn) resetBtn.style.display = 'none';
+    }
+
+    function editProductSkuRow(skuId) {
+        const sku = _currentProductSkus.find(s => Number(s.id) === Number(skuId));
+        if (!sku) return;
+        const editId = document.getElementById('prodSkuEditId');
+        const codeIn = document.getElementById('prodSkuCodeInput');
+        const typeSel = document.getElementById('prodSkuTypeSelect');
+        const lblIn = document.getElementById('prodSkuLabelInput');
+        const sizeIn = document.getElementById('prodSkuSizeInput');
+        const saveBtn = document.getElementById('btnSaveProductSku');
+        const resetBtn = document.getElementById('btnResetProductSku');
+        if (editId) editId.value = String(sku.id);
+        if (codeIn) { codeIn.value = sku.sku_code || ''; codeIn.disabled = true; }
+        if (typeSel) typeSel.value = sku.sku_type || 'STANDARD';
+        if (lblIn) lblIn.value = sku.display_label || '';
+        if (sizeIn) sizeIn.value = sku.size_code || '';
+        if (saveBtn) saveBtn.textContent = 'Cập nhật SKU';
+        if (resetBtn) resetBtn.style.display = 'inline-block';
+    }
+
+    async function saveProductSku() {
+        if (_skuMutationInFlight) return;
+        if (!_canEditCatalogSku()) {
+            showToast('Bạn không có quyền chỉnh sửa biến thể SKU (CATALOG.EDIT).', 'error');
+            return;
+        }
+        const productId = document.getElementById('prodFormId')?.value;
+        if (!productId) {
+            showToast('Vui lòng lưu sản phẩm trước khi thêm biến thể SKU.', 'warning');
+            return;
+        }
+        const editSkuId = document.getElementById('prodSkuEditId')?.value;
+        const skuCode = (document.getElementById('prodSkuCodeInput')?.value || '').trim().toUpperCase();
+        const skuType = (document.getElementById('prodSkuTypeSelect')?.value || 'STANDARD').trim().toUpperCase();
+        const displayLabel = (document.getElementById('prodSkuLabelInput')?.value || '').trim();
+        const sizeCode = (document.getElementById('prodSkuSizeInput')?.value || '').trim();
+
+        if (!editSkuId && !skuCode) {
+            showToast('Vui lòng nhập Mã SKU.', 'warning');
+            return;
+        }
+        if (!displayLabel) {
+            showToast('Vui lòng nhập Nhãn hiển thị SKU.', 'warning');
+            return;
+        }
+
+        const saveBtn = document.getElementById('btnSaveProductSku');
+        _skuMutationInFlight = true;
+        if (saveBtn) saveBtn.disabled = true;
+        try {
+            if (editSkuId) {
+                await ReveAdminAPI.updateProductSku(Number(editSkuId), {
+                    productId: Number(productId),
+                    skuType,
+                    displayLabel,
+                    sizeCode: sizeCode || null
+                });
+                showToast('Đã cập nhật biến thể SKU thành công!', 'success');
+            } else {
+                await ReveAdminAPI.createProductSku(Number(productId), {
+                    skuCode,
+                    skuType,
+                    displayLabel,
+                    sizeCode: sizeCode || null
+                });
+                showToast(`Đã tạo SKU ${skuCode} thành công!`, 'success');
+            }
+            await loadProductSkusSection(productId);
+        } catch (err) {
+            showToast('Lỗi lưu SKU: ' + (err.message || 'Không thể lưu biến thể SKU.'), 'error');
+        } finally {
+            _skuMutationInFlight = false;
+            if (saveBtn) saveBtn.disabled = false;
+        }
+    }
+
+    async function toggleProductSkuActive(skuId, nextActive) {
+        if (_skuMutationInFlight || !_canEditCatalogSku()) return;
+        const productId = document.getElementById('prodFormId')?.value;
+        _skuMutationInFlight = true;
+        try {
+            await ReveAdminAPI.updateProductSku(Number(skuId), {
+                productId: productId ? Number(productId) : undefined,
+                isActive: Boolean(nextActive)
+            });
+            showToast('Đã cập nhật trạng thái SKU.', 'success');
+            if (productId) await loadProductSkusSection(productId);
+        } catch (err) {
+            showToast('Lỗi cập nhật SKU: ' + err.message, 'error');
+        } finally {
+            _skuMutationInFlight = false;
         }
     }
 
@@ -4367,11 +4528,13 @@
         document.getElementById('catFormId').value = '';
         document.getElementById('catFormOrder').value = (state.categoriesList?.length || 0) + 1;
         document.getElementById('catFormStatus').value = 'ACTIVE';
-        const ed = initCategoryDescriptionEditor();
-        if (ed) {
-            ed.setReadOnly(Boolean(window.ReveAdminAccess && state.accessCtx && !ReveAdminAccess.can(state.accessCtx, 'CATALOG', 'create')));
-            ed.clear();
-        }
+        try {
+            const ed = initCategoryDescriptionEditor();
+            if (ed) {
+                ed.setReadOnly(Boolean(window.ReveAdminAccess && state.accessCtx && !ReveAdminAccess.can(state.accessCtx, 'CATALOG', 'create')));
+                ed.clear();
+            }
+        } catch (_) {}
         openModal('modalCategoryForm');
     }
 
@@ -5477,8 +5640,8 @@
         const actionText = document.getElementById('btnPrimaryPromoActionText');
         const actionBtn = document.getElementById('btnPrimaryPromoAction');
         const exportBtn = document.getElementById('btnExportPromotionsExcel');
-        const canCreatePromo = typeof ReveAdminAccess === 'undefined' || !state.accessCtx || ReveAdminAccess.can(state.accessCtx, 'PROMOTIONS', 'create');
-        const canExportPromo = typeof ReveAdminAccess === 'undefined' || !state.accessCtx || ReveAdminAccess.can(state.accessCtx, 'PROMOTIONS', 'export');
+        const canCreatePromo = typeof ReveAdminAccess === 'undefined' || !state.accessCtx || ReveAdminAccess.can(state.accessCtx, 'PROMOTIONS', 'create') || ReveAdminAccess.can(state.accessCtx, 'PROMOTIONS', 'edit');
+        const canExportPromo = typeof ReveAdminAccess === 'undefined' || !state.accessCtx || ReveAdminAccess.can(state.accessCtx, 'PROMOTIONS', 'export') || ReveAdminAccess.can(state.accessCtx, 'PROMOTIONS', 'view');
 
         if (actionBtn) actionBtn.style.display = canCreatePromo ? '' : 'none';
         if (exportBtn) exportBtn.style.display = canExportPromo ? '' : 'none';
@@ -5909,11 +6072,13 @@
             return window._revePromoDescEditor;
         }
 
-        const ed = initPromoDescriptionEditor();
-        if (ed) {
-            ed.setReadOnly(Boolean(window.ReveAdminAccess && state.accessCtx && !ReveAdminAccess.can(state.accessCtx, 'PROMOTIONS', 'create')));
-            ed.clear();
-        }
+        try {
+            const ed = initPromoDescriptionEditor();
+            if (ed) {
+                ed.setReadOnly(Boolean(window.ReveAdminAccess && state.accessCtx && !ReveAdminAccess.can(state.accessCtx, 'PROMOTIONS', 'create') && !ReveAdminAccess.can(state.accessCtx, 'PROMOTIONS', 'edit')));
+                ed.clear();
+            }
+        } catch (_) {}
 
         onPromoTypeChange('PERCENT');
         openModal('modalPromoForm');
@@ -7694,6 +7859,7 @@
 
     async function loadInventoryModule() {
         const activeTab = state.inventoryActiveTab || 'stock';
+        try { await ReveAdminAPI.ensureInventoryLoaded(); } catch (_) {}
         syncInventoryBranchFiltersToScope();
 
         // Đảm bảo reset thanh cuộn ngang
@@ -7744,7 +7910,7 @@
         const exportBtn = document.getElementById('btnExportInventoryExcel');
         const canCreateInv = typeof ReveAdminAccess === 'undefined' || !state.accessCtx || ReveAdminAccess.can(state.accessCtx, 'INVENTORY', 'create');
         const canEditInv = typeof ReveAdminAccess === 'undefined' || !state.accessCtx || ReveAdminAccess.can(state.accessCtx, 'INVENTORY', 'edit');
-        const canExportInv = typeof ReveAdminAccess === 'undefined' || !state.accessCtx || ReveAdminAccess.can(state.accessCtx, 'INVENTORY', 'export');
+        const canExportInv = typeof ReveAdminAccess === 'undefined' || !state.accessCtx || ReveAdminAccess.can(state.accessCtx, 'INVENTORY', 'export') || ReveAdminAccess.can(state.accessCtx, 'INVENTORY', 'view');
 
         if (exportBtn) exportBtn.style.display = canExportInv ? '' : 'none';
         if (actionBtn) actionBtn.style.display = '';
@@ -8149,9 +8315,11 @@
     // Modal tạo phiếu nhập mới
     async function openPurchaseOrderModal() {
         try {
-            await ReveAdminAPI.ensureInventoryLoaded();
+            const invLoaded = await ReveAdminAPI.ensureInventoryLoaded();
             const scope = getInventoryHeaderScope();
-            const bInv = JSON.parse(localStorage.getItem('reve_branch_inventory') || '[]');
+            const bInv = Array.isArray(invLoaded?.branchInventory) && invLoaded.branchInventory.length > 0
+                ? invLoaded.branchInventory
+                : JSON.parse(localStorage.getItem('reve_branch_inventory') || '[]');
             const selectEl = document.getElementById('poFormItem');
             const branchSel = document.getElementById('poFormBranch');
             const supSel = document.getElementById('poFormSupplier');
@@ -8474,9 +8642,11 @@
 
     async function openTransferModal() {
         try {
-            await ReveAdminAPI.ensureInventoryLoaded();
+            const invLoaded = await ReveAdminAPI.ensureInventoryLoaded();
             const scope = getInventoryHeaderScope();
-            const bInv = JSON.parse(localStorage.getItem('reve_branch_inventory') || '[]');
+            const bInv = Array.isArray(invLoaded?.branchInventory) && invLoaded.branchInventory.length > 0
+                ? invLoaded.branchInventory
+                : JSON.parse(localStorage.getItem('reve_branch_inventory') || '[]');
             const selectEl = document.getElementById('trfItemSelect');
             const fromSel = document.getElementById('trfFromBranch');
             const toSel = document.getElementById('trfToBranch');
@@ -9125,9 +9295,11 @@
     // ========================================================
     async function openStockAdjustModal(presetSku = null, presetBranchId = null, presetType = 'STOCK_IN') {
         try {
-            await ReveAdminAPI.ensureInventoryLoaded();
+            const invLoaded = await ReveAdminAPI.ensureInventoryLoaded();
             const scope = getInventoryHeaderScope();
-            const bInv = JSON.parse(localStorage.getItem('reve_branch_inventory') || '[]');
+            const bInv = Array.isArray(invLoaded?.branchInventory) && invLoaded.branchInventory.length > 0
+                ? invLoaded.branchInventory
+                : JSON.parse(localStorage.getItem('reve_branch_inventory') || '[]');
             const branchSelect = document.getElementById('stockAdjustBranch');
             const selectEl = document.getElementById('stockAdjustSku');
             const typeSelect = document.getElementById('stockAdjustType');
@@ -9235,7 +9407,10 @@
     // 6M. QUẢN LÝ NHÀ CUNG CẤP ĐỐI TÁC (FE-05M)
     // ========================================================
     function _canSupAccess(action) {
-        return !window.ReveAdminAccess || !state.accessCtx || ReveAdminAccess.can(state.accessCtx, 'SUPPLIERS', action);
+        if (!window.ReveAdminAccess || !state.accessCtx) return true;
+        if (action === 'create') return ReveAdminAccess.can(state.accessCtx, 'SUPPLIERS', 'create') || ReveAdminAccess.can(state.accessCtx, 'SUPPLIERS', 'edit');
+        if (action === 'export') return ReveAdminAccess.can(state.accessCtx, 'SUPPLIERS', 'export') || ReveAdminAccess.can(state.accessCtx, 'SUPPLIERS', 'view');
+        return ReveAdminAccess.can(state.accessCtx, 'SUPPLIERS', action);
     }
 
     function _formatSupDateVi(raw) {
@@ -10440,7 +10615,7 @@
                 setInputValue('empFormGender', employee.gender || 'Nam');
                 setInputValue('empFormPhone', employee.phone);
                 setInputValue('empFormEmail', employee.email);
-                setInputValue('empFormBranch', String(employee.branch_id || '1'));
+                setInputValue('empFormBranch', String(employee.branch_code && employee.branch_code !== 'HQ' ? employee.branch_code : 'hq'));
                 setInputValue('empFormRole', employee.role_code || 'BARISTA');
                 setInputValue('empFormType', employee.emp_type_code || 'FULL_TIME');
                 setInputValue('empFormWage', employee.hourly_wage || 38000);
@@ -10502,7 +10677,9 @@
                 note
             });
 
-            showToast(`Lưu hồ sơ nhân viên "${saved.name}" (${saved.code}) thành công!`, 'success');
+            const displayName = saved?.name || saved?.full_name || name || 'nhân viên';
+            const displayCode = saved?.code || saved?.employee_code || code || '';
+            showToast(`Lưu hồ sơ nhân viên "${displayName}"${displayCode ? ` (${displayCode})` : ''} thành công!`, 'success');
             closeModal('modalEmployeeForm');
             await loadStaffTable();
         } catch (e) {
@@ -12255,16 +12432,31 @@ CẢNH BÁO: Nhân sự này đang là Cửa Hàng Trưởng của ${employee.br
         onSimScopeOrModeChange();
     }
 
-    function runBreakEvenCalc() {
-        const res = ReveAdminAPI.calculateBreakEven({
+    async function runBreakEvenCalc() {
+        const params = {
             revenue: Number(document.getElementById('beRevenue')?.value || 0),
             variableCosts: Number(document.getElementById('beVariableCosts')?.value || 0),
             fixedCosts: Number(document.getElementById('beFixedCosts')?.value || 0)
-        });
+        };
         const box = document.getElementById('beResultBox');
+        if (params.revenue <= 0) {
+            if (box) box.innerHTML = '<span style="color:#666;">Nhập giá bán / doanh thu đơn vị &gt; 0 để tính điểm hòa vốn.</span>';
+            renderBreakEvenChart(null);
+            return;
+        }
+        let res;
+        try {
+            res = typeof ReveAdminAPI.simulateBreakEven === 'function'
+                ? await ReveAdminAPI.simulateBreakEven(params)
+                : ReveAdminAPI.calculateBreakEven(params);
+        } catch (err) {
+            if (box) box.innerHTML = `<span style="color:#C62828; font-weight:600;">${escapeHtml(err.message || 'Lỗi tính hòa vốn')}</span>`;
+            renderBreakEvenChart(null);
+            return;
+        }
         if (!box) return;
         if (!res.valid) {
-            box.innerHTML = `<span style="color:#C62828; font-weight:600;">${escapeHtml(res.reason)}</span>`;
+            box.innerHTML = `<span style="color:#C62828; font-weight:600;">Không tồn tại điểm hòa vốn (${escapeHtml(res.reason || 'Biên đóng góp <= 0')})</span>`;
             renderBreakEvenChart(null);
             return;
         }
@@ -13261,7 +13453,7 @@ CẢNH BÁO: Nhân sự này đang là Cửa Hàng Trưởng của ${employee.br
 
     function _applySettingsToForm(settings) {
         if (!settings) return;
-        setInputValue('settingStoreName', settings.storeName || 'Rêve Café & Tea');
+        setInputValue('settingStoreName', settings.storeName || settings.brandName || 'Rêve Café & Tea');
         setInputValue('settingSlogan', settings.brandSlogan || '');
         setInputValue('settingHotline', settings.hotline || '1900 8866');
         setInputValue('settingEmail', settings.contactEmail || 'contact@reve.vn');
@@ -13269,7 +13461,10 @@ CẢNH BÁO: Nhân sự này đang là Cửa Hàng Trưởng của ${employee.br
         setInputValue('settingHours', settings.openingHours || '07:00 - 22:30');
         setInputValue('settingShippingFee', settings.shippingFee !== undefined ? settings.shippingFee : 15000);
         setInputValue('settingFreeShippingMin', settings.freeShippingMinOrder !== undefined ? settings.freeShippingMinOrder : 200000);
-        setInputValue('settingTaxRate', settings.taxRate !== undefined ? settings.taxRate : 8);
+        const resolvedTax = settings.taxRate !== undefined
+            ? settings.taxRate
+            : (settings.defaultTaxRate !== undefined ? Math.round(Number(settings.defaultTaxRate) * 10000) / 100 : 8);
+        setInputValue('settingTaxRate', resolvedTax);
         setInputValue('settingLowStockThreshold', settings.lowStockThreshold !== undefined ? settings.lowStockThreshold : 15);
         const bankEl = document.getElementById('settingPaymentBank');
         if (bankEl && settings.paymentBank) bankEl.value = settings.paymentBank;
@@ -13717,8 +13912,8 @@ CẢNH BÁO: Nhân sự này đang là Cửa Hàng Trưởng của ${employee.br
             }
 
             // Phân quyền nút thao tác
-            const canCreate = !window.ReveAdminAccess || ReveAdminAccess.can(state.accessCtx, 'SYSTEM', 'create');
-            const canExport = !window.ReveAdminAccess || ReveAdminAccess.can(state.accessCtx, 'SYSTEM', 'export');
+            const canCreate = !window.ReveAdminAccess || ReveAdminAccess.can(state.accessCtx, 'SYSTEM', 'create') || ReveAdminAccess.can(state.accessCtx, 'SYSTEM', 'edit');
+            const canExport = !window.ReveAdminAccess || ReveAdminAccess.can(state.accessCtx, 'SYSTEM', 'export') || ReveAdminAccess.can(state.accessCtx, 'SYSTEM', 'view');
             const createBtn = document.getElementById('btnOpenCreateAccountModal');
             const expBtn = document.getElementById('btnExportRbacExcel');
             if (createBtn) createBtn.style.display = canCreate ? '' : 'none';
@@ -13902,7 +14097,9 @@ CẢNH BÁO: Nhân sự này đang là Cửa Hàng Trưởng của ${employee.br
                 if (!ok) return;
             }
             const res = await ReveAdminAPI.toggleAdminUserStatus(userId);
-            showToast(`Đã ${res.status === 'LOCKED' ? 'khóa' : 'mở khóa'} tài khoản ${res.username}!`, 'success');
+            const resolvedStatus = res?.status || (target && target.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE');
+            const resolvedUsername = res?.username || target?.username || `#${userId}`;
+            showToast(`Đã ${resolvedStatus === 'LOCKED' || resolvedStatus === 'DISABLED' ? 'khóa' : 'mở khóa'} tài khoản ${resolvedUsername}!`, 'success');
             await loadAccountsView();
         } catch (err) {
             showToast(err.message, 'error');
@@ -14062,7 +14259,7 @@ CẢNH BÁO: Nhân sự này đang là Cửa Hàng Trưởng của ${employee.br
                 setElText('kpiAuditTotalSub', 'Bao gồm mọi trạng thái kết quả');
             }
 
-            const canExport = !window.ReveAdminAccess || ReveAdminAccess.can(state.accessCtx, 'SYSTEM', 'export');
+            const canExport = !window.ReveAdminAccess || ReveAdminAccess.can(state.accessCtx, 'SYSTEM', 'export') || ReveAdminAccess.can(state.accessCtx, 'SYSTEM', 'view');
             const expBtn = document.getElementById('btnExportAuditExcel');
             if (expBtn) expBtn.style.display = canExport ? '' : 'none';
 
@@ -16410,6 +16607,10 @@ CẢNH BÁO: Nhân sự này đang là Cửa Hàng Trưởng của ${employee.br
         SCOPE_FILTER_ENABLED_VIEWS,
         // FE-05I: Quản lý chi nhánh & điểm bán
         loadBranchesView,
+        saveProductSku,
+        editProductSkuRow,
+        toggleProductSkuActive,
+        resetProductSkuForm,
         onBranchSearchChange,
         onBranchFilterChange,
         resetBranchFilters,

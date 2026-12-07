@@ -302,15 +302,68 @@ function getNoteConfigByProduct(product) {
     };
 }
 
-function openQuickView(productIdentifier, pushState = true, cartItemToEdit = null) {
-    const product = typeof productIdentifier === "number" || !isNaN(Number(productIdentifier))
-        ? getProductById(productIdentifier)
-        : getProductBySlug(productIdentifier);
+function _resolveQuickViewToppingsList(product) {
+    const rawAllowed = Array.isArray(product?.allowedToppings) ? product.allowedToppings : [];
+    let sourceToppings = Array.isArray(window.COMMON_TOPPINGS) ? window.COMMON_TOPPINGS : (typeof COMMON_TOPPINGS !== 'undefined' ? COMMON_TOPPINGS : []);
+    try {
+        if (window.ReveSession?.mode !== 'INTEGRATED' && typeof localStorage !== 'undefined') {
+            const stored = localStorage.getItem('reve_admin_toppings');
+            if (stored) {
+                const parsed = JSON.parse(stored);
+                if (Array.isArray(parsed) && parsed.length > 0) sourceToppings = parsed;
+            }
+        }
+    } catch (e) {}
+    if (rawAllowed.length > 0 && typeof rawAllowed[0] === 'object' && rawAllowed[0] !== null) {
+        return rawAllowed
+            .filter(t => t && t.is_active !== false && t.status !== 'INACTIVE')
+            .map(t => ({ id: String(t.id), name: t.name, price: Number(t.price || 0), image: t.image || '' }));
+    }
+    const allowedIds = rawAllowed.map(x => String(x));
+    return sourceToppings
+        .filter(t => t && allowedIds.includes(String(t.id)) && t.status !== 'INACTIVE')
+        .map(t => ({ id: String(t.id), name: t.name, price: Number(t.price || 0), image: t.image || '' }));
+}
+
+function openQuickView(productIdentifier, pushState = true, cartItemToEdit = null, skipDetailFetch = false) {
+    const product = (typeof productIdentifier === 'object' && productIdentifier !== null)
+        ? productIdentifier
+        : (typeof productIdentifier === "number" || !isNaN(Number(productIdentifier))
+            ? getProductById(productIdentifier)
+            : getProductBySlug(productIdentifier));
 
     if (!product) return;
 
     currentModalProduct = product;
     editingCartItemId = cartItemToEdit ? cartItemToEdit.id : null;
+
+    if (!skipDetailFetch && window.ReveSession?.mode === 'INTEGRATED' && typeof window.apiGetProductDetail === 'function') {
+        const selBranch = typeof window.getSelectedBranch === 'function' ? window.getSelectedBranch() : null;
+        window.apiGetProductDetail(product.id, selBranch?.id).then(detail => {
+            if (!detail || !detail.id) return;
+            const enriched = {
+                ...product,
+                ...detail,
+                skus: Array.isArray(detail.skus) ? detail.skus : product.skus,
+                allowedToppings: Array.isArray(detail.allowedToppings) ? detail.allowedToppings : product.allowedToppings
+            };
+            if (Array.isArray(enriched.skus) && enriched.skus.length) {
+                enriched.sizes = enriched.skus.map(s => ({
+                    id: s.size_code || s.display_label || s.variant_label || String(s.id),
+                    skuId: s.id,
+                    skuCode: s.sku_code,
+                    name: s.display_label || s.variant_label || s.size_code || 'Tiêu chuẩn',
+                    price: Number(s.price ?? s.effective_price ?? s.selling_price ?? enriched.basePrice ?? enriched.price ?? 0)
+                }));
+            }
+            if (typeof window !== 'undefined' && window.__REVE_LIVE_PRODUCTS_MAP) {
+                window.__REVE_LIVE_PRODUCTS_MAP.set(String(enriched.id), enriched);
+            }
+            if (currentModalProduct && Number(currentModalProduct.id) === Number(enriched.id)) {
+                openQuickView(enriched, false, cartItemToEdit, true);
+            }
+        }).catch(() => {});
+    }
 
     const isEn = typeof getLanguage === 'function' && getLanguage() === 'en';
     const displayName = typeof tProductName === 'function' ? tProductName(product.slug, product.name) : product.name;
@@ -328,7 +381,9 @@ function openQuickView(productIdentifier, pushState = true, cartItemToEdit = nul
     // Cột trái: Ảnh, tên món, danh mục và mô tả ngắn
     const imgEl = document.getElementById("modalProductImg");
     if (imgEl) {
-        imgEl.src = product.image;
+        const safeImg = (product.image && String(product.image) !== 'null') ? product.image : '';
+        if (safeImg) { imgEl.src = safeImg; imgEl.style.display = ''; }
+        else { imgEl.removeAttribute('src'); imgEl.style.display = 'none'; }
         imgEl.alt = displayName;
     }
     const nameEl = document.getElementById("modalProductName");
@@ -645,7 +700,9 @@ function openQuickView(productIdentifier, pushState = true, cartItemToEdit = nul
                 tempSection.style.display = "block";
                 const modalImg = document.getElementById("modalProductImg");
                 if (modalImg) {
-                    modalImg.src = selectedTemp === "Nóng" ? (product.imageHot || product.image) : (product.imageIce || product.image);
+                    const imgCand = selectedTemp === "Nóng" ? (product.imageHot || product.image) : (product.imageIce || product.image);
+                    if (imgCand && String(imgCand) !== 'null') { modalImg.src = imgCand; modalImg.style.display = ''; }
+                    else { modalImg.removeAttribute('src'); modalImg.style.display = 'none'; }
                 }
                 if (selectedTemp === "Nóng" && iceSection) {
                     iceSection.style.display = "none";
@@ -750,18 +807,7 @@ function openQuickView(productIdentifier, pushState = true, cartItemToEdit = nul
         const toppingContainer = document.getElementById("modalToppingOptions");
         if (toppingContainer) {
             modalToppingPortions = {};
-            const allowedIds = Array.isArray(product.allowedToppings) ? product.allowedToppings : [];
-            let sourceToppings = COMMON_TOPPINGS;
-            try {
-                if (typeof localStorage !== 'undefined') {
-                    const stored = localStorage.getItem('reve_admin_toppings');
-                    if (stored) {
-                        const parsed = JSON.parse(stored);
-                        if (Array.isArray(parsed) && parsed.length > 0) sourceToppings = parsed;
-                    }
-                }
-            } catch (e) {}
-            const toppingsToRender = sourceToppings.filter(t => allowedIds.includes(t.id) && t.status !== 'INACTIVE');
+            const toppingsToRender = _resolveQuickViewToppingsList(product);
 
             if (config.hasTopping && toppingsToRender.length > 0) {
                 toppingsToRender.forEach(topping => {
@@ -961,13 +1007,10 @@ function recalculateModalPrice() {
 
         let toppingsTotal = 0;
         if (config.hasTopping) {
-            const allowedIds = Array.isArray(currentModalProduct.allowedToppings) ? currentModalProduct.allowedToppings : [];
-            COMMON_TOPPINGS.forEach(t => {
-                if (allowedIds.includes(t.id)) {
-                    const portions = Math.max(0, parseInt(modalToppingPortions[t.id]) || 0);
-                    if (portions > 0) {
-                        toppingsTotal += ((Number(t.price) || 0) * portions);
-                    }
+            _resolveQuickViewToppingsList(currentModalProduct).forEach(t => {
+                const portions = Math.max(0, parseInt(modalToppingPortions[t.id]) || 0);
+                if (portions > 0) {
+                    toppingsTotal += ((Number(t.price) || 0) * portions);
                 }
             });
         }
@@ -1167,20 +1210,17 @@ function handleModalAddToCart() {
     const toppingsList = [];
     let toppingsTotal = 0;
     if (config.hasTopping) {
-        const allowedIds = Array.isArray(currentModalProduct.allowedToppings) ? currentModalProduct.allowedToppings : [];
-        COMMON_TOPPINGS.forEach(t => {
-            if (allowedIds.includes(t.id)) {
-                const portions = Math.max(0, parseInt(modalToppingPortions[t.id]) || 0);
-                if (portions > 0) {
-                    toppingsList.push({
-                        id: t.id,
-                        name: t.name,
-                        price: t.price,
-                        portions: portions,
-                        totalPrice: t.price * portions
-                    });
-                    toppingsTotal += (t.price * portions);
-                }
+        _resolveQuickViewToppingsList(currentModalProduct).forEach(t => {
+            const portions = Math.max(0, parseInt(modalToppingPortions[t.id]) || 0);
+            if (portions > 0) {
+                toppingsList.push({
+                    id: t.id,
+                    name: t.name,
+                    price: t.price,
+                    portions: portions,
+                    totalPrice: t.price * portions
+                });
+                toppingsTotal += (t.price * portions);
             }
         });
     }
@@ -1242,8 +1282,15 @@ function handleModalAddToCart() {
         }
     }
 
+    const matchedSku = Array.isArray(currentModalProduct.skus) && currentModalProduct.skus.length
+        ? (currentModalProduct.skus.find(s => String(s.size_code || s.variant_label || s.id) === String(sizeId)) || currentModalProduct.skus[0])
+        : null;
+    const selBranch = typeof window.getSelectedBranch === 'function' ? window.getSelectedBranch() : null;
+
     addToCart({
         productId: currentModalProduct.id,
+        productSkuId: matchedSku ? matchedSku.id : (currentModalProduct.productSkuId || null),
+        branchId: selBranch ? selBranch.id : null,
         name: currentModalProduct.name,
         image: chosenImage,
         temp: tempVal,

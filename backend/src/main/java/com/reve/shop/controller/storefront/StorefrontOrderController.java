@@ -179,6 +179,13 @@ public class StorefrontOrderController {
                 : (req.idempotencyKey() != null && !req.idempotencyKey().isBlank() ? req.idempotencyKey().trim() : null);
         if (idemKey != null) {
             ensureIdempotencyTable();
+            jdbc.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) con -> {
+                try (var ps = con.prepareStatement("SELECT pg_advisory_xact_lock(hashtext(?))")) {
+                    ps.setString(1, "order_idem:" + idemKey);
+                    ps.execute();
+                }
+                return null;
+            });
             List<Map<String, Object>> existing = jdbc.queryForList(
                     "SELECT response_json FROM order_idempotency_keys WHERE idempotency_key = ?",
                     idemKey
@@ -219,7 +226,7 @@ public class StorefrontOrderController {
         BigDecimal totalAmount = calc.totalAmount();
 
         String payMethod = normalizePaymentMethod(req.paymentMethod());
-        String orderCode = "ORD-" + System.currentTimeMillis();
+        String orderCode = "ORD-" + System.currentTimeMillis() + "-" + UUID.randomUUID().toString().substring(0, 4).toUpperCase();
 
         String initialPayStatus = totalAmount.compareTo(BigDecimal.ZERO) == 0 ? "PAID" : "UNPAID";
         Long orderId = jdbc.queryForObject(
@@ -634,35 +641,41 @@ public class StorefrontOrderController {
 
     private void validateVoucherScopes(String voucherCode, Long marketId, Long branchId, Long channelId, List<ResolvedLine> lines) {
         List<Map<String, Object>> scopes = jdbc.queryForList(
-                "SELECT scope_type, market_id, branch_id, channel_id, category_id, product_id FROM voucher_scopes WHERE voucher_code = ?",
+                "SELECT scope_dimension, market_id, branch_id, channel_id, category_id, product_id, product_sku_id FROM voucher_scopes WHERE voucher_code = ?",
                 voucherCode
         );
         if (scopes.isEmpty()) return;
 
         Set<String> presentTypes = new HashSet<>();
         for (Map<String, Object> s : scopes) {
-            presentTypes.add(String.valueOf(s.get("scope_type")).toUpperCase());
+            presentTypes.add(String.valueOf(s.get("scope_dimension")).toUpperCase());
         }
         if (presentTypes.contains("MARKET")) {
-            boolean ok = scopes.stream().anyMatch(s -> "MARKET".equalsIgnoreCase(String.valueOf(s.get("scope_type")))
+            boolean ok = scopes.stream().anyMatch(s -> "MARKET".equalsIgnoreCase(String.valueOf(s.get("scope_dimension")))
                     && s.get("market_id") != null && ((Number) s.get("market_id")).longValue() == marketId);
             if (!ok) throw ApiException.badRequest("Voucher không áp dụng cho thị trường này.");
         }
         if (presentTypes.contains("BRANCH")) {
-            boolean ok = scopes.stream().anyMatch(s -> "BRANCH".equalsIgnoreCase(String.valueOf(s.get("scope_type")))
+            boolean ok = scopes.stream().anyMatch(s -> "BRANCH".equalsIgnoreCase(String.valueOf(s.get("scope_dimension")))
                     && s.get("branch_id") != null && ((Number) s.get("branch_id")).longValue() == branchId);
             if (!ok) throw ApiException.badRequest("Voucher không áp dụng cho chi nhánh này.");
         }
         if (presentTypes.contains("CHANNEL")) {
-            boolean ok = scopes.stream().anyMatch(s -> "CHANNEL".equalsIgnoreCase(String.valueOf(s.get("scope_type")))
+            boolean ok = scopes.stream().anyMatch(s -> "CHANNEL".equalsIgnoreCase(String.valueOf(s.get("scope_dimension")))
                     && s.get("channel_id") != null && ((Number) s.get("channel_id")).longValue() == channelId);
             if (!ok) throw ApiException.badRequest("Voucher không áp dụng cho kênh bán hàng này.");
         }
         if (presentTypes.contains("PRODUCT")) {
-            boolean ok = scopes.stream().anyMatch(s -> "PRODUCT".equalsIgnoreCase(String.valueOf(s.get("scope_type")))
+            boolean ok = scopes.stream().anyMatch(s -> "PRODUCT".equalsIgnoreCase(String.valueOf(s.get("scope_dimension")))
                     && s.get("product_id") != null
                     && lines.stream().anyMatch(l -> Objects.equals(l.productId(), ((Number) s.get("product_id")).longValue())));
             if (!ok) throw ApiException.badRequest("Voucher không áp dụng cho sản phẩm trong giỏ hàng.");
+        }
+        if (presentTypes.contains("SKU")) {
+            boolean ok = scopes.stream().anyMatch(s -> "SKU".equalsIgnoreCase(String.valueOf(s.get("scope_dimension")))
+                    && s.get("product_sku_id") != null
+                    && lines.stream().anyMatch(l -> Objects.equals(l.productSkuId(), ((Number) s.get("product_sku_id")).longValue())));
+            if (!ok) throw ApiException.badRequest("Voucher không áp dụng cho biến thể SKU trong giỏ hàng.");
         }
         if (presentTypes.contains("CATEGORY")) {
             Set<Long> lineProductIds = new HashSet<>();
@@ -672,8 +685,8 @@ public class StorefrontOrderController {
             boolean ok = false;
             if (!lineProductIds.isEmpty()) {
                 for (Map<String, Object> s : scopes) {
-                    if ("CATEGORY".equalsIgnoreCase(String.valueOf(s.get("scope_type"))) && s.get("category_id") != null) {
-                        Long catId = ((Number) s.get("category_id")).longValue();
+                    if ("CATEGORY".equalsIgnoreCase(String.valueOf(s.get("scope_dimension"))) && s.get("category_id") != null) {
+                        String catId = String.valueOf(s.get("category_id"));
                         for (Long pid : lineProductIds) {
                             Integer match = jdbc.queryForObject(
                                     "SELECT count(*) FROM products WHERE id = ? AND category_id = ?",

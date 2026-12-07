@@ -2,6 +2,7 @@ package com.reve.shop.controller.admin;
 
 import com.reve.shop.common.ApiException;
 import com.reve.shop.common.ApiResponse;
+import com.reve.shop.common.FinancialMetricHelper;
 import com.reve.shop.common.PageResponse;
 import com.reve.shop.security.ScopeContext;
 import com.reve.shop.security.UserPrincipal;
@@ -54,36 +55,36 @@ public class AdminFinanceController {
             eParams.add(effectiveBranch);
         }
         if (from != null && !from.isBlank()) {
-            orderWhere.append(" AND o.created_at >= ?::date");
+            orderWhere.append(" AND o.created_at >= (?::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')");
             oParams.add(from.trim());
             expWhere.append(" AND oe.incurred_date >= ?::date");
             eParams.add(from.trim());
         }
         if (to != null && !to.isBlank()) {
-            orderWhere.append(" AND o.created_at < (?::date + INTERVAL '1 day')");
+            orderWhere.append(" AND o.created_at < ((?::date + INTERVAL '1 day')::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')");
             oParams.add(to.trim());
             expWhere.append(" AND oe.incurred_date <= ?::date");
             eParams.add(to.trim());
         }
 
         Map<String, Object> rev = jdbc.queryForMap(
-                """
-                SELECT
-                    COALESCE(SUM(o.total_amount), 0) AS gross_revenue,
-                    COALESCE(SUM(o.total_amount - o.refunded_amount - o.returned_amount)
-                        FILTER (WHERE o.order_status <> 'CANCELLED'), 0) AS net_revenue,
-                    COALESCE(SUM(CASE WHEN o.total_amount > 0
-                        THEN ROUND(o.pre_tax_amount * GREATEST(0, o.total_amount - o.refunded_amount - o.returned_amount) / o.total_amount, 2)
-                        ELSE 0 END) FILTER (WHERE o.order_status <> 'CANCELLED'), 0) AS pre_tax_revenue,
-                    COALESCE(SUM(CASE WHEN o.total_amount > 0
-                        THEN ROUND(o.tax_amount * GREATEST(0, o.total_amount - o.refunded_amount - o.returned_amount) / o.total_amount, 2)
-                        ELSE 0 END) FILTER (WHERE o.order_status <> 'CANCELLED'), 0) AS vat_collected,
-                    COALESCE(SUM(o.refunded_amount + o.returned_amount), 0) AS refunds_and_returns,
-                    COALESCE(SUM(o.total_cogs_amount) FILTER (WHERE o.order_status = 'COMPLETED' AND o.payment_status <> 'REFUNDED'), 0) AS cogs
-                FROM orders o
-                JOIN branches b ON b.id = o.branch_id
-                JOIN markets m ON m.id = o.market_id
-                """ + orderWhere,
+                "SELECT "
+                        + "COUNT(*) FILTER (WHERE o.order_status = 'COMPLETED') AS completed_orders, "
+                        + FinancialMetricHelper.GROSS_ACTIVE_REVENUE_EXPR + " AS gross_revenue, "
+                        + "COALESCE(SUM(o.total_amount), 0) AS gross_order_value, "
+                        + FinancialMetricHelper.NET_REVENUE_EXPR + " AS net_revenue, "
+                        + FinancialMetricHelper.ADJUSTED_PRE_TAX_EXPR + " AS pre_tax_revenue, "
+                        + FinancialMetricHelper.ADJUSTED_VAT_EXPR + " AS vat_collected, "
+                        + "COALESCE(SUM(o.refunded_amount + o.returned_amount) FILTER (WHERE o.order_status <> 'CANCELLED'), 0) AS refunds_and_returns, "
+                        + FinancialMetricHelper.COMPLETED_COGS_EXPR + " AS cogs, "
+                        + FinancialMetricHelper.CANCELLATION_WASTE_COGS_EXPR + " AS cancellation_waste_cogs, "
+                        + FinancialMetricHelper.CASH_COLLECTED_EXPR + " AS cash_collected, "
+                        + FinancialMetricHelper.UNPAID_COMPLETED_EXPR + " AS unpaid_completed_amount, "
+                        + FinancialMetricHelper.PENDING_UNPAID_EXPR + " AS pending_unpaid_amount "
+                        + "FROM orders o "
+                        + "JOIN branches b ON b.id = o.branch_id "
+                        + "JOIN markets m ON m.id = o.market_id "
+                        + orderWhere,
                 oParams.toArray()
         );
 
@@ -107,6 +108,7 @@ public class AdminFinanceController {
         Map<String, Object> result = new LinkedHashMap<>(rev);
         result.put("opex", safeOpex);
         result.put("grossProfit", grossProfit);
+        result.put("operatingProfit", netProfit);
         result.put("netProfit", netProfit);
         return ApiResponse.ok(result);
     }
@@ -258,31 +260,43 @@ public class AdminFinanceController {
 
         String dateFilter = "";
         List<Object> dateParams = new ArrayList<>();
+        String expDateFilter = "";
+        List<Object> expDateParams = new ArrayList<>();
         if (from != null && !from.isBlank()) {
-            dateFilter += " AND o.created_at >= ?::date";
+            dateFilter += " AND o.created_at >= (?::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')";
             dateParams.add(from.trim());
+            expDateFilter += " AND oe.incurred_date >= ?::date";
+            expDateParams.add(from.trim());
         }
         if (to != null && !to.isBlank()) {
-            dateFilter += " AND o.created_at < (?::date + INTERVAL '1 day')";
+            dateFilter += " AND o.created_at < ((?::date + INTERVAL '1 day')::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')";
             dateParams.add(to.trim());
+            expDateFilter += " AND oe.incurred_date <= ?::date";
+            expDateParams.add(to.trim());
         }
 
         List<Object> allParams = new ArrayList<>();
         allParams.addAll(dateParams);
+        allParams.addAll(expDateParams);
         allParams.addAll(params);
 
         List<Map<String, Object>> branches = jdbc.queryForList(
-                """
-                SELECT b.id AS branch_id, b.code AS branch_code, b.name AS branch_name, m.code AS market_code,
-                       COUNT(o.id) FILTER (WHERE o.order_status = 'COMPLETED') AS completed_orders,
-                       COALESCE(SUM(o.total_amount - o.refunded_amount - o.returned_amount)
-                           FILTER (WHERE o.order_status <> 'CANCELLED'), 0) AS net_revenue,
-                       COALESCE(SUM(o.total_cogs_amount) FILTER (WHERE o.order_status = 'COMPLETED'), 0) AS cogs,
-                       COALESCE((SELECT SUM(oe.amount) FROM operating_expenses oe WHERE oe.branch_id = b.id AND oe.approval_status = 'APPROVED'), 0) AS total_opex
-                FROM branches b
-                JOIN markets m ON m.id = b.market_id
-                LEFT JOIN orders o ON o.branch_id = b.id """ + dateFilter + "\n" +
-                where + " GROUP BY b.id, b.code, b.name, m.code ORDER BY net_revenue DESC",
+                "SELECT b.id AS branch_id, b.code AS branch_code, b.name AS branch_name, m.code AS market_code, "
+                        + "COUNT(o.id) FILTER (WHERE o.order_status = 'COMPLETED') AS completed_orders, "
+                        + FinancialMetricHelper.NET_REVENUE_EXPR + " AS net_revenue, "
+                        + FinancialMetricHelper.ADJUSTED_PRE_TAX_EXPR + " AS pre_tax_revenue, "
+                        + FinancialMetricHelper.COMPLETED_COGS_EXPR + " AS cogs, "
+                        + "COALESCE(MAX(exp.total_opex), 0) AS total_opex "
+                        + "FROM branches b "
+                        + "JOIN markets m ON m.id = b.market_id "
+                        + "LEFT JOIN orders o ON o.branch_id = b.id " + dateFilter + " "
+                        + "LEFT JOIN ("
+                        + "SELECT oe.branch_id, SUM(oe.amount) AS total_opex "
+                        + "FROM operating_expenses oe "
+                        + "WHERE oe.approval_status = 'APPROVED' " + expDateFilter + " "
+                        + "GROUP BY oe.branch_id"
+                        + ") exp ON exp.branch_id = b.id "
+                        + where + " GROUP BY b.id, b.code, b.name, m.code ORDER BY net_revenue DESC",
                 allParams.toArray()
         );
         return ApiResponse.ok(Map.of("branches", branches));

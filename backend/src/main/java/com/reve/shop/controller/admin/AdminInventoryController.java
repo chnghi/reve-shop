@@ -619,13 +619,204 @@ public class AdminInventoryController {
         return ApiResponse.ok(Map.of("id", id, "transferCode", code, "status", "COMPLETED"));
     }
 
+    @GetMapping("/items")
+    public ApiResponse<List<Map<String, Object>>> listInventoryItems(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String itemType,
+            @RequestParam(required = false) Boolean activeOnly
+    ) {
+        scopeContext.requirePermission("INVENTORY.VIEW");
+        StringBuilder sql = new StringBuilder(
+                """
+                SELECT ii.*, s.code AS default_supplier_code, s.name AS default_supplier_name,
+                       (SELECT iuc.to_base_factor FROM item_unit_conversions iuc
+                        WHERE iuc.inventory_item_id = ii.id AND iuc.from_unit = ii.purchase_unit
+                        ORDER BY iuc.is_default_purchase DESC, iuc.id ASC LIMIT 1) AS purchase_to_base_factor
+                FROM inventory_items ii
+                LEFT JOIN suppliers s ON s.id = ii.default_supplier_id
+                WHERE 1=1
+                """
+        );
+        List<Object> params = new ArrayList<>();
+        if (q != null && !q.isBlank()) {
+            sql.append(" AND (ii.item_code ILIKE ? OR ii.name ILIKE ?)");
+            String kw = "%" + q.trim() + "%";
+            params.add(kw);
+            params.add(kw);
+        }
+        if (itemType != null && !itemType.isBlank() && !"ALL".equalsIgnoreCase(itemType)) {
+            sql.append(" AND ii.item_type = ?");
+            params.add(itemType.trim().toUpperCase());
+        }
+        if (Boolean.TRUE.equals(activeOnly)) {
+            sql.append(" AND ii.is_active = true");
+        }
+        sql.append(" ORDER BY ii.id ASC");
+        return ApiResponse.ok(jdbc.queryForList(sql.toString(), params.toArray()));
+    }
+
+    @PostMapping("/items")
+    @Transactional
+    public ApiResponse<Map<String, Object>> createInventoryItem(@RequestBody Map<String, Object> body) {
+        scopeContext.requirePermission("INVENTORY.CREATE");
+        String itemCode = body.get("itemCode") != null ? String.valueOf(body.get("itemCode")).trim().toUpperCase() : "";
+        String name = body.get("name") != null ? String.valueOf(body.get("name")).trim() : "";
+        if (itemCode.isBlank() || name.isBlank()) {
+            throw ApiException.badRequest("Mã vật tư (itemCode) và tên vật tư (name) là bắt buộc.");
+        }
+        String itemType = String.valueOf(body.getOrDefault("itemType", "RAW_MATERIAL")).trim().toUpperCase();
+        if (!Set.of("RAW_MATERIAL", "PACKAGING", "PACKAGED_GOOD", "ACCESSORY", "BAKERY_GOOD").contains(itemType)) {
+            throw ApiException.badRequest("itemType không hợp lệ.");
+        }
+        String baseUnit = String.valueOf(body.getOrDefault("baseUnit", "g")).trim();
+        String purchaseUnit = String.valueOf(body.getOrDefault("purchaseUnit", baseUnit)).trim();
+        boolean trackExpiry = body.get("trackExpiry") == null || Boolean.TRUE.equals(body.get("trackExpiry"));
+        BigDecimal minStock = body.get("defaultMinStock") != null
+                ? new BigDecimal(String.valueOf(body.get("defaultMinStock")))
+                : BigDecimal.ZERO;
+        if (minStock.compareTo(BigDecimal.ZERO) < 0) {
+            throw ApiException.badRequest("Mức tồn tối thiểu không được âm.");
+        }
+        Long defaultSupplierId = body.get("defaultSupplierId") != null && !String.valueOf(body.get("defaultSupplierId")).isBlank()
+                ? ((Number) body.get("defaultSupplierId")).longValue() : null;
+
+        Long id = jdbc.queryForObject(
+                """
+                INSERT INTO inventory_items (
+                    item_code, name, item_type, base_unit, purchase_unit,
+                    default_supplier_id, track_expiry, default_min_stock, is_active
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, true) RETURNING id
+                """,
+                Long.class, itemCode, name, itemType, baseUnit, purchaseUnit, defaultSupplierId, trackExpiry, minStock
+        );
+        if (body.get("conversionFactor") != null) {
+            BigDecimal factor = new BigDecimal(String.valueOf(body.get("conversionFactor")));
+            if (factor.compareTo(BigDecimal.ZERO) <= 0) {
+                throw ApiException.badRequest("Hệ số quy đổi đơn vị phải lớn hơn 0.");
+            }
+            jdbc.update(
+                    "INSERT INTO item_unit_conversions (inventory_item_id, from_unit, to_base_factor, is_default_purchase) VALUES (?, ?, ?, true)",
+                    id, purchaseUnit, factor
+            );
+        }
+        return ApiResponse.created(jdbc.queryForMap("SELECT * FROM inventory_items WHERE id = ?", id));
+    }
+
+    @PutMapping("/items/{id}")
+    @Transactional
+    public ApiResponse<Map<String, Object>> updateInventoryItem(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+        scopeContext.requirePermission("INVENTORY.EDIT");
+        List<Map<String, Object>> existing = jdbc.queryForList("SELECT * FROM inventory_items WHERE id = ?", id);
+        if (existing.isEmpty()) throw ApiException.notFound("Không tìm thấy vật tư #" + id);
+        if (body.get("defaultMinStock") != null) {
+            BigDecimal minStock = new BigDecimal(String.valueOf(body.get("defaultMinStock")));
+            if (minStock.compareTo(BigDecimal.ZERO) < 0) {
+                throw ApiException.badRequest("Mức tồn tối thiểu không được âm.");
+            }
+        }
+        if (body.get("itemType") != null) {
+            String it = String.valueOf(body.get("itemType")).trim().toUpperCase();
+            if (!Set.of("RAW_MATERIAL", "PACKAGING", "PACKAGED_GOOD", "ACCESSORY", "BAKERY_GOOD").contains(it)) {
+                throw ApiException.badRequest("itemType không hợp lệ.");
+            }
+        }
+        int updated = jdbc.update(
+                """
+                UPDATE inventory_items
+                SET name = COALESCE(?, name),
+                    item_type = COALESCE(?, item_type),
+                    base_unit = COALESCE(?, base_unit),
+                    purchase_unit = COALESCE(?, purchase_unit),
+                    track_expiry = COALESCE(?, track_expiry),
+                    default_min_stock = COALESCE(?, default_min_stock),
+                    is_active = COALESCE(?, is_active),
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = ?
+                """,
+                body.get("name"),
+                body.get("itemType") != null ? String.valueOf(body.get("itemType")).trim().toUpperCase() : null,
+                body.get("baseUnit"),
+                body.get("purchaseUnit"),
+                body.get("trackExpiry"),
+                body.get("defaultMinStock") != null ? new BigDecimal(String.valueOf(body.get("defaultMinStock"))) : null,
+                body.get("isActive"),
+                id
+        );
+        if (updated == 0) throw ApiException.notFound("Không tìm thấy vật tư #" + id);
+        return ApiResponse.ok(jdbc.queryForMap("SELECT * FROM inventory_items WHERE id = ?", id));
+    }
+
+    @PostMapping("/batches/{id}/dispose")
+    @Transactional
+    public ApiResponse<Map<String, Object>> disposeBatch(
+            @PathVariable Long id,
+            @RequestBody(required = false) Map<String, Object> body
+    ) {
+        scopeContext.requirePermission("INVENTORY.EDIT");
+        UserPrincipal actor = scopeContext.currentUser();
+        List<Map<String, Object>> batches = jdbc.queryForList("SELECT * FROM inventory_batches WHERE id = ? FOR UPDATE", id);
+        if (batches.isEmpty()) throw ApiException.notFound("Không tìm thấy lô hàng #" + id);
+        Map<String, Object> b = batches.get(0);
+        Long branchId = ((Number) b.get("branch_id")).longValue();
+        scopeContext.assertBranchInScope(branchId);
+        Long itemId = ((Number) b.get("inventory_item_id")).longValue();
+        BigDecimal remaining = new BigDecimal(String.valueOf(b.get("remaining_qty")));
+        if (remaining.compareTo(BigDecimal.ZERO) <= 0 || "DISPOSED".equals(b.get("status"))) {
+            throw ApiException.conflict("Lô hàng đã xuất hủy hoặc hết số lượng tồn.");
+        }
+        BigDecimal reqQty = (body != null && body.get("qty") != null)
+                ? new BigDecimal(String.valueOf(body.get("qty")))
+                : remaining;
+        if (reqQty.compareTo(BigDecimal.ZERO) <= 0 || reqQty.compareTo(remaining) > 0) {
+            throw ApiException.badRequest("Số lượng xuất hủy không hợp lệ.");
+        }
+
+        List<Map<String, Object>> inv = jdbc.queryForList(
+                "SELECT on_hand_qty, reserved_qty, moving_avg_cost FROM branch_inventory WHERE branch_id = ? AND inventory_item_id = ? FOR UPDATE",
+                branchId, itemId
+        );
+        if (inv.isEmpty()) throw ApiException.notFound("Không tìm thấy tồn kho chi nhánh.");
+        BigDecimal before = new BigDecimal(String.valueOf(inv.get(0).get("on_hand_qty")));
+        BigDecimal reserved = new BigDecimal(String.valueOf(inv.get(0).get("reserved_qty")));
+        if (before.subtract(reserved).compareTo(reqQty) < 0) {
+            throw ApiException.badRequest("Không thể xuất hủy phần tồn kho đang được giữ chỗ cho đơn hàng.");
+        }
+        BigDecimal after = before.subtract(reqQty);
+        BigDecimal unitCost = b.get("import_unit_cost") != null
+                ? new BigDecimal(String.valueOf(b.get("import_unit_cost")))
+                : new BigDecimal(String.valueOf(inv.get(0).get("moving_avg_cost")));
+        BigDecimal newBatchRem = remaining.subtract(reqQty);
+        String nextStatus = newBatchRem.compareTo(BigDecimal.ZERO) == 0 ? "DISPOSED" : String.valueOf(b.get("status"));
+
+        jdbc.update("UPDATE inventory_batches SET remaining_qty = ?, status = ? WHERE id = ?", newBatchRem, nextStatus, id);
+        jdbc.update("UPDATE branch_inventory SET on_hand_qty = ?, updated_at = CURRENT_TIMESTAMP WHERE branch_id = ? AND inventory_item_id = ?",
+                after, branchId, itemId);
+
+        String txnType = (b.get("expired_at") != null && java.time.LocalDate.parse(String.valueOf(b.get("expired_at"))).isBefore(java.time.LocalDate.now()))
+                ? "WASTE_EXPIRED" : "WASTE_SPOILAGE";
+        String reason = body != null && body.get("reason") != null ? String.valueOf(body.get("reason")) : "Xuất hủy lô hàng";
+        jdbc.update(
+                """
+                INSERT INTO inventory_transactions (
+                    branch_id, inventory_item_id, batch_id, txn_type, qty_change, unit_cost, cost_source,
+                    total_cost, before_on_hand, after_on_hand, ref_type, ref_id, idempotency_key, note, created_by, is_simulated
+                ) VALUES (?, ?, ?, ?, ?, ?, 'IMPORT_COST', ?, ?, ?, 'BATCH_DISPOSE', ?, ?, ?, ?, false)
+                """,
+                branchId, itemId, id, txnType, reqQty.negate(), unitCost,
+                unitCost.multiply(reqQty).setScale(2, RoundingMode.HALF_UP),
+                before, after, id, "DISPOSE-" + id + "-" + System.currentTimeMillis(), reason, actor.getEmployeeId()
+        );
+        return ApiResponse.ok(Map.of("batchId", id, "disposedQty", reqQty, "status", nextStatus, "afterOnHand", after));
+    }
+
     @GetMapping("/recipes")
     public ApiResponse<List<Map<String, Object>>> recipes() {
         scopeContext.requirePermission("INVENTORY.VIEW");
         return ApiResponse.ok(jdbc.queryForList(
                 """
                 SELECT r.id AS recipe_id, r.target_type, r.product_sku_id, ps.sku_code,
-                       p.name AS product_name, r.topping_id,
+                       ps.display_label AS size_label, p.name AS product_name, r.topping_id,
+                       r.version, r.portion_note, r.is_active,
                        ri.inventory_item_id, ii.item_code, ii.name AS ingredient_name, ii.base_unit,
                        ri.qty_per_portion, ri.waste_factor, ri.option_condition
                 FROM recipes r
@@ -637,6 +828,64 @@ public class AdminInventoryController {
                 ORDER BY r.id, ri.id
                 """
         ));
+    }
+
+    @PostMapping("/recipes")
+    @Transactional
+    public ApiResponse<Map<String, Object>> createRecipe(@RequestBody Map<String, Object> body) {
+        scopeContext.requirePermission("INVENTORY.EDIT");
+        UserPrincipal actor = scopeContext.currentUser();
+        String targetType = String.valueOf(body.getOrDefault("targetType", "SKU")).trim().toUpperCase();
+        if (!Set.of("SKU", "TOPPING").contains(targetType)) {
+            throw ApiException.badRequest("targetType phải là SKU hoặc TOPPING.");
+        }
+        Long productSkuId = "SKU".equals(targetType) && body.get("productSkuId") != null
+                ? ((Number) body.get("productSkuId")).longValue() : null;
+        String toppingId = "TOPPING".equals(targetType) && body.get("toppingId") != null
+                ? String.valueOf(body.get("toppingId")).trim() : null;
+        if (("SKU".equals(targetType) && productSkuId == null) || ("TOPPING".equals(targetType) && (toppingId == null || toppingId.isBlank()))) {
+            throw ApiException.badRequest("Thiếu productSkuId hoặc toppingId tương ứng với targetType.");
+        }
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> items = (List<Map<String, Object>>) body.get("items");
+        if (items == null || items.isEmpty()) {
+            throw ApiException.badRequest("Công thức phải có ít nhất 1 thành phần nguyên liệu.");
+        }
+
+        Integer maxVer;
+        if ("SKU".equals(targetType)) {
+            maxVer = jdbc.queryForObject("SELECT COALESCE(MAX(version), 0) FROM recipes WHERE target_type = 'SKU' AND product_sku_id = ?", Integer.class, productSkuId);
+            jdbc.update("UPDATE recipes SET is_active = false WHERE target_type = 'SKU' AND product_sku_id = ? AND is_active = true", productSkuId);
+        } else {
+            maxVer = jdbc.queryForObject("SELECT COALESCE(MAX(version), 0) FROM recipes WHERE target_type = 'TOPPING' AND topping_id = ?", Integer.class, toppingId);
+            jdbc.update("UPDATE recipes SET is_active = false WHERE target_type = 'TOPPING' AND topping_id = ? AND is_active = true", toppingId);
+        }
+        int nextVer = (maxVer == null ? 0 : maxVer) + 1;
+        String portionNote = body.get("portionNote") != null ? String.valueOf(body.get("portionNote")) : "Standard portion recipe";
+
+        Long recipeId = jdbc.queryForObject(
+                """
+                INSERT INTO recipes (target_type, product_sku_id, topping_id, version, portion_note, is_active, created_by)
+                VALUES (?, ?, ?, ?, ?, true, ?) RETURNING id
+                """,
+                Long.class, targetType, productSkuId, toppingId, nextVer, portionNote, actor.getEmployeeId()
+        );
+        for (Map<String, Object> item : items) {
+            Long itemId = ((Number) item.get("inventoryItemId")).longValue();
+            BigDecimal qty = new BigDecimal(String.valueOf(item.get("qtyPerPortion")));
+            if (qty.compareTo(BigDecimal.ZERO) <= 0) {
+                throw ApiException.badRequest("Định lượng nguyên liệu phải lớn hơn 0.");
+            }
+            BigDecimal waste = item.get("wasteFactor") != null
+                    ? new BigDecimal(String.valueOf(item.get("wasteFactor")))
+                    : BigDecimal.ONE;
+            String cond = item.get("optionCondition") != null ? String.valueOf(item.get("optionCondition")) : "ALWAYS";
+            jdbc.update(
+                    "INSERT INTO recipe_items (recipe_id, inventory_item_id, qty_per_portion, waste_factor, option_condition) VALUES (?, ?, ?, ?, ?)",
+                    recipeId, itemId, qty, waste, cond
+            );
+        }
+        return ApiResponse.created(Map.of("recipeId", recipeId, "version", nextVer, "targetType", targetType));
     }
 
     @DeleteMapping("/{id}")
